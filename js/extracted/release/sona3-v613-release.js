@@ -1,0 +1,354 @@
+/* Sona3 v6.1.3 — approved medical UX, stable routes, operations preload and permission wiring. */
+(function(){
+  "use strict";
+  if(window.__SONA3_V613_RELEASE__) return;
+  window.__SONA3_V613_RELEASE__ = true;
+
+  var VERSION = "v6.1.3";
+  var BUILD = "v613-20260716";
+  var STORE_KEY = "sona3.medicalServices.v083";
+  var MEDICAL_LOAD_KEY = "sona3.medical.v613.lastLoaded";
+  var PRELOAD_PREFIX = "sona3.fullLoad.v613.";
+  var SERVICE_TYPES = ["عملية","علاج","كشف","تحاليل","أشعة","جهاز طبي","علاج طبيعي","أخرى"];
+  var STATUSES = ["جديد","تحت المراجعة","مستندات ناقصة","بانتظار عرض سعر","معتمد","مرفوض","تم الدفع جزئيًا","تم الدفع بالكامل","تم التنفيذ","متابعة شهرية","مغلق"];
+  var REQUEST_NATURE = ["تنفيذ مرة واحدة","متابعة شهرية / علاج شهري","متابعة مؤقتة"];
+  var PRIORITIES = ["عادي","مهم","عاجل","طارئ"];
+  var ATTACHMENT_TYPES = ["تقرير طبي","روشتة","أشعة","تحاليل","عرض سعر","إيصال دفع","بطاقة / إثبات","أخرى"];
+  var openDetails = new Set();
+  var medicalShellReady = false;
+  var medicalFirstLoadDone = false;
+  var currentFormRoute = null;
+  var draftTimer = null;
+
+  function safe(fn,fallback){try{return fn();}catch(_){return fallback;}}
+  function $(id){return document.getElementById(id);}
+  function esc(value){return String(value==null?"":value).replace(/[&<>"']/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch];});}
+  function num(value){var n=Number(String(value==null?"":value).replace(/[^\d.-]/g,""));return Number.isFinite(n)?n:0;}
+  function money(value){return num(value).toLocaleString("ar-EG");}
+  function toast(message,type,ms){if(typeof window.showToast==="function")window.showToast(message,type||"info",ms||3000);}
+  function permission(key){
+    if(window.SONA3_SESSION_MANAGER&&typeof window.SONA3_SESSION_MANAGER.hasPermission==="function")return window.SONA3_SESSION_MANAGER.hasPermission(key);
+    return typeof window.userHasPermission==="function"&&window.userHasPermission(key);
+  }
+  function readMedical(){var rows=safe(function(){return JSON.parse(localStorage.getItem(STORE_KEY)||"[]");},[]);return Array.isArray(rows)?rows:[];}
+  function bridge(){return window.SONA3_V085_MEDICAL||null;}
+  function currentRows(){var b=bridge();if(b&&typeof b.getItems==="function"){var rows=b.getItems();if(Array.isArray(rows)&&((typeof b.isLoaded==="function"&&b.isLoaded())||rows.length))return rows;}return readMedical();}
+  function remaining(row){var basis=num(row.approvedAmount)||num(row.requestedAmount)||num(row.expectedCost);return Math.max(basis-num(row.paidAmount),0);}
+  function fmtDate(value){if(!value)return "-";var d=new Date(value);return Number.isNaN(d.getTime())?String(value):d.toLocaleString("ar-EG");}
+  function statusClass(status){
+    status=String(status||"");
+    if(status==="تحت المراجعة")return "status-review";
+    if(status==="مرفوض")return "status-rejected";
+    if(status==="معتمد")return "status-approved";
+    if(status==="تم التنفيذ")return "status-executed";
+    if(status==="متابعة شهرية")return "status-monthly";
+    return "";
+  }
+  function activateOnly(id){
+    if(typeof window.closeSidebar==="function")window.closeSidebar();
+    document.querySelectorAll(".tab-btn").forEach(function(el){el.classList.remove("active");});
+    document.querySelectorAll(".tab-content").forEach(function(el){el.classList.remove("active");});
+    var page=$(id);if(page)page.classList.add("active");
+    document.body.classList.remove("home-view","settings-mode","distribution-mode");
+    if(typeof window.updateQuickNav==="function")window.updateQuickNav(id==="medical"?"medical":"");
+  }
+  function navigate(tab,options){
+    if(window.SONA3_NAVIGATION_MANAGER&&typeof window.SONA3_NAVIGATION_MANAGER.navigate==="function")return window.SONA3_NAVIGATION_MANAGER.navigate(tab,options||{});
+    return false;
+  }
+
+  /* ---------------- Medical list ---------------- */
+  function ensureMedicalPage(){
+    var page=$("medical");
+    if(!page){
+      page=document.createElement("div");page.id="medical";page.className="tab-content";
+      ($("mainApp")||document.querySelector(".container")||document.body).appendChild(page);
+    }
+    if(!medicalShellReady){
+      page.innerHTML='<div class="v613-medical-page" id="medicalPage">'+
+        '<section class="v613-medical-title-card"><h2>الخدمات الطبية</h2></section>'+
+        '<section class="v613-medical-stats-shell"><div class="v613-medical-stats" id="v613MedicalStats"></div><div class="v613-export-row"><button type="button" class="v613-export-btn" id="medExportCsvBtn">CSV</button><button type="button" class="v613-export-btn" id="medExportPdfBtn">كشف PDF</button></div></section>'+
+        '<section class="v613-medical-tools"><div class="v613-search-row"><input class="v613-search-input" id="medSearchInput" placeholder="بحث بالاسم أو الرقم القومي أو رقم الطلب"><button type="button" class="v613-primary-btn v613-search-btn" id="medSearchBtn">بحث</button></div>'+
+        '<div class="v613-filter-row"><button type="button" class="v613-filter-toggle" id="medExtraFilterBtn" title="فلاتر إضافية">☷</button><select id="medServiceFilter"><option value="">كل الخدمات</option>'+SERVICE_TYPES.map(function(v){return '<option value="'+esc(v)+'">'+esc(v)+'</option>';}).join("")+'</select><select id="medStatusFilter"><option value="">كل الحالات</option>'+STATUSES.map(function(v){return '<option value="'+esc(v)+'">'+esc(v)+'</option>';}).join("")+'</select></div>'+
+        '<div class="v613-extra-filters" id="medExtraFilters"><select id="medRegionFilter"><option value="">كل المناطق</option></select><select id="medNatureFilter"><option value="">كل أنواع المتابعة</option>'+REQUEST_NATURE.map(function(v){return '<option value="'+esc(v)+'">'+esc(v)+'</option>';}).join("")+'</select></div>'+
+        '<button type="button" class="v613-primary-btn v613-add-bar" id="medAddBar">＋ إضافة طلب خدمة طبية</button></section>'+
+        '<div class="v613-med-list-head"><h3>الطلبات المسجلة</h3><span id="medVisibleCount">0 طلب</span></div><div class="v613-med-list" id="medRequestList"></div>'+
+        '<button type="button" class="v613-fab" id="medFloatingAdd" title="إضافة طلب خدمة طبية" aria-label="إضافة طلب خدمة طبية">＋</button></div>';
+      bindMedicalPage();medicalShellReady=true;
+    }
+    return page;
+  }
+  function bindMedicalPage(){
+    var search=$("medSearchInput"), status=$("medStatusFilter"), service=$("medServiceFilter"), region=$("medRegionFilter"), nature=$("medNatureFilter");
+    $("medSearchBtn").addEventListener("click",function(){renderMedical(true);});
+    if(search)search.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();renderMedical(true);}});
+    [status,service,region,nature].forEach(function(el){if(el)el.addEventListener("change",function(){renderMedical(true);});});
+    $("medExtraFilterBtn").addEventListener("click",function(){$("medExtraFilters").classList.toggle("open");});
+    [$("medAddBar"),$("medFloatingAdd")].forEach(function(el){el.addEventListener("click",function(){navigate("medicalForm",{mode:"add"});});});
+    $("medExportCsvBtn").addEventListener("click",exportMedicalCsv);
+    $("medExportPdfBtn").addEventListener("click",function(){printMedicalList(filteredMedicalRows());});
+    $("medRequestList").addEventListener("click",function(event){
+      var view=event.target.closest("[data-v613-view]");
+      if(view){var id=view.getAttribute("data-v613-view"),details=document.querySelector('[data-v613-details="'+cssEscape(id)+'"]');if(!details)return;var opened=details.classList.toggle("open");view.textContent=opened?"إخفاء":"عرض";if(opened)openDetails.add(id);else openDetails.delete(id);return;}
+      var edit=event.target.closest("[data-v613-edit]");if(edit){navigate("medicalForm",{mode:"edit",id:edit.getAttribute("data-v613-edit")});return;}
+      var pdf=event.target.closest("[data-v613-pdf]");if(pdf){var row=currentRows().find(function(x){return String(x.id)===String(pdf.getAttribute("data-v613-pdf"));});if(row)printMedicalCase(row);}
+    });
+  }
+  function cssEscape(value){return window.CSS&&CSS.escape?CSS.escape(String(value)):String(value).replace(/["\\]/g,"\\$&");}
+  function populateRegionFilter(rows){
+    var select=$("medRegionFilter");if(!select)return;var selected=select.value;
+    var values=Array.from(new Set(rows.map(function(x){return String(x.region||"").trim();}).filter(Boolean))).sort(function(a,b){return a.localeCompare(b,"ar");});
+    select.innerHTML='<option value="">كل المناطق</option>'+values.map(function(v){return '<option value="'+esc(v)+'">'+esc(v)+'</option>';}).join("");
+    if(values.indexOf(selected)!==-1)select.value=selected;
+  }
+  function filteredMedicalRows(){
+    var rows=currentRows();
+    var q=String($("medSearchInput")&&$("medSearchInput").value||"").trim().toLowerCase();
+    var status=String($("medStatusFilter")&&$("medStatusFilter").value||"");
+    var service=String($("medServiceFilter")&&$("medServiceFilter").value||"");
+    var region=String($("medRegionFilter")&&$("medRegionFilter").value||"");
+    var nature=String($("medNatureFilter")&&$("medNatureFilter").value||"");
+    return rows.filter(function(x){
+      var hay=[x.beneficiaryName,x.caseName,x.nationalId,x.medicalId,x.id,x.phone,x.linkedCaseKey].join(" ").toLowerCase();
+      return (!q||hay.indexOf(q)!==-1)&&(!status||x.status===status)&&(!service||(x.serviceTypes||[]).indexOf(service)!==-1)&&(!region||x.region===region)&&(!nature||x.requestNature===nature);
+    });
+  }
+  function renderStats(rows){
+    var active=rows.filter(function(x){return ["مرفوض","تم التنفيذ","مغلق"].indexOf(x.status)===-1;}).length;
+    var monthly=rows.filter(function(x){return x.status==="متابعة شهرية"||String(x.requestNature||"").indexOf("شهرية")!==-1;}).length;
+    var remain=rows.reduce(function(sum,x){return sum+remaining(x);},0);
+    $("v613MedicalStats").innerHTML=[
+      ["إجمالي الطلبات",rows.length.toLocaleString("ar-EG")],
+      ["طلبات نشطة",active.toLocaleString("ar-EG")],
+      ["متابعة شهرية",monthly.toLocaleString("ar-EG")],
+      ["إجمالي المتبقي",money(remain)+" ج.م"]
+    ].map(function(item){return '<div class="v613-medical-stat"><small>'+item[0]+'</small><strong>'+item[1]+'</strong></div>';}).join("");
+  }
+  function detailField(label,value){return '<div class="v613-detail"><small>'+esc(label)+'</small><b>'+esc(value==null||value===""?"غير محدد":value)+'</b></div>';}
+  function cardHtml(row){
+    var id=String(row.id||row.medicalId||"");var cls=statusClass(row.status);var tags=(row.serviceTypes||[]).concat(row.otherService?[row.otherService]:[]);
+    var canEdit=permission("canEditMedical")||permission("canApproveMedical"),canDelete=permission("canDeleteMedical");
+    var attachmentLinks=(row.attachmentRecords||[]).map(function(a){return a.url?'<a href="'+esc(a.url)+'" target="_blank" rel="noopener">'+esc(a.name||a.type||"مرفق")+'</a>':esc(a.name||a.type||"مرفق");}).join(" — ");
+    return '<article class="v613-request-card '+cls+'">'+
+      '<div class="v613-request-top"><div><h3>'+esc(row.beneficiaryName||row.caseName||"بدون اسم")+'</h3><p>'+esc([row.region,row.caseName||"طلب مستقل",row.relation].filter(Boolean).join(" · "))+'</p></div><span class="v613-status '+cls+'">'+esc(row.status||"جديد")+'</span></div>'+
+      '<div class="v613-request-body"><div class="v613-request-grid">'+
+      '<div class="v613-request-cell"><small>رقم الطلب</small><b>'+esc(row.medicalId||id||"-")+'</b></div>'+
+      '<div class="v613-request-cell"><small>التشخيص</small><b>'+esc(row.diagnosis||"لا يوجد تشخيص مسجل")+'</b></div>'+
+      '<div class="v613-request-cell"><small>التكلفة المتوقعة</small><b>'+money(row.expectedCost)+' ج.م</b></div>'+
+      '<div class="v613-request-cell"><small>المتبقي</small><b>'+money(remaining(row))+' ج.م</b></div></div>'+
+      '<div class="v613-tags">'+(tags.length?tags.map(function(v){return '<span class="v613-tag">'+esc(v)+'</span>';}).join(""):'<span class="v613-tag">لا توجد خدمات محددة</span>')+'</div>'+
+      '<div class="v613-actions"><button type="button" class="view" data-v613-view="'+esc(id)+'">'+(openDetails.has(id)?"إخفاء":"عرض")+'</button><button type="button" data-v613-edit="'+esc(id)+'" '+(canEdit?"":"disabled")+'>تعديل</button><button type="button" data-v613-pdf="'+esc(id)+'">PDF</button><button type="button" class="delete" data-del="'+esc(id)+'" '+(canDelete?"":"disabled")+'>حذف</button></div></div>'+
+      '<div class="v613-details '+(openDetails.has(id)?"open":"")+'" data-v613-details="'+esc(id)+'"><div class="v613-details-grid">'+
+      detailField("المبلغ المعتمد",money(row.approvedAmount)+" ج.م")+detailField("المدفوع",money(row.paidAmount)+" ج.م")+detailField("نوع المتابعة",row.requestNature)+detailField("الأولوية",row.priority)+detailField("الجهة الطبية",row.providerName)+detailField("آخر تحديث",fmtDate(row.updatedAt))+detailField("المرفقات",attachmentLinks?String((row.attachmentRecords||[]).length)+" مرفق":"لا توجد مرفقات")+detailField("الملاحظات",row.notes)+
+      '</div>'+(attachmentLinks?'<div class="v613-existing-files" style="margin-top:8px"><div class="v613-existing-file"><span>التقارير المرفقة</span><span>'+attachmentLinks+'</span></div></div>':"")+'</div></article>';
+  }
+  function renderMedical(preserveScroll){
+    ensureMedicalPage();var y=preserveScroll?window.scrollY:null;var rows=currentRows();populateRegionFilter(rows);renderStats(rows);var filtered=filteredMedicalRows();
+    $("medVisibleCount").textContent=filtered.length.toLocaleString("ar-EG")+" طلب";
+    $("medRequestList").innerHTML=filtered.length?filtered.map(cardHtml).join(""):'<div class="v613-med-empty">لا توجد طلبات مطابقة.</div>';
+    if(y!=null)requestAnimationFrame(function(){window.scrollTo(0,y);});
+  }
+  async function openMedicalServices(){
+    if(!permission("canViewMedical")){if(typeof window.showPermissionDenied==="function")window.showPermissionDenied("ليس لديك صلاحية عرض الخدمات الطبية");return false;}
+    ensureMedicalPage();activateOnly("medical");renderMedical(true);
+    if(!medicalFirstLoadDone){
+      var b=bridge();var first=!b||typeof b.isLoaded!=="function"||!b.isLoaded();
+      try{
+        if(first&&typeof window.showLoader==="function")window.showLoader("جاري تحميل بيانات الخدمات الطبية...");
+        if(b&&typeof b.ensureLoaded==="function")await b.ensureLoaded(false);
+        medicalFirstLoadDone=true;localStorage.setItem(MEDICAL_LOAD_KEY,String(Date.now()));renderMedical(true);
+      }catch(error){toast(error.message||"تعذر تحميل الخدمات الطبية","error",5500);}
+      finally{if(first&&typeof window.hideLoader==="function")window.hideLoader();}
+    }
+    return true;
+  }
+  async function refreshMedicalInBackground(force){
+    var b=bridge();if(!b||typeof b.ensureLoaded!=="function")return currentRows();
+    toast("جاري تحديث الخدمات الطبية في الخلفية...","info",1800);
+    try{var rows=await b.ensureLoaded(!!force);renderMedical(true);toast("تم تحديث الخدمات الطبية","success",1800);return rows;}catch(error){toast(error.message||"تعذر تحديث الخدمات الطبية","error",4000);throw error;}
+  }
+
+  /* ---------------- Standalone medical form ---------------- */
+  function ensureFormPage(){
+    var page=$("medicalFormPage");if(!page){page=document.createElement("div");page.id="medicalFormPage";page.className="tab-content";($("mainApp")||document.querySelector(".container")||document.body).appendChild(page);}return page;
+  }
+  function caseRows(){var rows=Array.isArray(window.allRows)?window.allRows:safe(function(){return Array.isArray(allRows)?allRows:[];},[]);return (rows||[]).filter(Boolean);}
+  function isDetailedCase(row){return !!(row&&row.__detailedResearch);}
+  function caseKey(row){return String(row&&(isDetailedCase(row)?row.__medicalKey:(row[10]||row.__supabaseId||row.id))||"");}
+  function caseName(row){return String(row&&(isDetailedCase(row)?row.name:(row[1]||row.name||row.case_name))||"");}
+  function caseNational(row){return String(row&&(isDetailedCase(row)?row.nationalId:(row[2]||row.nationalId||row.national_id))||"");}
+  function casePhone(row){return String(row&&(isDetailedCase(row)?row.phone:(row[3]||row.phone))||"");}
+  function caseAddress(row){return String(row&&(isDetailedCase(row)?row.address:(row[4]||row.address))||"");}
+  function caseRegion(row){return String(row&&(isDetailedCase(row)?row.region:(row[8]||row.region||row.region_name))||"");}
+  function caseLabel(row){return [isDetailedCase(row)?"بحث تفصيلي":"",caseName(row)||"بدون اسم",isDetailedCase(row)?row.researchCode:caseKey(row),caseNational(row),casePhone(row),caseRegion(row)].filter(Boolean).join(" - ");}
+  function findCase(key){
+    key=String(key||"");var api=window.SONA3_DETAILED_RESEARCH;
+    if(api&&typeof api.isDetailedKey==="function"&&api.isDetailedKey(key)&&typeof api.getByMedicalKey==="function")return api.getByMedicalKey(key)||null;
+    return caseRows().find(function(row){return caseKey(row)===key;})||null;
+  }
+  function knownRegions(selected){
+    var set=new Set();caseRows().forEach(function(row){var v=caseRegion(row).trim();if(v)set.add(v);});currentRows().forEach(function(row){var v=String(row.region||"").trim();if(v)set.add(v);});
+    safe(function(){(window.regions||[]).forEach(function(v){v=String(v||"").trim();if(v)set.add(v);});});
+    return '<option value="">اختر المنطقة</option>'+Array.from(set).sort(function(a,b){return a.localeCompare(b,"ar");}).map(function(v){return '<option value="'+esc(v)+'" '+(v===selected?"selected":"")+'>'+esc(v)+'</option>';}).join("");
+  }
+  function options(values,selected,empty){return (empty?['<option value="">'+esc(empty)+'</option>']:[]).concat(values.map(function(v){return '<option value="'+esc(v)+'" '+(String(v)===String(selected||"")?"selected":"")+'>'+esc(v)+'</option>';})).join("");}
+  function checks(values,selected){selected=Array.isArray(selected)?selected:[];return values.map(function(v){return '<label class="v613-checkbox"><input type="checkbox" name="serviceTypes" value="'+esc(v)+'" '+(selected.indexOf(v)!==-1?"checked":"")+'><span>'+esc(v)+'</span></label>';}).join("");}
+  function draftKey(mode,id){return "sona3.medicalDraft.v613."+(mode==="edit"?String(id||""):"new");}
+  function readDraft(mode,id){return safe(function(){return JSON.parse(sessionStorage.getItem(draftKey(mode,id))||"null");},null);}
+  function clearDraft(mode,id){safe(function(){sessionStorage.removeItem(draftKey(mode,id));});}
+  function serializeForm(){
+    var form=$("medForm");if(!form)return null;var data={};form.querySelectorAll("input,select,textarea").forEach(function(el){if(!el.id||el.type==="file")return;if(el.type==="checkbox")data[el.id||el.name+":"+el.value]=el.checked;else data[el.id]=el.value;});
+    data.serviceTypes=Array.from(form.querySelectorAll('input[name="serviceTypes"]:checked')).map(function(x){return x.value;});return data;
+  }
+  function saveDraftSoon(){clearTimeout(draftTimer);draftTimer=setTimeout(function(){if(!currentFormRoute)return;var data=serializeForm();if(data)sessionStorage.setItem(draftKey(currentFormRoute.mode,currentFormRoute.id),JSON.stringify(data));},250);}
+  function restoreDraft(data){
+    if(!data)return;Object.keys(data).forEach(function(id){if(id==="serviceTypes")return;var el=$(id);if(!el)return;if(el.type==="checkbox")el.checked=!!data[id];else el.value=data[id];});
+    if(Array.isArray(data.serviceTypes))document.querySelectorAll('input[name="serviceTypes"]').forEach(function(el){el.checked=data.serviceTypes.indexOf(el.value)!==-1;});
+  }
+  function calculateAge(nationalId){
+    var id=String(nationalId||"").replace(/\D/g,"");if(id.length!==14||!["2","3"].includes(id[0]))return "";
+    var year=(id[0]==="2"?1900:2000)+Number(id.slice(1,3)),month=Number(id.slice(3,5)),day=Number(id.slice(5,7));var born=new Date(year,month-1,day);if(born.getFullYear()!==year||born.getMonth()!==month-1||born.getDate()!==day)return "";
+    var today=new Date(),age=today.getFullYear()-year;if(today.getMonth()<month-1||(today.getMonth()===month-1&&today.getDate()<day))age--;return age>=0&&age<130?String(age):"";
+  }
+  function modeSection(linked){return '<section class="v613-form-section"><h3>نوع الطلب</h3><div class="v613-mode-toggle"><button type="button" class="v613-mode-btn '+(linked?"active":"")+'" data-med-mode="linked">مرتبط بحالة من السيستم</button><button type="button" class="v613-mode-btn '+(!linked?"active":"")+'" data-med-mode="independent">غير مرتبط بحالة</button></div><select id="medRequestMode"><option value="linked" '+(linked?"selected":"")+'>linked</option><option value="independent" '+(!linked?"selected":"")+'>independent</option></select><div class="v613-form-grid" id="medLinkedFields" style="margin-top:9px;'+(linked?"":"display:none")+'"><label class="full">بحث في حالات السيستم<input id="medCaseSearch" placeholder="اكتب اسم الحالة أو CaseID أو رقم قومي أو رقم هاتف"></label><label class="full">اختر الحالة<select id="medLinkedCase"></select><span class="v613-help">تظهر النتائج المطابقة لبيانات الحالات المتاحة للحساب.</span></label><label class="full">اسم الحالة المرتبطة<input id="medCaseName" readonly></label></div></section>';}
+  function formHtml(mode,row){
+    row=row||{};var linked=!!row.linkedCaseKey;var editing=mode==="edit";
+    var existing=(row.attachmentRecords||[]).map(function(a){return '<div class="v613-existing-file"><span>'+esc((a.type? a.type+": ":"")+(a.name||"مرفق"))+'</span>'+(a.url?'<a href="'+esc(a.url)+'" target="_blank" rel="noopener">فتح</a>':'<span>محفوظ</span>')+'</div>';}).join("");
+    return '<div class="v613-form-page"><header class="v613-form-hero"><div><h2>'+(editing?'تعديل طلب خدمة طبية':'إضافة طلب خدمة طبية')+'</h2><p>'+(editing?esc(row.medicalId||row.id||""):"تُحفظ البيانات داخل نفس الصفحة حتى إتمام العملية")+'</p></div><button type="button" class="v613-back-btn" id="medFormBackBtn">رجوع</button></header>'+
+      '<form id="medForm" data-id="'+esc(editing?row.id||"":"")+'" novalidate>'+
+      (editing?'<section class="v613-form-status-first"><div class="v613-form-grid"><label class="full">حالة الطلب<select id="medStatus">'+options(STATUSES,row.status||"جديد")+'</select><span class="v613-help">تم وضع حالة الطلب أولًا لتسهيل تحديثها.</span></label></div></section>':"")+
+      modeSection(linked)+
+      '<section class="v613-form-section"><h3>بيانات الطلب الأساسية</h3><div class="v613-form-grid"><label>رقم الطلب الطبي<input id="medMedicalIdView" value="'+esc(row.medicalId||row.id||"يتولد تلقائيًا عند الحفظ")+'" readonly></label><label>المنطقة<select id="medRegion">'+knownRegions(row.region||"")+'</select></label><label class="full">العنوان التفصيلي<textarea id="medAddress">'+esc(row.address||"")+'</textarea></label><label class="full">مصدر الطلب<input id="medSource" value="'+esc(row.source||"")+'" placeholder="لجنة / متطوع / اتصال / أخرى"></label></div></section>'+
+      '<section class="v613-form-section"><h3>بيانات متلقي الخدمة</h3><div class="v613-form-grid"><label>اسم متلقي الخدمة<input id="medBeneficiaryName" value="'+esc(row.beneficiaryName||"")+'" required></label><label>صلته بالحالة<select id="medRelation">'+options(["نفس الشخص","زوجة","زوج","ابن","ابنة","أب","أم","أخ","أخت","أخرى"],row.relation||"","اختر")+'</select></label><label>الرقم القومي للمريض<input id="medNationalId" inputmode="numeric" maxlength="14" value="'+esc(row.nationalId||"")+'"></label><label>السن (محسوب تلقائيًا)<input id="medAge" type="number" value="'+esc(row.age||"")+'" readonly></label><label>هاتف للتواصل<input id="medPhone" inputmode="tel" value="'+esc(row.phone||"")+'"></label><label>النوع<select id="medGender">'+options(["ذكر","أنثى"],row.gender||"","اختر")+'</select></label></div></section>'+
+      '<section class="v613-form-section"><h3>بيانات الخدمة الطبية</h3><div class="v613-form-grid"><label class="full">نوع الخدمة<div class="v613-checkboxes">'+checks(SERVICE_TYPES,row.serviceTypes||[])+'</div></label><label class="full" id="medOtherWrap" style="display:none">نوع خدمة أخرى<input id="medOtherService" value="'+esc(row.otherService||"")+'"></label><label>طبيعة الطلب<select id="medRequestNature">'+options(REQUEST_NATURE,row.requestNature||"تنفيذ مرة واحدة")+'</select></label>'+(!editing?'<label>حالة الطلب<select id="medStatus">'+options(STATUSES,row.status||"جديد")+'</select></label>':'')+'<label class="full">التشخيص / وصف الحالة<textarea id="medDiagnosis">'+esc(row.diagnosis||"")+'</textarea></label><label>التخصص الطبي<input id="medSpecialty" value="'+esc(row.specialty||"")+'"></label><label>الأولوية<select id="medPriority">'+options(PRIORITIES,row.priority||"عادي")+'</select></label><label>الجهة الطبية<input id="medProviderName" value="'+esc(row.providerName||"")+'"></label></div></section>'+
+      '<section class="v613-form-section"><h3>الاعتماد المالي</h3><div class="v613-form-grid"><label>التكلفة المتوقعة<input id="medExpectedCost" inputmode="decimal" value="'+esc(row.expectedCost||"")+'"></label><label>المبلغ المطلوب<input id="medRequestedAmount" inputmode="decimal" value="'+esc(row.requestedAmount||"")+'"></label><label>المبلغ المعتمد<input id="medApprovedAmount" inputmode="decimal" value="'+esc(row.approvedAmount||"")+'"></label><label>المبلغ المدفوع<input id="medPaidAmount" inputmode="decimal" value="'+esc(row.paidAmount||"")+'"></label></div></section>'+
+      '<section class="v613-form-section"><h3>رفع التقارير المرفقة</h3><div class="v613-form-grid"><label>نوع التقرير<select id="medAttachmentType">'+options(ATTACHMENT_TYPES,"تقرير طبي")+'</select></label><label>صور التقارير<input id="medAttachmentFile" type="file" accept="image/*" multiple><span class="v613-help">يدعم رفع عدة صور معًا.</span></label><div class="full v613-file-preview" id="medFilePreview"></div>'+(existing?'<div class="full v613-existing-files"><strong style="font-size:11px">التقارير المحفوظة</strong>'+existing+'</div>':'')+'<label class="full">ملاحظات<textarea id="medNotes">'+esc(row.notes||"")+'</textarea></label></div></section>'+
+      '<div class="v613-form-actions"><button type="button" class="v613-save-btn" id="medSaveBtn">حفظ</button><button type="button" class="v613-cancel-btn" id="medCancelStandalone">إلغاء</button></div></form></div>';
+  }
+  function updateCaseOptions(query,selected){
+    var select=$("medLinkedCase");if(!select)return;var q=String(query||"").trim().toLowerCase();var rows=caseRows().filter(function(row){return !q||caseLabel(row).toLowerCase().indexOf(q)!==-1;}).slice(0,500);
+    var normalOptions=rows.map(function(row){var key=caseKey(row);return '<option value="'+esc(key)+'" '+(String(key)===String(selected||"")?"selected":"")+'>'+esc(caseLabel(row))+'</option>';}).join("");
+    var detailedOptions=safe(function(){var api=window.SONA3_DETAILED_RESEARCH;return api&&typeof api.medicalOptions==="function"?api.medicalOptions(query,selected):"";},"");
+    select.innerHTML='<option value="">اختر الحالة</option>'+normalOptions+detailedOptions;
+  }
+  function applyLinkedCase(){
+    var row=findCase($("medLinkedCase").value);if(!row)return;$("medCaseName").value=caseName(row);var region=caseRegion(row),regionSelect=$("medRegion");if(region&&regionSelect&&!Array.from(regionSelect.options).some(function(option){return option.value===region;}))regionSelect.insertAdjacentHTML("beforeend",'<option value="'+esc(region)+'">'+esc(region)+'</option>');if(regionSelect)regionSelect.value=region;$("medAddress").value=caseAddress(row);if(!$("medBeneficiaryName").value)$("medBeneficiaryName").value=caseName(row);if(!$("medPhone").value)$("medPhone").value=casePhone(row);if(!$("medNationalId").value)$("medNationalId").value=caseNational(row);if(!$("medRelation").value)$("medRelation").value="نفس الشخص";if(isDetailedCase(row)&&!$("medSource").value)$("medSource").value=row.researchCode||"بحث حالة تفصيلي";$("medAge").value=isDetailedCase(row)&&row.age!==""?String(row.age):calculateAge($("medNationalId").value);saveDraftSoon();
+  }
+  function syncMode(mode){
+    $("medRequestMode").value=mode;document.querySelectorAll("[data-med-mode]").forEach(function(btn){btn.classList.toggle("active",btn.getAttribute("data-med-mode")===mode);});$("medLinkedFields").style.display=mode==="linked"?"grid":"none";if(mode!=="linked"){$("medLinkedCase").value="";$("medCaseName").value="";}saveDraftSoon();
+  }
+  function updateOtherService(){var selected=Array.from(document.querySelectorAll('input[name="serviceTypes"]:checked')).map(function(x){return x.value;});$("medOtherWrap").style.display=selected.indexOf("أخرى")!==-1?"grid":"none";}
+  function previewFiles(input){
+    var host=$("medFilePreview");if(!host)return;host.innerHTML="";Array.from(input.files||[]).forEach(function(file){if(!String(file.type||"").startsWith("image/"))return;var url=URL.createObjectURL(file),item=document.createElement("div");item.className="v613-file-item";item.innerHTML='<img alt="معاينة التقرير"><span>'+esc(file.name)+'</span>';item.querySelector("img").src=url;item.querySelector("img").addEventListener("load",function(){setTimeout(function(){URL.revokeObjectURL(url);},1000);});host.appendChild(item);});
+  }
+  function bindForm(mode,row){
+    var form=$("medForm"),draft=readDraft(mode,row&&row.id);restoreDraft(draft);var linkedValue=draft&&draft.medLinkedCase||row&&row.linkedCaseKey||"";updateCaseOptions("",linkedValue);if(linkedValue)$("medLinkedCase").value=linkedValue;if(row&&row.caseName&&!$("medCaseName").value)$("medCaseName").value=row.caseName;
+    syncMode($("medRequestMode").value||"independent");updateOtherService();
+    document.querySelectorAll("[data-med-mode]").forEach(function(btn){btn.addEventListener("click",function(){syncMode(btn.getAttribute("data-med-mode"));});});
+    $("medCaseSearch").addEventListener("input",function(){updateCaseOptions(this.value,$("medLinkedCase").value);});$("medLinkedCase").addEventListener("change",applyLinkedCase);
+    $("medNationalId").addEventListener("input",function(){this.value=this.value.replace(/\D/g,"").slice(0,14);$("medAge").value=calculateAge(this.value);saveDraftSoon();});
+    $("medAttachmentFile").addEventListener("click",function(event){event.stopPropagation();});$("medAttachmentFile").addEventListener("change",function(event){event.preventDefault();event.stopPropagation();previewFiles(this);});
+    document.querySelectorAll('input[name="serviceTypes"]').forEach(function(el){el.addEventListener("change",function(){updateOtherService();saveDraftSoon();});});
+    $("medExpectedCost").addEventListener("input",function(){if(!$("medRequestedAmount").value.trim())$("medRequestedAmount").value=this.value;});
+    form.addEventListener("submit",function(event){event.preventDefault();event.stopPropagation();});form.addEventListener("input",saveDraftSoon);form.addEventListener("change",saveDraftSoon);
+    function cancel(){clearDraft(mode,row&&row.id);currentFormRoute=null;navigate("medical",{});}
+    $("medCancelStandalone").addEventListener("click",cancel);$("medFormBackBtn").addEventListener("click",cancel);
+    var canFullEdit=permission("canEditMedical"),canApprove=permission("canApproveMedical");if(mode==="edit"&&!canFullEdit&&canApprove){form.dataset.approvalOnly="1";var allowed=new Set(["medStatus","medApprovedAmount","medPaidAmount","medNotes"]);form.querySelectorAll("input,select,textarea").forEach(function(control){if(!allowed.has(control.id))control.disabled=true;});}
+  }
+  async function openMedicalFormRoute(mode,id){
+    mode=mode==="edit"?"edit":"add";if(mode==="add"&&!permission("canAddMedical")){if(typeof window.showPermissionDenied==="function")window.showPermissionDenied("ليس لديك صلاحية إضافة طلب طبي");return false;}if(mode==="edit"&&!(permission("canEditMedical")||permission("canApproveMedical"))){if(typeof window.showPermissionDenied==="function")window.showPermissionDenied("ليس لديك صلاحية تعديل الطلب الطبي");return false;}
+    var b=bridge();try{if(b&&typeof b.ensureLoaded==="function"&&!b.isLoaded()){if(typeof window.showLoader==="function")window.showLoader("جاري تجهيز استمارة الخدمة الطبية...");await b.ensureLoaded(false);}}catch(error){toast(error.message||"تعذر تجهيز الاستمارة","error",5000);return false;}finally{if(typeof window.hideLoader==="function")window.hideLoader();}
+    var row=mode==="edit"?currentRows().find(function(x){return String(x.id)===String(id);}):{};if(mode==="edit"&&!row){toast("لم يتم العثور على الطلب الطبي","error",4000);navigate("medical",{replace:true});return false;}
+    if(mode==="add"&&window.SONA3_DETAILED_RESEARCH_MEDICAL_DRAFT){var d=window.SONA3_DETAILED_RESEARCH_MEDICAL_DRAFT;row={linkedCaseKey:d.__medicalKey||"",caseName:d.name||"",region:d.region||"",address:d.address||"",source:d.researchCode||"بحث حالة تفصيلي",beneficiaryName:d.name||"",relation:"نفس الشخص",nationalId:d.nationalId||"",age:d.age==null?"":d.age,phone:d.phone||""};window.SONA3_DETAILED_RESEARCH_MEDICAL_DRAFT=null;}
+    currentFormRoute={mode:mode,id:row&&row.id||null};var page=ensureFormPage();page.innerHTML=formHtml(mode,row);activateOnly("medicalFormPage");bindForm(mode,row);if(mode==="add"&&row.linkedCaseKey){syncMode("linked");updateCaseOptions("",row.linkedCaseKey);$("medLinkedCase").value=row.linkedCaseKey;applyLinkedCase();toast("تم ملء بيانات البحث التفصيلي. راجع البيانات ثم اضغط حفظ.","success",4500);}requestAnimationFrame(function(){window.scrollTo(0,0);});return true;
+  }
+
+  /* ---------------- CSV and print ---------------- */
+  function csvCell(value){return '"'+String(value==null?"":value).replace(/"/g,'""')+'"';}
+  function exportMedicalCsv(){
+    var rows=filteredMedicalRows(),heads=["رقم الطلب","متلقي الخدمة","الحالة المرتبطة","الرقم القومي","الهاتف","المنطقة","الخدمات","الحالة","التشخيص","التكلفة","المعتمد","المدفوع","المتبقي"];
+    var lines=[heads.map(csvCell).join(",")].concat(rows.map(function(x){return [x.medicalId||x.id,x.beneficiaryName,x.caseName,x.nationalId,x.phone,x.region,(x.serviceTypes||[]).join(" | "),x.status,x.diagnosis,x.expectedCost,x.approvedAmount,x.paidAmount,remaining(x)].map(csvCell).join(",");}));
+    var blob=new Blob(["\ufeff"+lines.join("\n")],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="medical-services-"+new Date().toISOString().slice(0,10)+".csv";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);
+  }
+  function printField(label,value,wide){return '<div class="v613-print-field '+(wide?"wide":"")+'"><small>'+esc(label)+'</small><strong>'+esc(value==null||value===""?"غير محدد":value)+'</strong></div>';}
+  function printSection(title,body){return '<section class="v613-print-section"><h2>'+esc(title)+'</h2><div class="v613-print-grid">'+body+'</div></section>';}
+  function waitPrintImages(root){var images=Array.from(root.querySelectorAll("img"));return Promise.all(images.map(function(img){return new Promise(function(resolve){if(img.complete){resolve();return;}var done=function(){resolve();};img.addEventListener("load",done,{once:true});img.addEventListener("error",done,{once:true});setTimeout(done,8000);});}));}
+  async function showPrint(title,caseNameText,body){
+    var old=document.querySelector(".v613-print-root");if(old)old.remove();var root=document.createElement("div");root.className="v613-print-root";root.innerHTML='<header class="v613-print-header"><h1>'+esc(title)+'</h1>'+(caseNameText?'<div class="case-name">'+esc(caseNameText)+'</div>':'')+'<div class="v613-print-meta">تاريخ الطباعة: '+esc(new Date().toLocaleString("ar-EG"))+'</div></header>'+body;document.body.appendChild(root);await waitPrintImages(root);var cleanup=function(){setTimeout(function(){if(root.parentNode)root.remove();},300);window.removeEventListener("afterprint",cleanup);};window.addEventListener("afterprint",cleanup);setTimeout(function(){window.print();},120);
+  }
+  function printMedicalCase(row){
+    var images=(row.attachmentRecords||[]).filter(function(a){return a&&a.url;}).map(function(a){return '<figure class="v613-print-image"><img src="'+esc(a.url)+'" alt="'+esc(a.name||a.type||"تقرير طبي")+'"><figcaption>'+esc((a.type? a.type+" — ":"")+(a.name||"تقرير طبي"))+'</figcaption></figure>';}).join("");
+    var body=printSection("بيانات الطلب",printField("رقم الطلب",row.medicalId||row.id)+printField("حالة الطلب",row.status)+printField("المنطقة",row.region)+printField("مصدر الطلب",row.source))+
+      printSection("بيانات متلقي الخدمة",printField("اسم متلقي الخدمة",row.beneficiaryName,true)+printField("الحالة المرتبطة",row.caseName||"طلب مستقل")+printField("صلة المستفيد",row.relation)+printField("الرقم القومي",row.nationalId)+printField("السن",row.age)+printField("الهاتف",row.phone)+printField("العنوان",row.address,true))+
+      printSection("الخدمة والحالة الطبية",printField("نوع الخدمة",(row.serviceTypes||[]).concat(row.otherService?[row.otherService]:[]).join(" — "),true)+printField("التخصص",row.specialty)+printField("الأولوية",row.priority)+printField("الجهة الطبية",row.providerName)+printField("التشخيص",row.diagnosis,true)+printField("نوع المتابعة",row.requestNature,true))+
+      printSection("البيانات المالية",printField("التكلفة المتوقعة",money(row.expectedCost)+" ج.م")+printField("المبلغ المطلوب",money(row.requestedAmount)+" ج.م")+printField("المبلغ المعتمد",money(row.approvedAmount)+" ج.م")+printField("المدفوع",money(row.paidAmount)+" ج.م")+printField("المتبقي",money(remaining(row))+" ج.م")+printField("آخر تحديث",fmtDate(row.updatedAt)))+
+      printSection("الملاحظات",printField("ملاحظات",row.notes||"لا توجد ملاحظات",true))+(images?'<section class="v613-print-section"><h2>التقارير والصور المرفقة</h2><div class="v613-print-images">'+images+'</div></section>':'');
+    return showPrint("استمارة طلب خدمة طبية",row.beneficiaryName||row.caseName||"",body);
+  }
+  function printMedicalList(rows){var body=rows.length?rows.map(function(x){return '<article class="v613-print-list-card"><h2>'+esc(x.beneficiaryName||x.caseName||"بدون اسم")+'</h2><p>'+esc([x.medicalId||x.id,x.region,x.status].filter(Boolean).join(" — "))+'</p><p>'+esc((x.serviceTypes||[]).join(" — ")+" | "+(x.diagnosis||""))+'</p><p>المتبقي: '+esc(money(remaining(x)))+' ج.م</p></article>';}).join(""):'<p>لا توجد طلبات.</p>';return showPrint("كشف الخدمات الطبية","",body);}
+
+  /* ---------------- Settings landing ---------------- */
+  function openSettingsHome(){if(typeof window.closeSidebar==="function")window.closeSidebar();return navigate("settings",{});}
+  function applySettingsLanding(){var parsed=window.SONA3_NAVIGATION_MANAGER&&window.SONA3_NAVIGATION_MANAGER.parseLocation?window.SONA3_NAVIGATION_MANAGER.parseLocation():{};if(parsed.tab==="settings"&&!parsed.section)document.querySelectorAll(".settings-section,.settings-nav").forEach(function(el){el.classList.remove("active");});}
+
+  /* ---------------- Operations section preloader ---------------- */
+  var PRELOAD_SECTIONS=[
+    {key:"cases",title:"الحالات وإدارة الحالات",description:"تحميل كل الحالات المتاحة للحساب للاستخدام دون إعادة التحميل بين صفحات الحالات."},
+    {key:"distribution",title:"التوزيع والتسليم",description:"تحميل كل حالات التوزيع وتجهيز قوائم المناطق والتسليم مسبقًا."},
+    {key:"medical",title:"الخدمات الطبية",description:"تحديث وتحميل كل طلبات الخدمات الطبية والتقارير المرتبطة."},
+    {key:"research",title:"البحث التفصيلي",description:"تحميل بيانات البحث التفصيلي المتاحة وتجهيزها للاستخدام الطبي."}
+  ];
+  function preloadMeta(key){return safe(function(){return JSON.parse(localStorage.getItem(PRELOAD_PREFIX+key)||"null");},null);}
+  function setPreloadMeta(key,data){localStorage.setItem(PRELOAD_PREFIX+key,JSON.stringify(data));}
+  function ensureOperationsPreload(){
+    var page=$("operationsCenterPage");if(!page||$("opsPreloadSection"))return;var section=document.createElement("section");section.className="ops-preload-section";section.id="opsPreloadSection";section.innerHTML='<h3>تحميل بيانات أقسام البرنامج</h3><div class="ops-preload-grid" id="opsPreloadGrid">'+PRELOAD_SECTIONS.map(function(item){var meta=preloadMeta(item.key);return '<article class="ops-preload-card" data-preload-card="'+item.key+'"><h4>'+esc(item.title)+'</h4><p>'+esc(item.description)+'</p><div class="ops-preload-meta"><span id="preloadCount-'+item.key+'">الحجم: غير محسوب</span><span id="preloadTime-'+item.key+'">'+(meta&&meta.at?'آخر تحميل: '+esc(new Date(meta.at).toLocaleString("ar-EG")):'لم يُحمّل بعد')+'</span></div><button type="button" class="ops-preload-btn" data-preload="'+item.key+'">تحميل كامل البيانات</button><div class="ops-preload-status" id="preloadStatus-'+item.key+'">'+(meta?'محمل سابقًا: '+esc(meta.count||0)+' سجل':'جاهز عند الطلب')+'</div></article>';}).join("")+'</div>';var actions=page.querySelector(".ops-actions");if(actions)actions.insertAdjacentElement("afterend",section);else page.appendChild(section);section.addEventListener("click",function(event){var btn=event.target.closest("[data-preload]");if(btn)requestSectionPreload(btn.getAttribute("data-preload"),btn);});estimateAllSections();
+  }
+  async function estimateSection(key){
+    if(key==="cases"||key==="distribution"){var rb=window.SONA3_V067_SUPABASE_READ_BRIDGE;if(rb&&typeof rb.getCaseCounts==="function"){var stats=await rb.getCaseCounts();return Number(stats&&stats.total||0);}}
+    if(key==="medical")return currentRows().length;
+    if(key==="research"&&window.SONA3_DETAILED_RESEARCH&&typeof window.SONA3_DETAILED_RESEARCH.listRows==="function"){var rows=await Promise.resolve(window.SONA3_DETAILED_RESEARCH.listRows(""));return Array.isArray(rows)?rows.length:0;}
+    return 0;
+  }
+  async function estimateAllSections(){PRELOAD_SECTIONS.forEach(async function(item){try{var count=await estimateSection(item.key),el=$("preloadCount-"+item.key);if(el)el.textContent="الحجم: "+count.toLocaleString("ar-EG")+" سجل";}catch(_){}});}
+  function riskMessage(count,title){if(count>3000)return 'بيانات «'+title+'» هائلة جدًا ('+count.toLocaleString("ar-EG")+' سجل). يُنصح بعدم التحميل الكامل إلا عند ضرورة تشغيلية واضحة، لأنه قد يسبب ضغطًا كبيرًا على السيرفر والاتصال.';if(count>500)return 'تحميل '+count.toLocaleString("ar-EG")+' سجل من «'+title+'» قد يسبب ضغطًا على السيرفر ويستغرق وقتًا. استخدمه فقط عند الحاجة للعمل على كل البيانات دون تنقل متكرر.';return 'سيتم تحميل '+count.toLocaleString("ar-EG")+' سجل تقريبًا من «'+title+'». قد يحدث ضغط مؤقت على الاتصال، وسيستمر التحديث في الخلفية دون إغلاق الشاشة.';}
+  function confirmDialog(title,message){return new Promise(function(resolve){var overlay=document.createElement("div");overlay.className="v613-confirm-overlay";overlay.innerHTML='<div class="v613-confirm-box"><h3>'+esc(title)+'</h3><p>'+esc(message)+'</p><div class="v613-confirm-actions"><button type="button" class="v613-confirm-ok">موافقة</button><button type="button" class="v613-confirm-cancel">إلغاء</button></div></div>';document.body.appendChild(overlay);function done(value){overlay.remove();resolve(value);}overlay.querySelector(".v613-confirm-ok").addEventListener("click",function(){done(true);});overlay.querySelector(".v613-confirm-cancel").addEventListener("click",function(){done(false);});overlay.addEventListener("click",function(e){if(e.target===overlay)done(false);});});}
+  function setGlobalRows(rows,total){rows=Array.isArray(rows)?rows.slice():[];var rb=window.SONA3_V067_SUPABASE_READ_BRIDGE;if(rb&&typeof rb.acceptPrefetchedCases==="function")rb.acceptPrefetchedCases(rows,total||rows.length);else{window.allRows=rows.slice();safe(function(){allRows=rows.slice();});window.__SONA3_CASES_TOTAL__=Math.max(Number(total)||0,rows.length);window.__SONA3_FULL_CASES_PRELOADED__=rows.length>0;}}
+  async function preloadCases(onProgress){var rb=window.SONA3_V067_SUPABASE_READ_BRIDGE;if(!rb||typeof rb.exportCases!=="function")throw new Error("جسر قراءة الحالات غير متاح");var result=await rb.exportCases({pageSize:500,maxRows:100000,onProgress:onProgress});var rows=result&&Array.isArray(result.rows)?result.rows:[];setGlobalRows(rows,result.total||rows.length);return {count:rows.length,total:result.total||rows.length};}
+  async function executePreload(key,status){
+    if(key==="cases")return preloadCases(function(p){status("جاري تحميل "+p.loaded.toLocaleString("ar-EG")+" من "+p.total.toLocaleString("ar-EG"));});
+    if(key==="distribution"){var result=await preloadCases(function(p){status("جاري تحميل حالات التوزيع: "+p.loaded.toLocaleString("ar-EG")+" من "+p.total.toLocaleString("ar-EG"));});if(typeof window.loadDeliveryCandidateRegionsFromSupabase==="function")await window.loadDeliveryCandidateRegionsFromSupabase();if(typeof window.populateDeliveryRegions==="function")window.populateDeliveryRegions();if(typeof window.renderDeliveryAll==="function")window.renderDeliveryAll();window.__SONA3_DISTRIBUTION_FULL_CASES__=true;return result;}
+    if(key==="medical"){var b=bridge();if(!b||typeof b.ensureLoaded!=="function")throw new Error("خدمة البيانات الطبية غير متاحة");var rows=await b.ensureLoaded(true);renderMedical(true);return {count:rows.length,total:rows.length};}
+    if(key==="research"){if(!window.SONA3_DETAILED_RESEARCH)throw new Error("البحث التفصيلي غير متاح");if(typeof window.SONA3_DETAILED_RESEARCH.preloadForMedical==="function")await window.SONA3_DETAILED_RESEARCH.preloadForMedical();var list=typeof window.SONA3_DETAILED_RESEARCH.listRows==="function"?await Promise.resolve(window.SONA3_DETAILED_RESEARCH.listRows("")):[];return {count:Array.isArray(list)?list.length:0,total:Array.isArray(list)?list.length:0};}
+    throw new Error("قسم غير معروف");
+  }
+  async function requestSectionPreload(key,button){
+    var item=PRELOAD_SECTIONS.find(function(x){return x.key===key;});if(!item)return;var count=0;try{count=await estimateSection(key);}catch(_){}var accepted=await confirmDialog("تأكيد التحميل الكامل",riskMessage(count,item.title));if(!accepted)return;var statusEl=$("preloadStatus-"+key);button.disabled=true;button.textContent="جاري التحميل...";var setStatus=function(text){if(statusEl)statusEl.textContent=text;toast(text,"info",1400);};
+    try{setStatus("بدأ التحميل في الخلفية...");var result=await executePreload(key,setStatus),meta={at:Date.now(),count:result.count||0,total:result.total||result.count||0};setPreloadMeta(key,meta);if(statusEl)statusEl.textContent="تم تحميل "+meta.count.toLocaleString("ar-EG")+" سجل بنجاح";var time=$("preloadTime-"+key);if(time)time.textContent="آخر تحميل: "+new Date(meta.at).toLocaleString("ar-EG");toast("اكتمل تحميل بيانات "+item.title,"success",2400);}
+    catch(error){if(statusEl)statusEl.textContent=error.message||"فشل التحميل";toast(error.message||"تعذر التحميل الكامل","error",5000);}finally{button.disabled=false;button.textContent="تحميل كامل البيانات";}
+  }
+
+  /* ---------------- Permission and legacy hooks ---------------- */
+  function patchOperationsPermission(){
+    var item=$("sideOperationsCenterItem");if(item){var allowed=permission("canOpenOperationsCenter");item.style.display=allowed?"":"none";item.setAttribute("aria-hidden",allowed?"false":"true");item.dataset.permissionLocked=allowed?"false":"true";item.classList.toggle("locked-option",!allowed);}
+  }
+  function bindEvents(){
+    document.addEventListener("sona3:medical-data-updated",function(){if($("medical")&&$("medical").classList.contains("active"))renderMedical(true);});
+    document.addEventListener("sona3:medical-saved",function(){if(currentFormRoute){clearDraft(currentFormRoute.mode,currentFormRoute.id);currentFormRoute=null;}medicalFirstLoadDone=true;renderMedical(false);navigate("medical",{replace:true});});
+    document.addEventListener("sona3:medical-deleted",function(){renderMedical(true);});
+    document.addEventListener("sona3:navigation",function(event){var detail=event.detail||{};if(detail.tab==="settings")applySettingsLanding();if(detail.tab==="operationsCenter")setTimeout(ensureOperationsPreload,0);});
+    document.addEventListener("sona3:session-ready",patchOperationsPermission);document.addEventListener("sona3:permissions-changed",patchOperationsPermission);
+  }
+  function boot(){
+    window.__SONA3_APP_VERSION__=VERSION;window.__SONA3_RUNTIME_VERSION__=VERSION;window.__SONA3_BUILD_TAG__=BUILD;
+    window.openMedicalServices=openMedicalServices;window.openMedicalFormRoute=openMedicalFormRoute;window.openSettingsHome=openSettingsHome;
+    var originalSwitchSettings=window.switchSettingsSection;
+    if(typeof originalSwitchSettings==="function"&&!originalSwitchSettings.__v613){
+      var switchWrapper=function(section){return navigate("settings",{section:section});};
+      switchWrapper.__v613=true;switchWrapper.__original=originalSwitchSettings;window.switchSettingsSection=switchWrapper;
+    }
+    window.SONA3_V613_MEDICAL={open:openMedicalServices,openForm:openMedicalFormRoute,refresh:refreshMedicalInBackground,render:renderMedical,printCase:printMedicalCase,printList:printMedicalList,exportCsv:exportMedicalCsv};
+    window.SONA3_V613_SECTION_PRELOADER={ensure:ensureOperationsPreload,load:requestSectionPreload,estimate:estimateSection};
+    bindEvents();patchOperationsPermission();applySettingsLanding();setTimeout(function(){ensureOperationsPreload();if(typeof window.sona3ApplyVersionLabels==="function")window.sona3ApplyVersionLabels();},0);
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot();
+})();

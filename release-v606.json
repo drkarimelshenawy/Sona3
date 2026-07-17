@@ -1,0 +1,15 @@
+{
+  "name": "Sona3 V6.0.6",
+  "version": "6.0.6",
+  "releaseCode": "v606-dynamic-users-stable-20260713",
+  "date": "2026-07-13",
+  "scope": [
+    "semantic-deduplication-of-dynamic-case-fields",
+    "single-dynamic-schema-for-add-edit-details",
+    "fresh-full-case-details-on-open",
+    "region-preselection-in-case-edit",
+    "egyptian-national-id-age-calculation",
+    "owner-atomic-user-update",
+    "complete-user-registry-status-filters"
+  ]
+}

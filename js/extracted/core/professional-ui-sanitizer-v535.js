@@ -1,0 +1,131 @@
+/* Sona3 v535 production UI sanitizer.
+   Keeps user-facing messages professional and avoids exposing runtime internals. */
+(function(){
+  "use strict";
+  if(window.__SONA3_V535_PRO_UI_SANITIZER__) return;
+  window.__SONA3_V535_PRO_UI_SANITIZER__ = true;
+
+  const TECH_RE = /(Supabase|Apps Script|Google Sheet|Google Drive|Edge Function|Edge Functions|R2|Worker|worker|bridge|schema|RLS|profiles|audit_logs|export_templates|notification_reads|settings|system_settings|public\.|\/rest\/v1|\/auth\/v1|rnliavliecgcfpocriya|script\.google|macros\/s|جوجل|سوبابيز|ابب\s*سكريبت|آب\s*سكريبت|قاعدة البيانات|جدول|الخادم|السكيما|الصلاحيات التقنية)/i;
+  const LOGIN_RE = /(invalid login credentials|invalid credentials|jwt|token|فشل تسجيل الدخول|لم يتم تسجيل الدخول|كلمة مرور المستخدم|auth|session)/i;
+  const LOADING_RE = /(جاري|تحميل|حفظ|حذف|تحديث|تجهيز|استعادة|فتح|إنشاء|انشاء|رفع|processing|loading|saving|deleting|updating)/i;
+
+  function stripTechnicalWords(text){
+    return String(text || "")
+      .replace(/\s*(في|من|عبر)?\s*Supabase/ig, "")
+      .replace(/\s*عبر\s+Edge Functions?/ig, "")
+      .replace(/\s*من\s+Google Sheet/ig, "")
+      .replace(/\s*في\s+Google Sheet/ig, "")
+      .replace(/\s*لن يتم تعديل Google Sheet\.?/ig, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function normalizeLoader(message){
+    let text = stripTechnicalWords(message);
+    if(!text) return "جاري تنفيذ العملية...";
+    if(/تسجيل الدخول/i.test(text)) return "جاري تسجيل الدخول...";
+    if(/استعادة الجلسة/i.test(text)) return "جاري استعادة الجلسة...";
+    if(/تحميل.*الإعدادات|settings/i.test(text)) return "جاري تحميل إعدادات النظام...";
+    if(/تحميل.*الإشعار|الإشعارات|notification/i.test(text)) return "جاري تحميل الإشعارات...";
+    if(/حفظ.*الإشعار|notification/i.test(text)) return "جاري حفظ الإشعار...";
+    if(/حذف.*الإشعار|notification/i.test(text)) return "جاري حذف الإشعار...";
+    if(/الخدمات الطبية|medical/i.test(text)) return "جاري تحميل الخدمات الطبية...";
+    if(/أول صفحة من الحالات|الحالات/i.test(text)) return "جاري تحميل بيانات النظام...";
+    if(!/^جاري/.test(text) && LOADING_RE.test(text)) return text;
+    return text;
+  }
+
+  function normalize(message, fallback){
+    let text = String(message == null ? "" : message).trim();
+    if(!text) return fallback || "تم تنفيذ العملية.";
+    if(LOADING_RE.test(text) && !/(تعذر|خطأ|فشل|failed|error|denied|not allowed|invalid)/i.test(text)){
+      return normalizeLoader(text);
+    }
+    if(LOGIN_RE.test(text)){
+      return "اسم المستخدم أو كلمة المرور غير صحيحة.";
+    }
+    if(/permission denied|not allowed|42501|403|401|RLS/i.test(text)){
+      return "ليس لديك صلاحية لتنفيذ هذه العملية.";
+    }
+    if(/failed to fetch|network|load failed|timeout|تعذر الاتصال/i.test(text)){
+      return "تعذر الاتصال حاليًا. تحقق من الإنترنت ثم حاول مرة أخرى.";
+    }
+    if(TECH_RE.test(text)){
+      if(/حفظ|save|update|insert|delete|تحديث|حذف|إضافة|اضافة/i.test(text)){
+        return "تعذر إتمام العملية حاليًا. حاول مرة أخرى.";
+      }
+      if(/تحميل|load|list|read|جلب/i.test(text)){
+        return "تعذر تحميل البيانات حاليًا. حاول مرة أخرى.";
+      }
+      return fallback || "تعذر تنفيذ العملية حاليًا.";
+    }
+    return text
+      ? stripTechnicalWords(text) || (fallback || "تم تنفيذ العملية.")
+      : (fallback || "تم تنفيذ العملية.");
+  }
+
+  window.sona3SanitizeUiMessage = normalize;
+
+  function installToastWrapper(){
+    if(typeof window.showToast !== "function" || window.showToast.__sona3Sanitized) return;
+    const original = window.showToast;
+    const wrapped = function(message, type, duration){
+      return original.call(this, normalize(message, type === "success" ? "تم تنفيذ العملية بنجاح." : "تعذر تنفيذ العملية."), type, duration);
+    };
+    wrapped.__sona3Sanitized = true;
+    window.showToast = wrapped;
+  }
+
+  function installLoaderWrapper(){
+    if(typeof window.showLoader !== "function" || window.showLoader.__sona3Sanitized) return;
+    const original = window.showLoader;
+    const wrapped = function(message){
+      return original.call(this, normalizeLoader(message || "جاري تنفيذ العملية..."));
+    };
+    wrapped.__sona3Sanitized = true;
+    window.showLoader = wrapped;
+  }
+
+  function sanitizeNodeText(node){
+    if(!node || node.nodeType !== 3) return;
+    const value = node.nodeValue || "";
+    if(TECH_RE.test(value) || LOGIN_RE.test(value)){
+      node.nodeValue = LOADING_RE.test(value)
+        ? normalizeLoader(value)
+        : normalize(value, "تعذر تنفيذ العملية حاليًا.");
+    }
+  }
+
+  function sanitizeTree(root){
+    try{
+      const walker = document.createTreeWalker(root || document.body, NodeFilter.SHOW_TEXT);
+      let node;
+      while((node = walker.nextNode())) sanitizeNodeText(node);
+    }catch(_){}
+  }
+
+  function boot(){
+    installToastWrapper();
+    installLoaderWrapper();
+    sanitizeTree(document.body);
+    try{
+      const mo = new MutationObserver(function(mutations){
+        installToastWrapper();
+        installLoaderWrapper();
+        mutations.forEach(function(m){
+          if(m.type === "characterData") sanitizeNodeText(m.target);
+          (m.addedNodes || []).forEach(function(node){
+            if(node.nodeType === 3) sanitizeNodeText(node);
+            else if(node.nodeType === 1) sanitizeTree(node);
+          });
+        });
+      });
+      mo.observe(document.body || document.documentElement, {childList:true, subtree:true, characterData:true});
+    }catch(_){}
+  }
+
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot, {once:true});
+  else boot();
+  setTimeout(boot, 500);
+  setTimeout(boot, 1500);
+})();

@@ -1,0 +1,11 @@
+/* Sona3 V6.1.0 plus — developer-center theme parity. */
+html.dark-mode,html.dark-mode body{background:#0b1220;color:#e5edf8}
+html.dark-mode .soc-login-card,html.dark-mode .soc-app-shell,html.dark-mode .soc2-panel,
+html.dark-mode .soc2-item,html.dark-mode .soc2-tool-card,html.dark-mode .soc2-modal,
+html.dark-mode .soc2-modal-card,html.dark-mode .soc2-setting-card,html.dark-mode .soc2-empty,
+html.dark-mode .soc-loader-card{background:#111b2d!important;color:#e5edf8!important;border-color:#334155!important}
+html.dark-mode h1,html.dark-mode h2,html.dark-mode h3,html.dark-mode h4,html.dark-mode strong,
+html.dark-mode label,html.dark-mode b{color:#f8fafc!important}
+html.dark-mode p,html.dark-mode small,html.dark-mode .soc2-muted{color:#b9c7dc!important}
+html.dark-mode input,html.dark-mode select,html.dark-mode textarea{background:#0b1323!important;color:#f8fafc!important;border-color:#334155!important}
+html.dark-mode .soc2-nav,html.dark-mode .soc2-section-head,html.dark-mode .soc2-item.active{background:#17243a!important;border-color:#334155!important}

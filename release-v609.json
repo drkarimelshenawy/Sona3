@@ -1,0 +1,13 @@
+{
+  "name": "Sona3 V6.0.9",
+  "version": "6.0.9",
+  "releaseCode": "v609-security-stability-20260714",
+  "date": "2026-07-14",
+  "scope": [
+    "atomic-case-and-dynamic-values-save",
+    "action-password-rate-limit-and-lockout",
+    "owner-only-security-overrides",
+    "authoritative-session-regions",
+    "expanded-sanitized-audit-log"
+  ]
+}

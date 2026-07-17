@@ -1,0 +1,9 @@
+@page{size:A4 landscape;margin:8mm}
+body{font-family:Arial,Tahoma,sans-serif;direction:rtl;margin:0;color:#111}
+.page{padding:8mm}
+h1{text-align:center;margin:0 0 8px}
+.meta{text-align:center;margin-bottom:10px;color:#555}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{border:1px solid #222;padding:5px;text-align:right;vertical-align:top}
+th{background:#e5e7eb}
+.num-col{width:28px;text-align:center}

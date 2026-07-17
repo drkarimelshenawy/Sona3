@@ -1,0 +1,13 @@
+@page{size:A4 portrait;margin:6mm}
+html,body{margin:0;padding:0;background:#fff;color:#000}
+body{direction:rtl;font-family:Arial,Tahoma,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.no-print{position:sticky;top:0;display:flex;gap:8px;justify-content:center;align-items:center;padding:8px;background:#f8fafc;border-bottom:1px solid #cbd5e1}
+.no-print button{border:1px solid #111827;border-radius:6px;background:#111827;color:#fff;padding:8px 14px;font-weight:700;cursor:pointer}
+.print-note{font-size:12px;color:#475569}
+.a4-print-page{width:198mm;height:270mm;margin:0 auto;box-sizing:border-box;page-break-after:always;break-after:page;display:grid;gap:2.4mm}
+.print-card-row,.duplex-card-cell{break-inside:avoid;page-break-inside:avoid}
+.single-card-pair{display:grid;grid-template-columns:1fr 1fr;gap:3mm;height:100%}
+.print-img-box,.duplex-img-box{border:1px solid #111;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.print-img-box img,.duplex-img-box img{max-width:100%;max-height:100%;object-fit:contain}
+.duplex-print-page{grid-template-columns:1fr 1fr}
+@media print{.no-print{display:none!important}.a4-print-page{margin:0}}

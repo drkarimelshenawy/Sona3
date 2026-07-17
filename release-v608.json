@@ -1,0 +1,14 @@
+{
+  "name": "Sona3 V6.0.8",
+  "version": "6.0.8",
+  "releaseCode": "v608-final-health-profile-session-20260714",
+  "date": "2026-07-14",
+  "scope": [
+    "health-dynamic-fields-runtime-repair",
+    "recent-cases-readable-details",
+    "technical-field-id-filtering",
+    "strict-profile-and-permission-context",
+    "persistent-refresh-token-session",
+    "non-blocking-cached-loading"
+  ]
+}

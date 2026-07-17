@@ -1,0 +1,66 @@
+/* Sona3 V6.1.0 plus — release-level UI consistency and safe refresh hooks. */
+(function sona3V610PlusRelease(){
+  "use strict";
+  if(window.__SONA3_V610_PLUS_RELEASE__) return;
+  window.__SONA3_V610_PLUS_RELEASE__ = true;
+
+  function cleanVersion(value){
+    const raw = String(value == null ? "" : value).trim().replace(/^الإصدار\s*/i, "");
+    return raw || "v6.1.0 plus";
+  }
+  function applyVersion(value, persist){
+    const version = cleanVersion(value);
+    const label = "الإصدار " + version;
+    window.__SONA3_RUNTIME_VERSION__ = version;
+    window.__SONA3_APP_VERSION__ = version;
+    window.__SONA3_APP_VERSION_LABEL__ = label;
+    if(persist !== false){ try{ localStorage.setItem("sona3.runtime.version", version); }catch(_){ } }
+    if(window.SONA3_CONFIG) window.SONA3_CONFIG.appVersion = version;
+    try{ if(window.appSettings) window.appSettings.appVersion = version; }catch(_){ }
+    document.querySelectorAll("#loginVersionBadge,#sidebarVersionBadge,.dt-version-footer,[data-sona3-version]").forEach(function(node){ node.textContent = label; });
+    const chip = document.getElementById("homeVersionChip");
+    if(chip) chip.textContent = version;
+    const designInput = document.getElementById("designAppVersion");
+    if(designInput && document.activeElement !== designInput) designInput.value = version;
+    if(typeof window.sona3ApplyVersionLabels === "function") window.sona3ApplyVersionLabels();
+    document.dispatchEvent(new CustomEvent("sona3:version-changed", {detail:{version:version,label:label}}));
+    return version;
+  }
+  window.SONA3_VERSION_SYNC = Object.freeze({apply:applyVersion, clean:cleanVersion});
+  window.addEventListener("storage", function(event){
+    if(event.key === "sona3.runtime.version" && event.newValue) applyVersion(event.newValue, false);
+  });
+
+  function installToastDeduplication(){
+    const original = window.showToast;
+    if(typeof original !== "function" || original.__sona3V610Wrapped) return;
+    const recent = new Map();
+    function wrapped(message, type, duration){
+      const key = String(type || "info") + "|" + String(message || "").replace(/\s+/g, " ").trim();
+      const now = Date.now();
+      const last = recent.get(key) || 0;
+      if(now - last < 1200) return;
+      recent.set(key, now);
+      if(recent.size > 80){ recent.forEach(function(timestamp, oldKey){ if(now - timestamp > 10000) recent.delete(oldKey); }); }
+      return original.apply(this, arguments);
+    }
+    wrapped.__sona3V610Wrapped = true;
+    window.showToast = wrapped;
+  }
+
+  function refreshScopedUi(){
+    if(typeof window.loadRegions === "function") Promise.resolve(window.loadRegions()).catch(function(){});
+    if(typeof window.fillExtractRegionSelect === "function"){
+      window.fillExtractRegionSelect("dataExportRegion");
+      window.fillExtractRegionSelect("imageExportRegion");
+    }
+  }
+  document.addEventListener("sona3:session-ready", function(){ setTimeout(refreshScopedUi, 0); });
+  document.addEventListener("sona3:request-permission-refresh", function(){ setTimeout(refreshScopedUi, 0); });
+
+  document.addEventListener("DOMContentLoaded", function(){
+    installToastDeduplication();
+    try{ applyVersion((window.appSettings && window.appSettings.appVersion) || localStorage.getItem("sona3.runtime.version") || window.__SONA3_APP_VERSION__); }catch(_){ applyVersion(window.__SONA3_APP_VERSION__); }
+  }, {once:true});
+  installToastDeduplication();
+})();

@@ -1,0 +1,1950 @@
+<!DOCTYPE html>
+<!-- ============================================================
+     AZKAR V447 HTML CLEANUP BATCH
+     Source baseline: V443_CORE_UI_BATCH
+
+     نطاق هذه الدفعة:
+     - تنظيف تعليقات HTML القديمة والمضللة.
+     - تنظيم منطقة تحميل CSS/JS بعناوين واضحة.
+     - الحفاظ الكامل على ids/classes/inline handlers/script order.
+     - لا يوجد نقل onclick ولا تغيير منطق تشغيل في هذه الدفعة.
+     ============================================================ -->
+<html lang="ar" dir="rtl">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+
+<title>منظومة حالات صناع الحياة أبو المطامير</title>
+<script>
+window.__SONA3_V526_EXPLICIT_RUNTIME_OWNER__ = true;
+window.__SONA3_V506_DISABLE_INTERMEDIATE_DISTRIBUTION_RENDERERS__ = true;
+window.__SONA3_V510_CLEAN_OWNER_BUILD__ = true;
+window.__SONA3_V510_OVERLAY_STACK_NORMALIZED__ = true;
+window.__SONA3_V510_SINGLE_DISTRIBUTION_OWNER__ = false;
+window.__SONA3_V510_SINGLE_SOC_OWNER__ = true;
+window.__SONA3_V511_SAFE_MODE__ = true;
+window.__SONA3_APP_VERSION__ = "v6.1.6";
+window.__SONA3_APP_VERSION_LABEL__ = "الإصدار v6.1.6";
+window.__SONA3_BUILD_TAG__ = "v616-20260717";
+</script>
+<script src="config/app-config.js"></script>
+
+<!-- PWA Meta Tags -->
+<meta name="theme-color" content="#0f766e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="صناع الحياة">
+<meta name="description" content="نظام متكامل لإدارة وتتبع الحالات الاجتماعية">
+
+<!-- Manifest Link -->
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+<!-- Apple Touch Icon -->
+
+<!-- Favicon -->
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="css/extracted/sona3-v081-inline-css.css">
+<link rel="stylesheet" href="css/release/sona3-v600-release.css">
+<link rel="stylesheet" href="css/release/sona3-v603-release.css">
+<link rel="stylesheet" href="css/release/sona3-v605-release.css">
+<link rel="stylesheet" href="css/release/sona3-v606-release.css">
+<link rel="stylesheet" href="css/release/sona3-v607-release.css">
+<link rel="stylesheet" href="css/release/sona3-v608-release.css">
+<link rel="stylesheet" href="css/release/sona3-v610-plus-release.css">
+<link rel="stylesheet" href="css/release/sona3-v612-release.css">
+<link rel="stylesheet" href="css/release/sona3-v616-release.css">
+
+<script src="js/extracted/sona3-v081-no-sw-guard.js"></script>
+</head>
+<body>
+
+
+<!-- ============================================================
+     HTML BODY MAP — V447
+     01) Toast / notification hosts
+     02) Login screen
+     03) Global loader
+     04) Password / notification / edit / crop modals
+     05) Sidebar
+     06) Main app shell + home dashboard
+     07) Search / Add / Manage / Extract tabs
+     08) Distribution / Notifications / Settings tabs
+     09) Script loader
+     ============================================================ -->
+<div class="toast-container" id="toastContainer"></div>
+<div class="notification-bar-host" id="notificationBarHost"></div>
+
+<div class="soft-loading-bar" id="softLoadingBar" aria-live="polite">
+    <span class="soft-loading-spinner"></span>
+    <span id="softLoadingText">جاري التحديث...</span>
+</div>
+
+
+<!-- ============================================================
+     SECTION 01 — LOGIN SCREEN
+     ============================================================ -->
+<div id="loginScreen" class="login-screen" style="display:flex;">
+    <div class="login-card">
+        <div class="login-system-card">
+            <h1 id="loginHeaderTitle">منظومة حالات صناع الحياة أبو المطامير</h1>
+            <p id="loginHeaderSubtitle">نظام متكامل لإدارة وتتبع الحالات الاجتماعية</p>
+        </div>
+
+        <div class="login-logo">🔐</div>
+        <div class="login-auth-title">تسجيل الدخول</div>
+        <div class="login-auth-appname" id="loginAppNameText">منظومة حالات صناع الحياة أبو المطامير</div>
+
+        <div id="loginError" class="login-error"></div>
+
+        <div class="field login-field-clean">
+            <label>اسم المستخدم</label>
+            <div class="login-input-wrap">
+                <span class="login-field-icon">👤</span>
+                <input type="text" id="loginUsername" autocomplete="username" placeholder="اكتب اسم المستخدم" onkeydown="if(event.key==='Enter')document.getElementById('loginPassword').focus()">
+            </div>
+        </div>
+
+        <div class="field login-field-clean">
+            <label>كلمة المرور</label>
+            <div class="login-input-wrap has-toggle">
+                <span class="login-field-icon">🔒</span>
+                <input type="password" id="loginPassword" autocomplete="current-password" placeholder="اكتب كلمة المرور" onkeydown="if(event.key==='Enter')login()">
+                <button type="button" class="password-toggle-btn" onclick="toggleLoginPassword()" aria-label="إظهار أو إخفاء كلمة المرور">👁</button>
+            </div>
+        </div>
+
+        <label class="login-remember-row" for="loginRememberMe">
+            <input type="checkbox" id="loginRememberMe" checked>
+            <span>تذكرني على هذا الجهاز</span>
+            <small>يحفظ جلسة الدخول واسم المستخدم فقط، ولا يحفظ كلمة المرور.</small>
+        </label>
+
+        <button class="btn btn-primary login-submit-btn" onclick="login()">دخول</button>
+        
+
+        <!-- زر تثبيت PWA الجديد أسفل نموذج تسجيل الدخول -->
+        <div style="text-align:center; margin:12px 0;">
+            <button id="installAppBtn" class="btn btn-primary" style="display:none;" onclick="installApp()">
+📲 تثبيت على جهازك
+</button>
+        </div>
+
+        <div class="login-version-badge" id="loginVersionBadge">الإصدار v6.1.6</div>
+    </div>
+</div>
+
+<!-- ============================================================
+     SECTION 02 — GLOBAL LOADER
+     ============================================================ -->
+<div id="globalLoader" class="global-loader-overlay" style="display:none;">
+    <div class="global-loader-card" role="status" aria-live="polite">
+        <div class="global-loader-pulse" aria-hidden="true">
+            <span></span><span></span><span></span>
+        </div>
+        <div class="global-loader-copy">
+            <strong id="globalLoaderText">جاري التحميل...</strong>
+            <small id="globalLoaderSubText">يرجى الانتظار لحظات.</small>
+        </div>
+        <div class="global-loader-progress" aria-hidden="true"><span></span></div>
+    </div>
+</div>
+
+<!-- ============================================================
+     SECTION 03 — PASSWORD MODAL
+     ============================================================ -->
+<div class="modal-overlay" id="passwordModal">
+    <div class="modal-box small-modal">
+        <h2 class="modal-title" id="passwordTitle">إدخال الباسورد</h2>
+        <p class="modal-note" id="passwordNote">اكتب باسورد العملية للمتابعة</p>
+
+        <div class="field">
+            <input 
+                type="password" 
+                id="passwordInput" 
+                class="password-input"
+                minlength="1"
+                maxlength="128"
+                autocomplete="current-password"
+                placeholder="اكتب باسورد العملية"
+            >
+        </div>
+
+        <div class="modal-actions">
+            <button class="btn btn-light" onclick="closePasswordModal()">إلغاء</button>
+            <button class="btn btn-primary" onclick="confirmPasswordModal()">موافقة</button>
+        </div>
+    </div>
+
+</div>
+
+<!-- ============================================================
+     SECTION 03B — NOTIFICATION MODAL
+     ============================================================ -->
+<div class="modal-overlay" id="notificationModal">
+    <div class="modal-box notification-modal-box">
+        <span class="notification-modal-level" id="notificationModalLevel">إشعار</span>
+        <h2 class="modal-title" id="notificationModalTitle">عنوان الإشعار</h2>
+        <p class="modal-note" id="notificationModalBody">نص الإشعار</p>
+        <div class="modal-actions">
+            <button class="btn btn-primary" type="button" onclick="closeNotificationModal()">فهمت</button>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================
+     SECTION 04 — EDIT MODAL
+     ============================================================ -->
+<div class="modal-overlay" id="editModal">
+    <div class="modal-box">
+        <h2 class="modal-title">✍️ تعديل بيانات الحالة</h2>
+        <p class="modal-note">بعد الحفظ سيتم تحديث بيانات الحالة في النظام.</p>
+
+        <div class="grid">
+            <div class="field">
+                <label>الاسم</label>
+                <input type="text" id="editName" autocomplete="off">
+            </div>
+
+            <div class="field">
+                <label>الرقم القومي</label>
+                <input type="text" id="editNationalId" class="number-validity-field" data-valid-length="14" autocomplete="off" inputmode="numeric" placeholder="تأكد أن الرقم القومي يتكون من 14 رقم">
+            </div>
+
+            <div class="field">
+                <label>رقم الموبايل</label>
+                <input type="text" id="editPhone" class="number-validity-field" data-valid-length="11" autocomplete="off" inputmode="numeric" placeholder="تأكد أن رقم الموبايل يتكون من 11 رقم">
+            </div>
+
+            <div class="field">
+                <label>مصدر الدخل / العمل</label>
+                <input type="text" id="editJob">
+            </div>
+
+            <div class="field">
+                <label>الحالة الاجتماعية</label>
+                <select id="editStatus">
+                    <option>أرمل/ـة وتعول</option>
+                    <option>متزوج/ـة وتعول</option>
+                    <option>منفصل/ـة</option>
+                    <option>أعزب/عزباء</option>
+                </select>
+            </div>
+
+            <div class="field">
+                <label>عدد الأسرة</label>
+                <input type="text" id="editFamily">
+            </div>
+
+            <div class="field">
+                <label>المنطقة</label>
+                <select id="editRegion"></select>
+            </div>
+
+            <div class="field">
+                <label>المتطوع المسؤول</label>
+                <input type="text" id="editVolunteer">
+            </div>
+        </div>
+
+        <br>
+
+        <div class="field">
+            <label>الملاحظات</label>
+            <textarea id="editNotes"></textarea>
+        </div>
+
+        <div class="images-section-card" style="margin-top:14px;">
+            <div class="images-section-label">🪪 صور البطاقة الشخصية</div>
+
+            <!-- صورة الوش - تعديل -->
+            <div class="field">
+                <label style="margin-bottom:8px;font-weight:700;display:block;">الوجه الأمامي — اتركها فارغة إذا لا تريد التغيير</label>
+                <input type="file" id="editImage1" accept="image/*" style="display:none!important;">
+                <input type="file" id="editImage1Camera" accept="image/*" capture="environment" style="display:none!important;">
+                <div class="img-upload-zone" id="editUploadZone1" onclick="openGalleryUpload('editImage1', event)"
+                     ondragover="handleZoneDragOver(event,'editUploadZone1')"
+                     ondragleave="handleZoneDragLeave('editUploadZone1')"
+                     ondrop="handleZoneDrop(event,'editImage1','editUploadZone1','editPreview1')">
+                    <div class="img-upload-placeholder" id="editPlaceholder1">
+                        <div class="img-upload-icon">🪪</div>
+                        <div class="img-upload-text">اختر طريقة إضافة الصورة</div>
+                        <div class="upload-source-actions">
+                            <button type="button" class="upload-source-btn camera" onclick="openCameraUpload('editImage1', event)">📷 تصوير</button>
+                            <button type="button" class="upload-source-btn" onclick="openGalleryUpload('editImage1', event)">🖼 المعرض</button>
+                        </div>
+                        <div class="img-upload-hint">أو اسحب الصورة هنا</div>
+                        <div class="compression-note">سيتم ضغط الصورة تلقائيًا قبل الحفظ</div>
+                    </div>
+                    <div class="img-preview-wrap" id="editPreviewWrap1" style="display:none;">
+                        <img id="editPreview1" src="" alt="معاينة الوش">
+                        <button class="img-preview-clear" type="button" onclick="clearUploadZone(event,'editImage1','editUploadZone1','editPreview1','editPlaceholder1','editPreviewWrap1')" title="إزالة الصورة">✕</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- صورة الضهر - تعديل -->
+            <div class="field">
+                <label style="margin-bottom:8px;font-weight:700;display:block;">الوجه الخلفي — اتركها فارغة إذا لا تريد التغيير</label>
+                <input type="file" id="editImage2" accept="image/*" style="display:none!important;">
+                <input type="file" id="editImage2Camera" accept="image/*" capture="environment" style="display:none!important;">
+                <div class="img-upload-zone" id="editUploadZone2" onclick="openGalleryUpload('editImage2', event)"
+                     ondragover="handleZoneDragOver(event,'editUploadZone2')"
+                     ondragleave="handleZoneDragLeave('editUploadZone2')"
+                     ondrop="handleZoneDrop(event,'editImage2','editUploadZone2','editPreview2')">
+                    <div class="img-upload-placeholder" id="editPlaceholder2">
+                        <div class="img-upload-icon">🪪</div>
+                        <div class="img-upload-text">اختر طريقة إضافة الصورة</div>
+                        <div class="upload-source-actions">
+                            <button type="button" class="upload-source-btn camera" onclick="openCameraUpload('editImage2', event)">📷 تصوير</button>
+                            <button type="button" class="upload-source-btn" onclick="openGalleryUpload('editImage2', event)">🖼 المعرض</button>
+                        </div>
+                        <div class="img-upload-hint">أو اسحب الصورة هنا</div>
+                        <div class="compression-note">سيتم ضغط الصورة تلقائيًا قبل الحفظ</div>
+                    </div>
+                    <div class="img-preview-wrap" id="editPreviewWrap2" style="display:none;">
+                        <img id="editPreview2" src="" alt="معاينة الضهر">
+                        <button class="img-preview-clear" type="button" onclick="clearUploadZone(event,'editImage2','editUploadZone2','editPreview2','editPlaceholder2','editPreviewWrap2')" title="إزالة الصورة">✕</button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="modal-actions">
+            <button type="button" class="btn btn-light" onclick="closeEditModal()">إلغاء</button>
+            <button type="button" class="btn btn-primary" onclick="saveEdit()">حفظ التعديل</button>
+        </div>
+    </div>
+</div>
+
+
+<!-- ============================================================
+     SECTION 05 — FULL IMAGE EDITOR MODAL
+     ============================================================ -->
+<div class="azkar-image-editor-overlay" id="cropModal" aria-hidden="true">
+    <div class="azkar-image-editor" id="cropEditor" role="dialog" aria-modal="true" aria-label="محرر صورة البطاقة">
+        <div class="azkar-image-editor-topbar">
+            <button class="azkar-editor-top-btn danger" id="cropCloseBtn" type="button" aria-label="إغلاق">×</button>
+            <div class="azkar-editor-title">
+                <strong>تعديل صورة البطاقة</strong>
+                <span id="cropEditorSubtitle">قص عادي افتراضي — طبّق القص ثم راجع واعتمد</span>
+            </div>
+            <button class="azkar-editor-top-btn" id="cropUndoBtn" type="button" aria-label="تراجع" title="تراجع">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 1 1 0 12H8"/></svg>
+            </button>
+        </div>
+
+        <div class="azkar-editor-stage-wrap">
+            <div class="azkar-editor-stage" id="cropEditorStage">
+                <canvas id="cropViewCanvas"></canvas>
+                <canvas id="cropLayerCanvas"></canvas>
+                <div class="azkar-editor-mode-pill" id="cropModePill"><span id="cropModeText">قص عادي</span><i></i></div>
+                <div class="azkar-editor-lens" id="cropLens"><canvas id="cropLensCanvas"></canvas></div>
+                <div class="azkar-editor-toolbar" id="cropToolbar" role="group" aria-label="أدوات تحرير صورة البطاقة">
+                    <button class="azkar-editor-tool wide" id="cropFreeModeBtn" type="button" title="قص حر">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M5 4h14v16H5z"/><path d="M8 2v5H3M16 22v-5h5"/></svg><span>حر</span>
+                    </button>
+                    <button class="azkar-editor-tool active wide" id="cropRectModeBtn" type="button" title="قص عادي">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="5" y="4" width="14" height="16" rx="1"/></svg><span>عادي</span>
+                    </button>
+                    <button class="azkar-editor-tool" id="cropEnhanceBtn" type="button" title="تحسين للطباعة">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M13 2 3 14h8l-1 8 11-13h-8l0-7z"/></svg>
+                    </button>
+                    <button class="azkar-editor-tool" id="cropRotateRightBtn" type="button" title="تدوير يمين">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+                    </button>
+                    <button class="azkar-editor-tool" id="cropRotateLeftBtn" type="button" title="تدوير يسار">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M4 11a8 8 0 1 1 2.3 5.7"/><path d="M4 4v7h7"/></svg>
+                    </button>
+                </div>
+                <div class="azkar-editor-status" id="cropEditorStatus">تم</div>
+            </div>
+        </div>
+
+        <div class="azkar-editor-bottombar">
+            <button class="azkar-editor-action" id="cropCancelBtn" type="button">إلغاء</button>
+            <button class="azkar-editor-action" id="cropUseOriginalBtn" type="button">كما هي</button>
+            <button class="azkar-editor-action primary" id="cropApplyBtn" type="button">تطبيق القص</button>
+        </div>
+    </div>
+    <div class="azkar-editor-processing" id="cropProcessingOverlay" aria-hidden="true">
+        <div class="azkar-editor-processing-card">
+            <div class="azkar-editor-spinner"></div>
+            <div class="azkar-editor-processing-title" id="cropProcessingTitle">جاري تجهيز الصورة...</div>
+            <div class="azkar-editor-processing-sub" id="cropProcessingSub">يتم تطبيق التعديلات وتجهيز النسخة النهائية.</div>
+        </div>
+    </div>
+</div>
+
+
+<!-- ============================================================
+     SECTION 06 — SIDE MENU
+     ============================================================ -->
+<div id="sideOverlay" class="side-overlay" data-az-click="closeSidebar"></div>
+<aside id="sidePanel" class="side-panel" aria-label="القائمة الجانبية">
+    <div class="side-head">
+        <button class="side-close" data-az-click="closeSidebar">×</button>
+        <button type="button" class="sidebar-dark-toggle" id="sidebarDarkToggle" data-az-click="toggleDarkMode" title="تبديل الوضع الداكن" aria-label="تبديل الوضع الداكن">🌙</button>
+        <h3 id="sideUserName">اسم المستخدم</h3>
+        <p id="sideUserRole">نوع الحساب</p>
+    </div>
+
+    <div class="side-menu-scroll">
+        <div class="side-parent side-parent-split">
+            <button type="button" class="side-main-link" data-az-click="openHomeFromSidebar">🏠 الصفحة الرئيسية</button>
+            <button type="button" class="side-toggle" data-az-click="toggleSideSubmenu" data-az-target="homeSubmenu">⌄</button>
+        </div>
+        <div class="side-submenu" id="homeSubmenu">
+            <button data-az-click="openTabFromSidebar" data-az-tab="search">🔍 بحث</button>
+            <button data-az-click="openTabFromSidebar" data-az-tab="add" id="sideAddItem">➕ إضافة حالة</button>
+            <button data-az-click="openTabFromSidebar" data-az-tab="manage">📊 إدارة الحالات</button>
+            <button data-az-click="openTabFromSidebar" data-az-tab="extract">📤 استخراج البيانات</button>
+            <button data-az-click="openTabFromSidebar" data-az-tab="distribution" id="sideDistributionItem">📦 التوزيع والتسليم</button>
+        </div>
+
+        <button type="button" class="side-item" data-az-click="openTabFromSidebar" data-az-tab="detailedResearch" id="sideDetailedResearchItem">
+            <span>بحث حالة تفصيلي</span>
+        </button>
+        <button type="button" class="side-item" data-az-click="openTabFromSidebar" data-az-tab="medical" id="sideMedicalItem">
+            <span>⚕ الخدمات الطبية</span>
+        </button>
+
+        <div id="sideSettingsGroup">
+            <div class="side-parent side-parent-split">
+                <button type="button" class="side-main-link" data-az-click="openSettingsHome">⚙️ الإعدادات</button>
+                <button type="button" class="side-toggle" data-az-click="toggleSideSubmenu" data-az-target="settingsSubmenu">⌄</button>
+            </div>
+            <div class="side-submenu" id="settingsSubmenu">
+                <button data-az-click="openSettingsSection" data-az-section="users">👥 إدارة المستخدمين</button>
+                <button data-az-click="openSettingsSection" data-az-section="notifications" id="sideNotificationsSettingsItem">📢 مركز الإشعارات</button>
+                <button data-az-click="openSettingsSection" data-az-section="passwords">🔐 إدارة كلمات المرور</button>
+                <button data-az-click="openSettingsSection" data-az-section="logs">🧾 سجل النشاطات</button>
+                <button data-az-click="openSettingsSection" data-az-section="regions">🗺️ إدارة المناطق</button>
+                <button data-az-click="openSettingsSection" data-az-section="design">🎨 التصميم</button>
+            </div>
+        </div>
+
+        <button type="button" class="side-item" id="sideOperationsCenterItem" data-az-click="openOperationsCenter" style="display:none;" aria-hidden="true">
+            <span>🔄 مركز العمليات والمزامنة</span>
+            <span>↗</span>
+        </button>
+        <button type="button" class="side-item" id="sideDeveloperModeItem" data-az-click="openDeveloperCenter" style="display:none;" aria-hidden="true">
+            <span>⌘ وضع المطور</span>
+            <span>↗</span>
+        </button>
+    </div>
+
+<button class="side-item side-logout" data-az-click="logout">
+        <span>🚪 تسجيل الخروج</span>
+        <span>↩</span>
+    </button>
+    <div class="sidebar-version" id="sidebarVersionBadge">الإصدار 6.0.6</div>
+</aside>
+
+<div class="container" id="mainApp" style="display:none;">
+
+    <div class="app-shell-top">
+        <button class="menu-trigger" data-az-click="openSidebar" aria-label="فتح القائمة">☰</button>
+        <div class="top-identity">
+            <strong id="currentUserLabel">اسم المستخدم</strong>
+            <span id="currentUserRoleLabel">نوع الحساب</span>
+        </div>
+    </div>
+
+    <div class="header">
+        <h1 id="appTitleText">منظومة حالات صناع الحياة أبو المطامير</h1>
+        <p id="appSubtitleText">نظام متكامل لإدارة وتتبع الحالات الاجتماعية</p>
+        <div class="total-cases-badge" id="totalCasesBadge" style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;">
+            <span id="totalCasesBadgeText">إجمالي الحالات = 0 حالة</span>
+            <button data-az-click="loadCSVTrue" title="تحديث البيانات" style="background:rgba(255,255,255,.18);border:1.5px solid rgba(255,255,255,.35);color:#fff;border-radius:99px;padding:3px 12px;font-size:13px;font-family:'Cairo',sans-serif;cursor:pointer;font-weight:700;transition:.2s;" onmouseover="this.style.background='rgba(255,255,255,.28)'" onmouseout="this.style.background='rgba(255,255,255,.18)'">🔄 تحديث</button>
+        </div>
+    </div>
+
+    <div class="home-dashboard" id="homeDashboard">
+        <div class="home-hero-card home-title-only-card">
+            <div class="home-hero-line">
+                <div class="home-hero-title">
+                    <h2>لوحة التحكم الرئيسية</h2>
+                    <p>اختصارات سريعة للوصول لأهم وظائف المنظومة</p>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="home-action-grid">
+            <button type="button" class="home-action-tile" data-az-click="quickNavigate" data-az-tab="search"><span class="tile-icon">🔍</span><span>بحث عن حالة</span></button>
+            <button type="button" class="home-action-tile" id="homeAddTile" data-az-click="quickNavigate" data-az-tab="add"><span class="tile-icon">➕</span><span>إضافة حالة جديدة</span></button>
+            <button type="button" class="home-action-tile" data-az-click="quickNavigate" data-az-tab="manage"><span class="tile-icon">📊</span><span>إدارة الحالات</span></button>
+            <button type="button" class="home-action-tile" id="homeExtractTile" data-az-click="quickNavigate" data-az-tab="extract"><span class="tile-icon">📤</span><span>استخراج البيانات</span></button>
+            <button type="button" class="home-action-tile dt-home-tile" id="homeDistributionTile" data-az-click="quickNavigate" data-az-tab="distribution"><span class="tile-icon dt-home-icon">📦</span><span>التوزيع والتسليم</span></button>
+            <button type="button" class="home-action-tile" id="homeDetailedResearchTile" data-az-click="quickNavigate" data-az-tab="detailedResearch"><span class="tile-icon">📋</span><span>بحث حالة تفصيلي</span></button>
+            <button type="button" class="home-action-tile med-home-tile" id="homeMedicalTile" data-az-click="quickNavigate" data-az-tab="medical"><span class="tile-icon">⚕</span><span>الخدمات الطبية</span></button>
+        </div>
+
+        <div class="home-hero-card home-follow-card">
+            <div class="home-hero-line">
+                <div class="home-hero-title">
+                    <h2>لوحة متابعة الحالات</h2>
+                    <p>نظرة سريعة على حالة البيانات الحالية</p>
+                </div>
+            </div>
+            <div class="home-stats-grid">
+                <div class="home-stat-card">
+                    <div class="home-stat-icon green">👥</div>
+                    <div class="home-stat-info"><span>إجمالي الحالات</span><strong id="homeTotalCases">0</strong></div>
+                </div>
+                <div class="home-stat-card">
+                    <div class="home-stat-icon red">🪪</div>
+                    <div class="home-stat-info"><span>ناقص رقم قومي</span><strong id="homeMissingNational">0</strong></div>
+                </div>
+                <div class="home-stat-card">
+                    <div class="home-stat-icon orange">📱</div>
+                    <div class="home-stat-info"><span>ناقص موبايل</span><strong id="homeMissingPhone">0</strong></div>
+                </div>
+                <div class="home-stat-card">
+                    <div class="home-stat-icon blue">📍</div>
+                    <div class="home-stat-info"><span>عدد المناطق</span><strong id="homeRegionsCount">0</strong></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="home-activity-card">
+            <div class="home-activity-head">
+                <h3>آخر الحالات المسجلة</h3>
+                <span class="small">الأحدث أولاً</span>
+            </div>
+            <div id="homeRecentCases" class="home-recent-list">
+                <div class="home-empty-note">سيتم عرض آخر الحالات بعد تحميل البيانات</div>
+            </div>
+        </div>
+
+        <div class="home-version-footer" id="homeVersionChip">v6.1.6</div>
+    </div>
+
+    <!-- شريط التنقل السريع - يظهر فقط عند فتح search/add/manage -->
+    <div class="quick-nav-bar" id="quickNavBar">
+        <button class="quick-nav-btn" data-quick-tab="search" data-az-click="quickNavigate" data-az-tab="search">🔍 <span>بحث</span></button>
+        <button class="quick-nav-btn" id="quickAddBtn" data-quick-tab="add" data-az-click="quickNavigate" data-az-tab="add">➕ <span>إضافة</span></button>
+        <button class="quick-nav-btn" data-quick-tab="manage" data-az-click="quickNavigate" data-az-tab="manage">📊 <span>إدارة</span></button>
+    </div>
+
+    <div class="tabs main-actions">
+        <button class="tab-btn active" data-tab="search">🔍 بحث</button>
+        <button class="tab-btn" data-tab="add">➕ إضافة حالة جديدة</button>
+        <button class="tab-btn" data-tab="manage">📊 إدارة الحالات</button>
+        <button class="tab-btn" data-tab="extract">📤 استخراج البيانات</button>
+        <button class="tab-btn" data-tab="distribution">📦 التوزيع والتسليم</button>
+    </div>
+
+    <!-- ============================================================
+     TAB — SEARCH
+     ============================================================ -->
+    <div class="tab-content active" id="search">
+        <div class="card search-simple-card">
+            <h2 class="simple-page-title">🔍 البحث عن حالة</h2>
+
+            <div class="field">
+                <label>بحث شامل</label>
+                <input 
+                    type="text" 
+                    id="globalSearch"
+                    autocomplete="off"
+                    placeholder="ابحث بالاسم أو الرقم القومي أو الموبايل أو المنطقة أو الحالة الاجتماعية">
+            </div>
+
+            <br>
+
+            <button class="btn btn-primary search-main-btn" onclick="performSearch()">بحث</button>
+
+            <div class="export-box">
+                <button class="btn btn-success" id="exportSearchBtn" onclick="exportSearchCSV()">تصدير النتائج CSV</button>
+            </div>
+
+           <div class="results" id="searchResults"></div>
+           
+            <div class="home-activity-card search-recent-card">
+                <div class="home-activity-head">
+                    <h3>آخر الحالات المسجلة</h3>
+                    <span class="small">آخر 3 صفوف</span>
+                </div>
+                <div id="searchRecentCases" class="home-recent-list">
+                    <div class="home-empty-note">سيتم عرض آخر الحالات بعد تحميل البيانات</div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ============================================================
+     TAB — ADD CASE
+     ============================================================ -->
+    <div class="tab-content" id="add">
+        <div class="card add-polish-card">
+            <div class="add-section-card">
+                <div class="add-section-head">
+                    <h3>البيانات الأساسية</h3>
+                    <div class="add-section-icon">👤</div>
+                </div>
+                <div class="polish-grid">
+                    <div class="field">
+                        <label>الاسم</label>
+                        <input type="text" id="name" autocomplete="off" placeholder="اكتب اسم الحالة">
+                    </div>
+
+                    <div class="field">
+                        <label>الرقم القومي</label>
+                        <input type="text" id="nationalId" class="number-validity-field" data-valid-length="14" autocomplete="off" inputmode="numeric" placeholder="تأكد أن الرقم القومي يتكون من 14 رقم">
+                    </div>
+
+                    <div class="field">
+                        <label>مصدر الدخل / العمل</label>
+                        <input type="text" id="job" placeholder="مثال: عامل / معاش / بدون">
+                    </div>
+
+                    <div class="field">
+                        <label>الحالة الاجتماعية</label>
+                        <select id="status">
+                            <option value="" selected disabled>اختر الحالة الاجتماعية</option>
+                            <option>أرمل/ـة وتعول</option>
+                            <option>متزوج/ـة وتعول</option>
+                            <option>منفصل/ـة</option>
+                            <option>أعزب/عزباء</option>
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label>عدد الأسرة</label>
+                        <input type="text" id="family" inputmode="numeric" placeholder="عدد أفراد الأسرة">
+                    </div>
+                </div>
+            </div>
+
+            <div class="add-section-card">
+                <div class="add-section-head">
+                    <h3>بيانات التواصل</h3>
+                    <div class="add-section-icon">📞</div>
+                </div>
+                <div class="polish-grid">
+                    <div class="field">
+                        <label>رقم الموبايل</label>
+                        <input type="text" id="phone" class="number-validity-field" data-valid-length="11" autocomplete="off" inputmode="numeric" placeholder="تأكد أن رقم الموبايل يتكون من 11 رقم">
+                    </div>
+                </div>
+            </div>
+
+            <div class="add-section-card">
+                <div class="add-section-head">
+                    <h3>بيانات الحالة</h3>
+                    <div class="add-section-icon">📋</div>
+                </div>
+                <div class="polish-grid">
+                    <div class="field">
+                        <label>المنطقة</label>
+                        <select id="region"></select>
+                    </div>
+
+                    <div class="field">
+                        <label>المتطوع المسؤول</label>
+                        <input type="text" id="volunteer" placeholder="اسم المتطوع المسؤول">
+                    </div>
+                </div>
+                <div class="field" style="margin-top:14px;">
+                    <label>الملاحظات</label>
+                    <textarea id="notes" placeholder="اكتب أي ملاحظات إضافية"></textarea>
+                </div>
+            </div>
+
+            <div class="add-section-card polish-images-card">
+                <div class="add-section-head">
+                    <h3>صور البطاقة الشخصية</h3>
+                    <div class="add-section-icon">🪪</div>
+                </div>
+
+                <div class="images-section-card">
+                    <div class="images-section-label">سيتم ضغط الصور تلقائيًا قبل الحفظ</div>
+
+                    <div class="field">
+                        <label style="margin-bottom:8px;font-weight:700;display:block;">الوجه الأمامي</label>
+                        <input type="file" id="image1" accept="image/*" style="display:none!important;">
+                        <input type="file" id="image1Camera" accept="image/*" capture="environment" style="display:none!important;">
+                        <div class="img-upload-zone" id="uploadZone1" onclick="openGalleryUpload('image1', event)" 
+                             ondragover="handleZoneDragOver(event,'uploadZone1')" 
+                             ondragleave="handleZoneDragLeave('uploadZone1')"
+                             ondrop="handleZoneDrop(event,'image1','uploadZone1','preview1')">
+                            <div class="img-upload-placeholder" id="placeholder1">
+                                <div class="img-upload-icon">🪪</div>
+                                <div class="img-upload-text">الوجه الأمامي للبطاقة</div>
+                                <div class="upload-source-actions">
+                                    <button type="button" class="upload-source-btn camera" onclick="openCameraUpload('image1', event)">📷 تصوير بالكاميرا</button>
+                                    <button type="button" class="upload-source-btn" onclick="openGalleryUpload('image1', event)">🖼 اختيار من المعرض</button>
+                                </div>
+                                <div class="img-upload-hint">JPG, PNG — ضغط تلقائي</div>
+                                <div class="compression-note">مناسب للتصوير المباشر من الموبايل</div>
+                            </div>
+                            <div class="img-preview-wrap" id="previewWrap1" style="display:none;">
+                                <img id="preview1" src="" alt="معاينة الوش">
+                                <button class="img-preview-clear" type="button" onclick="clearUploadZone(event,'image1','uploadZone1','preview1','placeholder1','previewWrap1')" title="إزالة الصورة">✕</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label style="margin-bottom:8px;font-weight:700;display:block;">الوجه الخلفي</label>
+                        <input type="file" id="image2" accept="image/*" style="display:none!important;">
+                        <input type="file" id="image2Camera" accept="image/*" capture="environment" style="display:none!important;">
+                        <div class="img-upload-zone" id="uploadZone2" onclick="openGalleryUpload('image2', event)"
+                             ondragover="handleZoneDragOver(event,'uploadZone2')"
+                             ondragleave="handleZoneDragLeave('uploadZone2')"
+                             ondrop="handleZoneDrop(event,'image2','uploadZone2','preview2')">
+                            <div class="img-upload-placeholder" id="placeholder2">
+                                <div class="img-upload-icon">🪪</div>
+                                <div class="img-upload-text">الوجه الخلفي للبطاقة</div>
+                                <div class="upload-source-actions">
+                                    <button type="button" class="upload-source-btn camera" onclick="openCameraUpload('image2', event)">📷 تصوير بالكاميرا</button>
+                                    <button type="button" class="upload-source-btn" onclick="openGalleryUpload('image2', event)">🖼 اختيار من المعرض</button>
+                                </div>
+                                <div class="img-upload-hint">JPG, PNG — ضغط تلقائي</div>
+                                <div class="compression-note">مناسب للتصوير المباشر من الموبايل</div>
+                            </div>
+                            <div class="img-preview-wrap" id="previewWrap2" style="display:none;">
+                                <img id="preview2" src="" alt="معاينة الضهر">
+                                <button class="img-preview-clear" type="button" onclick="clearUploadZone(event,'image2','uploadZone2','preview2','placeholder2','previewWrap2')" title="إزالة الصورة">✕</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ============================================================
+     JS BLOCK A — IMAGE UPLOAD / COMPRESSION / CROP / LIGHTBOX
+     تنظيم آمن: تم ترك نفس الدوال كما هي وإضافة عنوان واضح فقط.
+     ============================================================ -->
+
+
+            <div class="polish-save-wrap">
+                <button class="btn btn-primary" onclick="submitForm()">حفظ الحالة</button>
+            </div>
+            <div id="msg"></div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+     TAB — MANAGE DATA
+     ============================================================ -->
+    <div class="tab-content" id="manage">
+        <div class="card">
+            <div class="manage-mode-tabs">
+                <button class="manage-mode-btn active" id="manageModeBrowseBtn" onclick="switchManageMode('browse')">📊 عرض وفلترة الحالات</button>
+                <button class="manage-mode-btn" id="manageModeStatsBtn" onclick="switchManageMode('stats')">📈 الإحصائيات</button>
+                <button class="manage-mode-btn" id="manageModeIncompleteBtn" onclick="switchManageMode('incomplete')">⚠️ بيانات غير مكتملة</button>
+            </div>
+
+            <div class="manage-panel" id="manageBrowsePanel">
+                <div class="filters-grid">
+                    <div class="field">
+                        <label>المنطقة</label>
+                        <select id="manageRegion"></select>
+                    </div>
+
+                    <div class="field">
+                        <label>الحالة الاجتماعية</label>
+                        <select id="manageStatusFilter">
+                            <option value="">كل الحالات الاجتماعية</option>
+                            <option>أرمل/ـة وتعول</option>
+                            <option>متزوج/ـة وتعول</option>
+                            <option>منفصل/ـة</option>
+                            <option>أعزب/عزباء</option>
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label>المتطوع المسؤول</label>
+                        <select id="manageVolunteerFilter">
+                            <option value="">كل المتطوعين</option>
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label>حالة البيانات</label>
+                        <select id="manageDataStatusFilter">
+                            <option value="">كل الحالات</option>
+                            <option value="complete">بيانات مكتملة</option>
+                            <option value="incomplete">بيانات ناقصة</option>
+                            <option value="missingNationalId">ناقص رقم قومي</option>
+                            <option value="missingPhone">ناقص موبايل</option>
+                            <option value="missingBoth">ناقص رقم قومي وموبايل</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="manage-main-buttons" style="margin-top:14px;">
+                    <button class="btn btn-primary manage-show-btn" onclick="loadRegionCases()">عرض البيانات</button>
+                    <button class="btn btn-light manage-clear-btn" onclick="clearManageFilters()">مسح الفلاتر</button>
+                </div>
+
+                <div class="export-actions manage-export-actions">
+                    <button class="btn btn-csv export-mini-btn" onclick="exportManageCSV()">تصدير CSV</button>
+                    <button class="btn btn-excel export-mini-btn" onclick="exportManageExcel()">تصدير Excel</button>
+                    <button class="btn btn-primary manage-pdf-preview-btn" onclick="previewManagePDF()">معاينة وعرض طباعة PDF</button>
+                </div>
+
+                <div class="results" id="manageResults"></div>
+            </div>
+
+            <div class="manage-panel" id="manageStatsPanel" style="display:none;">
+                <div class="stats-grid" id="statsCards"></div>
+
+                <div class="export-actions">
+                    <button class="btn btn-csv" onclick="exportAllCSV()">تصدير كل الحالات CSV</button>
+                    <button class="btn btn-excel" onclick="exportAllExcel()">تصدير كل الحالات Excel</button>
+                    <button class="btn btn-csv" onclick="exportMissingDataCSV()">تصدير ناقص البيانات CSV</button>
+                    <button class="btn btn-excel" onclick="exportMissingDataExcel()">تصدير ناقص البيانات Excel</button>
+                </div>
+
+                <div class="card" style="margin-top:16px;">
+                    <h3 style="margin-top:0;">عدد الحالات حسب المنطقة</h3>
+                    <div id="regionStatsList"></div>
+                </div>
+
+                <div class="card">
+                    <h3 style="margin-top:0;">بيانات غير مكتملة</h3>
+                    <p class="small">تم نقل تحليل الحالات غير المكتملة إلى قسم مستقل يمكن فيه تحديد نوع النقص والمنطقة والبحث قبل التعديل أو الحذف.</p>
+                    <button class="btn btn-primary" onclick="switchManageMode('incomplete')">فتح بيانات غير مكتملة</button>
+                </div>
+            </div>
+
+            <div class="manage-panel" id="manageIncompletePanel" style="display:none;">
+                <div class="incomplete-filter-card">
+                    <div class="settings-section-head" style="margin-bottom:14px;">
+                        <div>
+                            <h3>⚠️ بيانات غير مكتملة</h3>
+                            <p>فلتر الحالات حسب نوع البيانات الناقصة والمنطقة، ثم افتح التفاصيل أو عدّل الحالة مباشرة.</p>
+                        </div>
+                    </div>
+
+                    <div class="filters-grid">
+                        <div class="field">
+                            <label>نوع النقص</label>
+                            <select id="incompleteTypeFilter" onchange="renderIncompleteCases()">
+                                <option value="core">البيانات المهمة الأساسية</option>
+                                <option value="nationalId">ناقص رقم قومي</option>
+                                <option value="phone">ناقص موبايل</option>
+                                <option value="nationalOrPhone">ناقص رقم قومي أو موبايل</option>
+                                <option value="frontImage">ناقص صورة الوش</option>
+                                <option value="backImage">ناقص صورة الضهر</option>
+                                <option value="anyImage">ناقص أي صورة بطاقة</option>
+                                <option value="allImages">ناقص الصورتين</option>
+                                <option value="region">ناقص منطقة</option>
+                                <option value="volunteer">ناقص متطوع</option>
+                                <option value="status">ناقص حالة اجتماعية</option>
+                                <option value="family">ناقص عدد الأسرة</option>
+                                <option value="caseId">ناقص رقم تعريفي</option>
+                            </select>
+                        </div>
+
+                        <div class="field">
+                            <label>المنطقة</label>
+                            <select id="incompleteRegionFilter" onchange="renderIncompleteCases()">
+                                <option value="">كل المناطق</option>
+                            </select>
+                        </div>
+
+                        <div class="field">
+                            <label>بحث داخل النتائج</label>
+                            <input type="text" id="incompleteSearch" autocomplete="off" placeholder="ابحث بالاسم أو الرقم القومي أو الموبايل أو المتطوع" oninput="renderIncompleteCases()">
+                        </div>
+                    </div>
+
+                    <div class="incomplete-summary-line">
+                        <span class="incomplete-summary-badge" id="incompleteSummaryBadge">0 حالة غير مكتملة</span>
+                        <div class="export-actions manage-export-actions" style="margin:0;">
+                            <button class="btn btn-csv export-mini-btn" onclick="exportIncompleteCSV()">تصدير CSV</button>
+                            <button class="btn btn-excel export-mini-btn" onclick="exportIncompleteExcel()">تصدير Excel</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="results" id="missingDataResults"></div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ============================================================
+     TAB — EXTRACT DATA CENTER
+     ============================================================ -->
+    <div class="tab-content" id="extract">
+        <div class="extract-page extract-page-v392">
+            <div class="extract-hero extract-hero-compact">
+                <h2>📤 استخراج البيانات</h2>
+                <p>مركز موحّد لاستخراج كشوفات الحالات، وتصدير صور البطاقات، وتجهيزها للطباعة أو الأرشفة.</p>
+            </div>
+
+            <div class="extract-main-tabs" role="tablist" aria-label="أقسام استخراج البيانات">
+                <button type="button" class="extract-main-tab active" id="extractTabDataBtn" onclick="switchExtractMainTab('data')">📄 استخراج كشوفات الحالات</button>
+                <button type="button" class="extract-main-tab" id="extractTabImagesBtn" onclick="switchExtractMainTab('images')">🪪 استخراج صور البطاقات</button>
+            </div>
+
+            <div class="extract-section extract-tab-panel active" id="extractDataSection">
+                <div class="extract-section-head compact-extract-head">
+                    <div>
+                        <h3>📄 استخراج كشوفات الحالات</h3>
+                        <p>اختر الحالات والحقول المطلوبة ثم صدّر الكشف بصيغة CSV أو Excel أو PDF قابل للطباعة.</p>
+                    </div>
+                    <span class="extract-selection-summary" id="dataSelectedSummary">0 حالة محددة</span>
+                </div>
+
+                <div class="extract-controls">
+                    <div class="field">
+                        <label>بحث داخل الحالات</label>
+                        <input type="text" id="dataExportSearch" placeholder="ابحث بالاسم أو الرقم القومي أو الموبايل" oninput="renderDataExportList()">
+                    </div>
+                    <div class="field">
+                        <label>فلتر المنطقة</label>
+                        <select id="dataExportRegion" onchange="onExtractionRegionChangedV610('data')"></select>
+                    </div>
+                </div>
+
+                <div class="extract-actions-line extract-actions-two">
+                    <button class="btn btn-light" onclick="selectVisibleDataExport(true)">تحديد الكل</button>
+                    <button class="btn btn-light" onclick="selectVisibleDataExport(false)">إلغاء التحديد</button>
+                </div>
+
+                <div class="extract-layout">
+                    <div class="extract-list-box">
+                        <div class="extract-list-head"><strong>قائمة الحالات</strong><span class="small" id="dataVisibleCount">0 حالة ظاهرة</span></div>
+                        <div class="extract-case-list" id="dataExportCaseList"></div>
+                    </div>
+
+                    <div class="extract-side-tools">
+                        <div class="extract-template-box extract-collapsible-box">
+                            <button type="button" class="extract-collapse-head" onclick="toggleExtractBox('exportTemplatesBody', this)">
+                                <span>قوالب جاهزة للكشوفات</span>
+                                <span class="extract-collapse-icon">فتح</span>
+                            </button>
+                            <div class="extract-collapse-body" id="exportTemplatesBody">
+                                <div class="extract-template-grid">
+                                    <div class="field">
+                                        <label>اختيار قالب</label>
+                                        <select id="exportTemplateSelect" onchange="applyExportTemplateFromSelect()"></select>
+                                    </div>
+                                    <div class="extract-inline-form compact-template-form">
+                                        <div class="field">
+                                            <label>أضف قالب مخصص لك</label>
+                                            <input type="text" id="exportTemplateName" placeholder="مثال: كشف رمضان">
+                                        </div>
+                                        <div class="extract-template-actions">
+                                            <button class="btn btn-success" onclick="saveExportTemplate()">حفظ</button>
+                                            <button class="btn btn-danger" onclick="deleteExportTemplate()">حذف</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="extract-fields-box extract-collapsible-box" style="margin-top:12px;">
+                            <button type="button" class="extract-collapse-head" onclick="toggleExtractBox('exportFieldsBody', this)">
+                                <span>اختيار البيانات المطلوبة</span>
+                                <span class="extract-collapse-icon">فتح</span>
+                            </button>
+                            <div class="extract-collapse-body" id="exportFieldsBody">
+                                <div class="extract-fields-grid" id="exportFieldsGrid"></div>
+                            </div>
+                        </div>
+
+                        <div class="extract-output-box" style="margin-top:12px;">
+                            <h4 style="margin:0;color:var(--secondary);">أزرار الاستخراج</h4>
+                            <div class="extract-pdf-options">
+                                <label for="exportPdfFontSize">حجم خط PDF</label>
+                                <select id="exportPdfFontSize">
+                                    <option value="10">10</option>
+                                    <option value="11">11</option>
+                                    <option value="12">12</option>
+                                    <option value="13">13</option>
+                                    <option value="14" selected>14</option>
+                                    <option value="15">15</option>
+                                    <option value="16">16</option>
+                                    <option value="18">18</option>
+                                    <option value="20">20</option>
+                                </select>
+                            </div>
+                            <div class="extract-output-buttons compact-output-buttons">
+                                <button class="btn btn-csv" onclick="exportSelectedCasesCSV()">تصدير CSV</button>
+                                <button class="btn btn-excel" onclick="exportSelectedCasesExcel()">تصدير Excel</button>
+                                <button class="btn btn-primary" onclick="exportSelectedCasesPDF()">PDF للطباعة</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="extract-section extract-tab-panel" id="extractImagesSection">
+                <div class="extract-section-head compact-extract-head">
+                    <div>
+                        <h3>🪪 استخراج صور البطاقات</h3>
+                        <p>اختر الحالات ثم استخرج صور البطاقات كملف أرشيف أو جهّزها للطباعة على ورق A4.</p>
+                    </div>
+                    <span class="extract-selection-summary" id="imageSelectedSummary">0 حالة محددة</span>
+                </div>
+
+                <div class="extract-controls">
+                    <div class="field">
+                        <label>بحث داخل الحالات</label>
+                        <input type="text" id="imageExportSearch" placeholder="ابحث بالاسم أو الرقم القومي أو الموبايل" oninput="renderImageExportList()">
+                    </div>
+                    <div class="field">
+                        <label>فلتر المنطقة</label>
+                        <select id="imageExportRegion" onchange="onExtractionRegionChangedV610('image')"></select>
+                    </div>
+                </div>
+
+                <div class="extract-actions-line extract-actions-two">
+                    <button class="btn btn-light" onclick="selectVisibleImageExport(true)">تحديد الكل</button>
+                    <button class="btn btn-light" onclick="selectVisibleImageExport(false)">إلغاء التحديد</button>
+                </div>
+
+                <div class="extract-layout">
+                    <div class="extract-list-box">
+                        <div class="extract-list-head"><strong>قائمة الحالات</strong><span class="small" id="imageVisibleCount">0 حالة ظاهرة</span></div>
+                        <div class="extract-case-list" id="imageExportCaseList"></div>
+                    </div>
+
+                    <div class="extract-output-box">
+                        <h4 style="margin:0 0 8px;color:var(--secondary);">طريقة استخراج الصور</h4>
+                        <div class="extract-mode-tabs">
+                            <button class="extract-mode-btn active" id="zipModeBtn" onclick="setImageExportMode('zip')">ملف أرشيف بالصور</button>
+                            <button class="extract-mode-btn" id="printModeBtn" onclick="setImageExportMode('print')">طباعة A4</button>
+                        </div>
+
+                        <div id="zipModePanel">
+                            <p class="small">سيتم تسمية الصور بأول 7 أرقام من الرقم القومي + اسم الحالة + front/back.</p>
+                            <button class="btn btn-primary" style="width:100%;margin-top:10px;" onclick="exportCardsZip()">تجهيز ملف أرشيف</button>
+                            <div class="extract-note">ملاحظة: يتم تجهيز ملف أرشيف من خلال النظام، وقد يستغرق بعض الوقت حسب عدد الصور المختارة.</div>
+                        </div>
+
+                        <div id="printModePanel" style="display:none;">
+                            <p class="small">اختر نوع طباعة صور البطاقات. الطباعة المزدوجة تفصل الأوجه في صفحة والظهور في الصفحة التالية بنفس الترتيب والمكان.</p>
+                            <input type="hidden" id="cardsA4PrintMode" value="single">
+                            <div class="extract-mode-switch cards-print-type-switch">
+                                <button type="button" class="extract-mode-btn active" id="singleSideModeBtn" onclick="setCardsA4PrintMode('single')">طباعة على جهة واحدة</button>
+                                <button type="button" class="extract-mode-btn" id="duplexModeBtn" onclick="setCardsA4PrintMode('duplex')">طباعة مزدوجة</button>
+                            </div>
+                            <div class="extract-pdf-options cards-print-options">
+                                <label for="cardsPerA4Page">عدد البطاقات في صفحة A4</label>
+                                <select id="cardsPerA4Page" onchange="updateCardsPerPageHint()">
+                                    <option value="3">3 حالات</option>
+                                    <option value="4">4 حالات</option>
+                                    <option value="5" selected>5 حالات</option>
+                                    <option value="6">6 حالات</option>
+                                    <option value="7">7 حالات</option>
+                                </select>
+                            </div>
+                            <div class="extract-pdf-options cards-print-options" id="cardsDuplexOptions" style="display:none;">
+                                <label for="cardsDuplexFlipMode">إعداد قلب الورق في الطابعة</label>
+                                <select id="cardsDuplexFlipMode" onchange="updateCardsPerPageHint()">
+                                    <option value="long-edge" selected>قلب على الحافة الطويلة — الافتراضي للطباعة الرأسية</option>
+                                    <option value="short-edge">قلب على الحافة القصيرة</option>
+                                </select>
+                                <small>النظام يعكس مواضع صفحة الظهر تلقائيًا لضمان مطابقة كل بطاقة مع ظهرها.</small>
+                            </div>
+                            <span class="cards-print-hint" id="cardsPerA4Hint">الافتراضي: طباعة على جهة واحدة — 5 حالات في الصفحة، كل حالة صف به صورة الوش وصورة الضهر بجوار بعض.</span>
+                            <div class="extract-output-buttons">
+                                <button class="btn btn-light" onclick="previewCardsPrint()">معاينة الطباعة</button>
+                                <button class="btn btn-primary" onclick="printCardsA4()">طباعة / حفظ PDF</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ============================================================
+     TAB — DISTRIBUTION & DELIVERY 353
+     ============================================================ -->
+    <div class="tab-content" id="distribution">
+        <div class="dt-page">
+            <div class="dt-hero">
+                <div class="dt-hero-line">
+                    <h2>📦 التوزيع والتسليم</h2>
+                </div>
+            </div>
+
+            <div class="dt-tabbar" aria-label="تبويبات التوزيع والتسليم">
+                <button type="button" class="dt-subtab-btn active" id="dtTabManageBtn" onclick="switchDeliveryTab('manage')">إدارة التوزيعات</button>
+                <button type="button" class="dt-subtab-btn" id="dtTabReviewBtn" onclick="switchDeliveryTab('review')">مراجعة التسليم</button>
+                <button type="button" class="dt-subtab-btn" id="dtTabPrintBtn" onclick="switchDeliveryTab('print')">تسليم بالكشف</button>
+                <button type="button" class="dt-subtab-btn" id="dtTabDirectBtn" onclick="switchDeliveryTab('direct')">تسليم مباشر</button>
+            </div>
+
+            <div class="dt-panel active" id="dtPanelManage">
+                <div class="dt-manage-stack">
+                    <details class="dt-section dt-main-collapse dt-previous-section" id="dtPreviousDistributionsBox" ontoggle="handleDeliveryManageToggle(this)">
+                        <summary>
+                            <span>التوزيعات السابقة</span>
+                            <small>فتح / تعديل التوزيعات المحفوظة</small>
+                        </summary>
+                        <div class="dt-main-collapse-body">
+                            <div class="dt-section-head compact-head-line">
+                                <div>
+                                    <h3></h3>
+                                    <p>افتح توزيعًا سابقًا لتعديل بياناته أو مراجعة حالاته.</p>
+                                </div>
+                            </div>
+                            <div class="dt-grid">
+                                <div class="field">
+                                    <label>اختر توزيع محفوظ</label>
+                                    <select id="dtSavedSelect" onchange="openDeliveryFromSelect('dtSavedSelect')"></select>
+                                </div>
+                                <div class="field">
+                                    <label>&nbsp;</label>
+                                    <button class="btn btn-primary" onclick="openDeliveryFromSelect('dtSavedSelect')">فتح / تعديل التوزيع</button>
+                                </div>
+                            </div>
+                            <div class="dt-report-grid" id="dtSavedSummary"></div>
+                            <div class="dt-saved-list" id="dtSavedList"></div>
+                        </div>
+                    </details>
+
+                    <details class="dt-section dt-main-collapse dt-create-section" id="dtCreateDistributionBox" open ontoggle="handleDeliveryManageToggle(this)">
+                        <summary>
+                            <span>إنشاء توزيع جديد</span>
+                            <small>أنشئ يوم توزيع، حدد الحالات ، ثم احفظ التوزيع </small>
+                        </summary>
+   
+                        <div class="dt-main-collapse-body">
+                            <div class="dt-section-head compact-head-line dt-create-head-pro">
+                                <div>
+                                    <h3></h3>
+                                    <p></p>
+                                    <button type="button" class="dt-inline-reset-btn" onclick="resetDeliveryBuilder()">الغاء البيانات وبدء توزيع جديد</button>
+                                </div>
+                                <span class="dt-summary-badge" id="dtSelectedCountBadge">0 حالة محددة</span>
+                            </div>
+
+                            <div class="dt-accordion" data-dt-accordion>
+                                <details class="dt-collapse" open ontoggle="handleDeliveryAccordionToggle(this)">
+                                    <summary>بيانات يوم التوزيع</summary>
+                                    <div class="dt-collapse-body">
+                                        <div class="dt-grid">
+                                            <div class="field">
+                                                <label>اسم التوزيع</label>
+                                                <input type="text" id="dtName" autocomplete="off" placeholder="مثال: توزيع عيد الأضحى">
+                                            </div>
+                                            <div class="field">
+                                                <label>نوع التوزيع</label>
+                                                <input type="text" id="dtType" autocomplete="off" placeholder="مثال: لحوم / شنط / بطاطين">
+                                            </div>
+                                            <div class="field">
+                                                <label>تاريخ التوزيع</label>
+                                                <input type="date" id="dtDate">
+                                            </div>
+                                        </div>
+                                        <div class="field" style="margin-top:12px;">
+                                            <label>ملاحظات التوزيع</label>
+                                            <textarea id="dtNotes" placeholder="أي ملاحظات خاصة بهذا التوزيع"></textarea>
+                                        </div>
+                                    </div>
+                                </details>
+
+                                <details class="dt-collapse" ontoggle="handleDeliveryAccordionToggle(this)">
+                                    <summary>اختيار الحالات</summary>
+                                    <div class="dt-collapse-body">
+                                        <div class="dt-section-head compact-head-line">
+                                            <div>
+                                                <h3>اختيار الحالات</h3>
+                                                <p>يمكنك الاختيار أكثر من مرة من مناطق مختلفة، ثم الضغط على إضافة المحدد في كل مرة.</p>
+                                            </div>
+                                            <span class="small" id="dtCandidatesVisibleCount">0 حالة ظاهرة</span>
+                                        </div>
+                                        <div class="dt-grid">
+                                            <div class="field">
+                                                <label>بحث</label>
+                                                <input type="text" id="dtCandidateSearch" placeholder="اسم / رقم قومي / موبايل / متطوع" oninput="renderDeliveryCandidates()">
+                                            </div>
+                                            <div class="field">
+                                                <label>المنطقة</label>
+                                                <select id="dtCandidateRegion" onchange="renderDeliveryCandidates()"></select>
+                                            </div>
+                                            <div class="field">
+                                                <label>الحالة الاجتماعية</label>
+                                                <select id="dtCandidateStatus" onchange="renderDeliveryCandidates()">
+                                                    <option value="">كل الحالات</option>
+                                                    <option>أرمل/ـة وتعول</option>
+                                                    <option>متزوج/ـة وتعول</option>
+                                                    <option>منفصل/ـة</option>
+                                                    <option>أعزب/عزباء</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="dt-actions two-buttons">
+                                            <button class="btn btn-light" onclick="setDeliveryCandidateChecks(true)">تحديد الظاهر</button>
+                                            <button class="btn btn-light" onclick="setDeliveryCandidateChecks(false)">إلغاء تحديد الظاهر</button>
+                                        </div>
+                                        <div class="dt-actions add-selected-line">
+                                            <button class="btn btn-primary" onclick="addCheckedDeliveryCases()">إضافة المحدد</button>
+                                        </div>
+                                        <div class="dt-list" id="dtCandidateList"></div>
+                                    </div>
+                                </details>
+
+                                <details class="dt-collapse" ontoggle="handleDeliveryAccordionToggle(this)">
+                                    <summary>الحالات داخل التوزيع الحالي</summary>
+                                    <div class="dt-collapse-body">
+                                        <div class="dt-section-head compact-head-line">
+                                            <div>
+                                                <h3>الحالات داخل التوزيع الحالي</h3>
+                                                <p>راجع الحالات المختارة قبل الحفظ.</p>
+                                            </div>
+                                        </div>
+                                        <div class="dt-list" id="dtSelectedList"></div>
+                                        <div class="dt-actions">
+                                            <button class="btn btn-danger" onclick="clearDeliverySelection()">مسح الاختيارات</button>
+                                        </div>
+                                    </div>
+                                </details>
+                            </div>
+
+                            <div class="dt-save-wide-wrap">
+                                <button class="btn btn-primary dt-save-wide" onclick="saveDeliveryCampaign()">حـفـــــظ التوزيع</button>
+                            </div>
+                        </div>
+                    </details>
+                </div>
+            </div>
+
+            <div class="dt-panel" id="dtPanelReview">
+                <div class="dt-section">
+                    <div class="dt-section-head">
+                        <div>
+                            <h3>إدارة التسليم</h3>
+                            <p>اختر التوزيع ثم راجع حالات التسليم بعد انتهاء اليوم.</p>
+                        </div>
+                        <span class="small" id="dtReviewVisibleCount">0 حالة</span>
+                    </div>
+                    <div class="dt-grid">
+                        <div class="field">
+                            <label>اختر التوزيع</label>
+                            <select id="dtReviewCampaign" onchange="openDeliveryFromSelect('dtReviewCampaign'); renderDeliveryReviewList();"></select>
+                        </div>
+                        <div class="field">
+                            <label>بحث داخل التوزيع</label>
+                            <input type="text" id="dtReviewSearch" placeholder="اسم / رقم قومي / منطقة" oninput="renderDeliveryReviewList()">
+                        </div>
+                        <div class="field">
+                            <label>فلتر المنطقة</label>
+                            <select id="dtReviewRegion" onchange="renderDeliveryReviewList()"></select>
+                        </div>
+                        <div class="field">
+                            <label>حالة جماعية</label>
+                            <select id="dtBulkStatus">
+                                <option value="استلم">استلم ✅</option>
+                                <option value="مؤجل">مؤجل ⏳</option>
+                                <option value="لم يستلم">لم يستلم ❌</option>
+                                <option value="غير محدد">غير محدد</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="field" style="margin-top:10px;">
+                        <label>استثناءات</label>
+                        <textarea id="dtExceptions" placeholder="اكتب اسم الحالة أو CaseID أو الرقم القومي، كل حالة في سطر"></textarea>
+                    </div>
+                    <div class="dt-actions">
+                        <button class="btn btn-success" onclick="markDeliveryAllReceived()">الكل استلم ✅</button>
+                        <button class="btn btn-warning-soft" onclick="markDeliveryAllPostponed()">الكل مؤجل ⏳</button>
+                        <button class="btn btn-danger" onclick="markDeliveryAllNotReceived()">الكل لم يستلم ❌</button>
+                        <button class="btn btn-primary" onclick="applyDeliveryBulkToVisible()">تطبيق على الظاهر</button>
+                    </div>
+                    <div class="dt-list" id="dtReviewList"></div>
+                </div>
+            </div>
+
+            <div class="dt-panel" id="dtPanelPrint">
+                <div class="dt-section">
+                    <div class="dt-section-head">
+                        <div>
+                            <h3>تسليم بالكشف</h3>
+                            <p>اختر التوزيع والمنطقة، ثم جهّز الكشف أو صدّره.</p>
+                        </div>
+                    </div>
+                    <div class="dt-grid">
+                        <div class="field">
+                            <label>اختر التوزيع</label>
+                            <select id="dtPrintCampaign" onchange="openDeliveryFromSelect('dtPrintCampaign'); renderDeliveryPrintPreview();"></select>
+                        </div>
+                        <div class="field">
+                            <label>المنطقة</label>
+                            <select id="dtPrintRegion" onchange="renderDeliveryPrintPreview()"></select>
+                        </div>
+                        <div class="field">
+                            <label>نوع الكشف</label>
+                            <select id="dtPrintReportType" onchange="renderDeliveryPrintPreview()">
+                                <option value="all">كل حالات التوزيع</option>
+                                <option value="received">استلم</option>
+                                <option value="notReceived">لم يستلم / مؤجل</option>
+                                <option value="notIncluded">لم يدرج في التوزيع</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="dt-actions">
+                        <button class="btn btn-light" onclick="openDeliveryFieldsModal()">اختيار أعمدة الكشف</button>
+                        <button class="btn btn-light" onclick="renderDeliveryPrintPreview()">معاينة الكشف</button>
+                        <button class="btn btn-primary" onclick="printDeliveryReport()">طباعة / PDF</button>
+                        <button class="btn btn-excel" onclick="exportDeliveryExcel()">Excel</button>
+                        <button class="btn btn-csv" onclick="exportDeliveryCSV()">CSV</button>
+                    </div>
+                    <div class="dt-print-preview" id="dtPrintPreview"><div class="dt-empty">اختر توزيعًا لعرض معاينة الكشف.</div></div>
+                </div>
+            </div>
+
+            <div class="dt-panel" id="dtPanelDirect">
+                <div class="dt-section">
+                    <div class="dt-section-head">
+                        <div>
+                            <h3>تسليم مباشر</h3>
+                            <p>تسجيل الاستلام أثناء التوزيع. العرض مختصر ومناسب للموبايل.</p>
+                        </div>
+                        <span class="small" id="dtDirectVisibleCount">0 حالة</span>
+                    </div>
+                    <div class="dt-grid">
+                        <div class="field">
+                            <label>اختر التوزيع</label>
+                            <select id="dtDirectCampaign" onchange="openDeliveryFromSelect('dtDirectCampaign'); renderDeliveryDirectList();"></select>
+                        </div>
+                        <div class="field">
+                            <label>المنطقة</label>
+                            <select id="dtDirectRegion" onchange="renderDeliveryDirectList()"></select>
+                        </div>
+                        <div class="field">
+                            <label>بحث سريع</label>
+                            <input type="text" id="dtDirectSearch" placeholder="اسم / رقم قومي / موبايل" oninput="renderDeliveryDirectList()">
+                        </div>
+                    </div>
+                    <div class="dt-list auto-height" id="dtDirectList"></div>
+                </div>
+            </div>
+
+            <div class="dt-version-footer">الإصدار 6.0.6</div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="dtPrintFieldsModal">
+        <div class="modal-box">
+            <h2 class="modal-title">اختيار أعمدة الكشف</h2>
+            <p class="modal-note">اختر البيانات التي تظهر في الطباعة والتصدير.</p>
+            <div class="dt-field-grid" id="dtPrintFields"></div>
+            <div class="modal-actions">
+                <button class="btn btn-light" onclick="closeDeliveryFieldsModal()">إغلاق</button>
+                <button class="btn btn-primary" onclick="closeDeliveryFieldsModal(); renderDeliveryPrintPreview();">تطبيق الاختيارات</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+     TAB — NOTIFICATION CENTER
+     ============================================================ -->
+    <div class="tab-content" id="notifications">
+        <div class="card">
+            <div class="dt-empty">مركز الإشعارات أصبح داخل الإعدادات. افتح: الإعدادات ← مركز الإشعارات.</div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-primary" onclick="openSettingsSection('notifications')">فتح داخل الإعدادات</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+     TAB — SETTINGS
+     ============================================================ -->
+    <div class="tab-content" id="settings">
+        <div class="settings-hero">
+            <div>
+                <h2>⚙️ إعدادات النظام</h2>
+                
+            </div>
+        </div>
+
+        <div class="settings-layout">
+            <aside class="settings-sidebar">
+                <button class="settings-nav" onclick="switchSettingsSection('users', this)">👥 المستخدمين</button>
+                <button class="settings-nav" data-v492-section="notifications" onclick="switchSettingsSection('notifications', this)">📢 مركز الإشعارات</button>
+                <button class="settings-nav" onclick="switchSettingsSection('passwords', this)">🔐 كلمات المرور</button>
+                <button class="settings-nav" onclick="switchSettingsSection('logs', this)">🧾 النشاطات</button>
+                <button class="settings-nav" onclick="switchSettingsSection('regions', this)">🗺️ المناطق</button>
+                <button class="settings-nav" onclick="switchSettingsSection('design', this)">🎨 التصميم</button>
+            </aside>
+
+            <main class="settings-main">
+                <section class="settings-section" id="settings-section-users">
+                    <div class="settings-section-head">
+                        <div>
+                            <h3>👥 إدارة المستخدمين</h3>
+                            <p>إضافة مستخدمين، تعديل الصلاحيات، تفعيل أو إيقاف الحسابات، وحذف المستخدمين.</p>
+                        </div>
+                        <div class="users-toolbar clean-toolbar">
+                            <button class="btn btn-primary" onclick="loadUsersForSettings()">👥 المستخدمين الحاليين</button>
+                            <button class="btn btn-success" onclick="resetUserForm()">➕ مستخدم جديد</button>
+                        </div>
+                    </div>
+
+                    <div class="user-form-box compact-form" id="userFormBox" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="userFormTitle">
+                        <button type="button" class="v496-modal-close" aria-label="إغلاق نافذة المستخدم" onclick="hideUserForm()">×</button>
+                        <div class="form-header-line">
+                            <h3 id="userFormTitle">إضافة مستخدم جديد</h3>
+                            <span class="soft-badge">كلمة المرور اختيارية عند التعديل</span>
+                        </div>
+                        <input type="hidden" id="userFormUserId">
+
+                        <div class="grid compact-grid">
+                            <div class="field">
+                                <label>اسم المستخدم</label>
+                                <input type="text" id="userFormUsername" autocomplete="off">
+                            </div>
+
+                            <div class="field">
+                                <label>كلمة المرور</label>
+                                <input type="password" id="userFormPassword" autocomplete="off" placeholder="اتركها فارغة عند التعديل">
+                            </div>
+
+                            <div class="field">
+                                <label>نوع المستخدم</label>
+                                <select id="userFormRole" onchange="applyRolePreset()">
+                                    <option value="super_admin">Owner</option>
+                                    <option value="admin">Admin</option>
+                                    <option value="general_supervisor">مشرف عام</option>
+                                    <option value="region_manager">مسئول منطقة</option>
+                                    <option value="medical_manager">مسئول خدمات طبية</option>
+                                    <option value="volunteer">متطوع</option>
+                                </select>
+                            </div>
+
+                            <div class="field">
+                                <label>حالة المستخدم</label>
+                                <select id="userFormActive">
+                                    <option value="TRUE">مفعل</option>
+                                    <option value="FALSE">موقوف</option>
+                                </select>
+                            </div>
+                            <div class="field full-width" id="userAllowedRegionsField" style="display:none;">
+                                <label>نطاق المناطق المسموح بها <span class="required-mark">*</span></label>
+                                <label class="check-item v603-all-regions-check"><input type="checkbox" id="userFormAllowedAllRegions" onchange="updateUserAllowedRegionsVisibility()"> السماح بكل المناطق</label>
+                                <div class="region-picker-toolbar" id="userAllowedRegionsPickerToolbar">
+                                    <input type="search" id="userAllowedRegionsSearch" autocomplete="off" placeholder="ابحث باسم المنطقة" oninput="renderUserAllowedRegionsPicker()">
+                                    <button type="button" class="btn btn-light" onclick="selectVisibleUserRegions()">تحديد الظاهر</button>
+                                    <button type="button" class="btn btn-light" onclick="clearUserAllowedRegions()">مسح</button>
+                                </div>
+                                <div class="region-picker-list" id="userFormAllowedRegionsPicker"></div>
+                                <input type="hidden" id="userFormAllowedRegions">
+                                <small id="userFormAllowedRegionsHelp">اختيار منطقة واحدة على الأقل إلزامي لمسؤول المنطقة.</small>
+                            </div>
+                        </div>
+
+                        <div class="v602-permission-groups">
+                        <div class="permission-box">
+                            <h4>1 — الحالات والبحث</h4>
+                            <div class="check-grid tight-checks">
+                                <label class="check-item"><input type="checkbox" id="permCanView"> عرض الحالات</label>
+                                <label class="check-item"><input type="checkbox" id="permCanDetailedSearch"> البحث التفصيلي للحالات</label>
+                                <label class="check-item"><input type="checkbox" id="permCanAdd"> إضافة حالة</label>
+                                <label class="check-item"><input type="checkbox" id="permCanEdit"> تعديل حالة</label>
+                                <label class="check-item"><input type="checkbox" id="permCanDelete"> حذف حالة</label>
+                            </div>
+                        </div>
+
+                        <div class="permission-box">
+                            <div class="permission-group-title">
+                                <h4>2 — استخراج البيانات والطباعة</h4>
+                                <small>تفصيل صلاحيات مركز الاستخراج</small>
+                            </div>
+                            <div class="check-grid tight-checks">
+                                <label class="check-item permission-master"><input type="checkbox" id="permCanExport"> تفعيل التصدير (صلاحية رئيسية)</label>
+                                <label class="check-item"><input type="checkbox" id="permCanExtractData"> دخول استخراج البيانات</label>
+                                <label class="check-item"><input type="checkbox" id="permCanExportCSV"> تصدير CSV</label>
+                                <label class="check-item"><input type="checkbox" id="permCanExportExcel"> تصدير Excel</label>
+                                <label class="check-item"><input type="checkbox" id="permCanExportPDF"> تصدير PDF للكشوفات</label>
+                                <label class="check-item"><input type="checkbox" id="permCanExportImagesZip"> تصدير صور الأرشيف</label>
+                                <label class="check-item"><input type="checkbox" id="permCanPrintCards"> طباعة صور البطاقات A4</label>
+                                <label class="check-item"><input type="checkbox" id="permCanManageTemplates"> إدارة قوالب الكشوفات</label>
+                            </div>
+                        </div>
+
+                        <div class="permission-box">
+                            <div class="permission-group-title">
+                                <h4>3 — الإدارة وإعدادات النظام</h4>
+                                <small>لا تعمل هذه الاختيارات إلا مع تفعيل «دخول الإعدادات»</small>
+                            </div>
+                            <div class="check-grid tight-checks">
+                                <label class="check-item permission-master"><input type="checkbox" id="permCanSettings"> دخول الإعدادات (صلاحية رئيسية)</label>
+                                <label class="check-item"><input type="checkbox" id="permCanManageUsers"> إدارة المستخدمين</label>
+                                <label class="check-item"><input type="checkbox" id="permCanManagePasswords"> إدارة كلمات المرور</label>
+                                <label class="check-item"><input type="checkbox" id="permCanViewLogs"> عرض سجل النشاطات</label>
+                                <label class="check-item"><input type="checkbox" id="permCanManageRegions"> إدارة المناطق</label>
+                                <label class="check-item"><input type="checkbox" id="permCanEditDesign"> تعديل التصميم</label>
+                                <label class="check-item"><input type="checkbox" id="permCanManageNotifications"> إدارة مركز الإشعارات</label>
+                                <label class="check-item"><input type="checkbox" id="permCanOpenOperationsCenter"> مركز العمليات والمزامنة</label>
+                            </div>
+                        </div>
+
+                        <div class="permission-box">
+                            <div class="permission-group-title">
+                                <h4>4 — التوزيع والتسليم</h4>
+                                <small>تحكم كامل أو تسليم مباشر فقط</small>
+                            </div>
+                            <div class="check-grid tight-checks">
+                                <label class="check-item"><input type="checkbox" id="permCanManageDistribution"> مسئول إدارة التوزيع والتسليم</label>
+                                <label class="check-item"><input type="checkbox" id="permCanDirectDeliveryOnly"> مسئول تسليم مباشر فقط</label>
+                            </div>
+                        </div>
+
+                        <div class="permission-box">
+                            <div class="permission-group-title">
+                                <h4>5 — الخدمات الطبية</h4>
+                                <small>تحديد صلاحيات جزء طلبات وخدمات الحالات الطبية</small>
+                            </div>
+                            <div class="check-grid tight-checks">
+                                <label class="check-item"><input type="checkbox" id="permCanViewMedical"> عرض الخدمات الطبية</label>
+                                <label class="check-item"><input type="checkbox" id="permCanAddMedical"> إضافة طلب طبي</label>
+                                <label class="check-item"><input type="checkbox" id="permCanEditMedical"> تعديل طلب طبي</label>
+                                <label class="check-item"><input type="checkbox" id="permCanApproveMedical"> اعتماد/مراجعة طلب طبي</label>
+                                <label class="check-item"><input type="checkbox" id="permCanDeleteMedical"> حذف/تعطيل طلب طبي</label>
+                                <label class="check-item"><input type="checkbox" id="permCanManageMedical"> إدارة كاملة للخدمات الطبية</label>
+                            </div>
+                        </div>
+
+                        <div class="permission-box">
+                            <h4>6 — تجاوز باسوردات العمليات</h4>
+                            <div class="check-grid tight-checks three-cols">
+                                <label class="check-item"><input type="checkbox" id="permBypassAddPassword"> تجاوز باسورد الإضافة</label>
+                                <label class="check-item"><input type="checkbox" id="permBypassEditPassword"> تجاوز باسورد التعديل</label>
+                                <label class="check-item"><input type="checkbox" id="permBypassDeletePassword"> تجاوز باسورد الحذف</label>
+                            </div>
+                        </div>
+                        </div>
+
+                        <div class="form-actions-line">
+                            <button class="btn btn-light" onclick="hideUserForm()">إغلاق النافذة</button>
+                            <button class="btn btn-primary" onclick="saveUserFromSettings()">حفظ المستخدم</button>
+                        </div>
+                    </div>
+
+                    <h4 class="soft-section-title">إدارة المستخدمين</h4>
+                    <div class="results" id="usersResults"></div>
+                </section>
+
+                <section class="settings-section" id="settings-section-notifications">
+                    <div class="settings-section-head compact-head">
+                        <div>
+                            <h3>📢 مركز الإشعارات</h3>
+                            <p>إدارة الإشعارات التي تظهر للمستخدمين داخل المنظومة مع التحكم في نوعها وتكرارها ومكان ظهورها.</p>
+                        </div>
+                        <div class="clean-toolbar">
+                            <button class="btn btn-primary" type="button" onclick="loadAllNotificationsForCenter()">تحديث القائمة</button>
+                        </div>
+                    </div>
+
+                    <details class="notification-collapse" id="oldNotificationsBox" open ontoggle="handleNotificationCenterToggle(this)">
+                        <summary>إشعارات سابقة</summary>
+                        <div class="notification-collapse-body">
+                            <div class="notification-list" id="previousNotificationsList">
+                                <div class="dt-empty">سيتم عرض الإشعارات بعد تحميل البيانات.</div>
+                            </div>
+                        </div>
+                    </details>
+
+                    <details class="notification-collapse" id="newNotificationBox" ontoggle="handleNotificationCenterToggle(this)">
+                        <summary>إضافة إشعار جديد</summary>
+                        <div class="notification-collapse-body">
+                            <input type="hidden" id="notificationFormId">
+                            <input type="hidden" id="notificationFormRevision" value="1">
+                            <div class="notification-form-grid">
+                                <div class="field">
+                                    <label>عنوان الرسالة</label>
+                                    <input type="text" id="notificationTitle" autocomplete="off" placeholder="مثال: تحديث جديد">
+                                </div>
+                                <div class="field">
+                                    <label>نوع الرسالة</label>
+                                    <select id="notificationType">
+                                        <option value="toast">Toast</option>
+                                        <option value="bar">شريط تنبيه</option>
+                                        <option value="modal">نافذة</option>
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label>طريقة التكرار</label>
+                                    <select id="notificationRepeatMode">
+                                        <option value="once">مرة واحدة لكل مستخدم</option>
+                                        <option value="daily">مرة واحدة يوميًا</option>
+                                        <option value="always">تظهر دائمًا</option>
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label>الظهور</label>
+                                    <select id="notificationPlacement">
+                                        <option value="beforeLogin">قبل تسجيل الدخول</option>
+                                        <option value="afterLogin" selected>بعد تسجيل الدخول</option>
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label>درجة الإشعار</label>
+                                    <select id="notificationLevel">
+                                        <option value="info">عادي</option>
+                                        <option value="success">نجاح</option>
+                                        <option value="warning">تحذير</option>
+                                        <option value="danger">مهم</option>
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label>حالة الإشعار</label>
+                                    <select id="notificationEnabled">
+                                        <option value="TRUE" selected>مفعل</option>
+                                        <option value="FALSE">موقوف</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="field" style="margin-top:12px;">
+                                <label>نص الرسالة</label>
+                                <textarea id="notificationBody" placeholder="اكتب نص الإشعار الذي سيظهر للمستخدم"></textarea>
+                            </div>
+                            <div class="notification-preview-area">
+                                ملاحظة: الإشعار الذي تم إغلاقه لن يظهر مرة أخرى على نفس الجهاز إذا كان نوعه مرة واحدة، إلا عند إعادة إرساله أو إنشاء إشعار جديد.
+                            </div>
+                            <div class="modal-actions">
+                                <button class="btn btn-light" type="button" onclick="resetNotificationForm()">تفريغ النموذج</button>
+                                <button class="btn btn-primary" type="button" onclick="saveNotificationFromCenter()">حفظ الإشعار</button>
+                            </div>
+                        </div>
+                    </details>
+                </section>
+
+                <section class="settings-section" id="settings-section-passwords">
+                    <div class="settings-section-head compact-head">
+                        <div>
+                            <h3>🔐 إدارة كلمات المرور</h3>
+                            <p>تغيير باسوردات الإضافة والتعديل والحذف وتفعيلها أو إيقافها.</p>
+                        </div>
+                        <div class="clean-toolbar">
+                            <button class="btn btn-light" onclick="loadPasswordSettingsForm()">تحديث</button>
+                            <button class="btn btn-primary" onclick="savePasswordSettings()">حفظ الإعدادات</button>
+                        </div>
+                    </div>
+
+                    <div class="password-settings-grid">
+                        <div class="password-setting-card master-card">
+                            <div class="password-card-head">
+                                <div>
+                                    <h4>التحكم العام</h4>
+                                    <p>تشغيل أو إيقاف كل باسوردات العمليات مرة واحدة.</p>
+                                </div>
+                                <label class="switch-row">
+                                    <input type="checkbox" id="setAllPasswordsEnabled">
+                                    <span>مفعّل</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="password-setting-card">
+                            <div class="password-card-head">
+                                <div>
+                                    <h4>➕ باسورد إضافة حالة</h4>
+                                    <p>يظهر عند فتح تاب إضافة حالة جديدة.</p>
+                                </div>
+                                <label class="switch-row">
+                                    <input type="checkbox" id="setAddPasswordEnabled">
+                                    <span>مفعّل</span>
+                                </label>
+                            </div>
+                            <div class="field">
+                                <label>الباسورد</label>
+                                <input type="password" id="setAddPassword" minlength="8" maxlength="128" autocomplete="new-password" placeholder="8 أحرف أو أرقام على الأقل — اتركه فارغًا للاحتفاظ بالحالي">
+                            </div>
+                        </div>
+
+                        <div class="password-setting-card">
+                            <div class="password-card-head">
+                                <div>
+                                    <h4>✍️ باسورد تعديل حالة</h4>
+                                    <p>يظهر قبل فتح نافذة تعديل الحالة.</p>
+                                </div>
+                                <label class="switch-row">
+                                    <input type="checkbox" id="setEditPasswordEnabled">
+                                    <span>مفعّل</span>
+                                </label>
+                            </div>
+                            <div class="field">
+                                <label>الباسورد</label>
+                                <input type="password" id="setEditPassword" minlength="8" maxlength="128" autocomplete="new-password" placeholder="8 أحرف أو أرقام على الأقل — اتركه فارغًا للاحتفاظ بالحالي">
+                            </div>
+                        </div>
+
+                        <div class="password-setting-card">
+                            <div class="password-card-head">
+                                <div>
+                                    <h4>🗑️ باسورد حذف حالة</h4>
+                                    <p>يظهر قبل تأكيد حذف الحالة.</p>
+                                </div>
+                                <label class="switch-row">
+                                    <input type="checkbox" id="setDeletePasswordEnabled">
+                                    <span>مفعّل</span>
+                                </label>
+                            </div>
+                            <div class="field">
+                                <label>الباسورد</label>
+                                <input type="password" id="setDeletePassword" minlength="8" maxlength="128" autocomplete="new-password" placeholder="8 أحرف أو أرقام على الأقل — اتركه فارغًا للاحتفاظ بالحالي">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="password-note-box">
+                        <strong>ملاحظة أمنية:</strong>
+                        كلمة المرور الجديدة لا تقل عن 8 أحرف أو أرقام. بعد 5 محاولات فاشلة يُقفل التحقق مؤقتًا لمدة 15 دقيقة. تجاوز الباسورد ونطاق كل المناطق لا يعدلهما إلا Owner.
+                    </div>
+                </section>
+
+                <section class="settings-section" id="settings-section-logs">
+                    <div class="settings-section-head compact-head">
+                        <div>
+                            <h3>🧾 سجل النشاطات</h3>
+                        </div>
+                        <div class="clean-toolbar">
+                            <button class="btn btn-primary" onclick="loadLogsForSettings()">تحديث السجل</button>
+                            <button class="btn btn-light" onclick="clearLogFilters()">مسح الفلتر</button>
+                        </div>
+                    </div>
+
+                    <div class="logs-filter-card">
+                        <div class="grid compact-grid">
+                            <div class="field">
+                                <label>بحث باسم المستخدم أو التفاصيل</label>
+                                <input type="text" id="logSearchInput" autocomplete="off" placeholder="مثال: Dr-Karim أو حذف حالة" oninput="renderLogsList()">
+                            </div>
+                            <div class="field">
+                                <label>نوع العملية</label>
+                                <select id="logActionFilter" onchange="renderLogsList()">
+                                    <option value="">كل العمليات</option>
+                                    <option value="LOGIN">تسجيل دخول</option>
+                                    <option value="FAILED_LOGIN">محاولة دخول فاشلة</option>
+                                    <option value="ADD_CASE">إضافة حالة</option>
+                                    <option value="UPDATE_CASE">تعديل حالة</option>
+                                    <option value="DELETE_CASE">حذف حالة</option>
+                                    <option value="ADD_USER">إضافة مستخدم</option>
+                                    <option value="UPDATE_USER">تعديل مستخدم</option>
+                                    <option value="DELETE_USER">حذف مستخدم</option>
+                                    <option value="UPDATE_PASSWORD_SETTINGS">تعديل كلمات المرور</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="logsStatus" class="small muted-note"></div>
+                    <div id="logsList" class="logs-list"></div>
+                </section>
+
+
+                <section class="settings-section" id="settings-section-regions">
+                    <div class="settings-section-head compact-head">
+                        <div>
+                            <h3>🗺️ إدارة المناطق</h3>
+                        </div>
+                        <div class="clean-toolbar">
+                            <button class="btn btn-primary" onclick="loadRegionsForSettings()">تحديث المناطق</button>
+                            <button class="btn btn-success" onclick="resetRegionForm()">➕ منطقة جديدة</button>
+                        </div>
+                    </div>
+
+                    <div class="user-form-box compact-form" id="regionFormBox" style="display:none;">
+                        <div class="form-header-line">
+                            <h3 id="regionFormTitle">إضافة منطقة جديدة</h3>
+                            <span class="soft-badge">تظهر في قوائم الإضافة والتعديل والإدارة</span>
+                        </div>
+                        <input type="hidden" id="regionOriginalName">
+
+                        <div class="grid compact-grid">
+                            <div class="field">
+                                <label>اسم المنطقة</label>
+                                <input type="text" id="regionFormName" autocomplete="off" placeholder="اكتب اسم المنطقة">
+                            </div>
+                        </div>
+
+                        <div class="form-actions-line">
+                            <button class="btn btn-light" onclick="hideRegionForm()">إغلاق النموذج</button>
+                            <button class="btn btn-primary" onclick="saveRegionFromSettings()">حفظ المنطقة</button>
+                        </div>
+                    </div>
+
+                    <h4 class="soft-section-title">قائمة المناطق</h4>
+                    <div id="regionsStatus" class="small muted-note"></div>
+                    <div class="results" id="regionsResults"></div>
+                </section>
+
+                
+<section class="settings-section" id="settings-section-design">
+    <div class="settings-section-head">
+        <div>
+            <h3>🎨 إعدادات التصميم</h3>
+            <p class="settings-mini-note">تغيير بسيط وآمن لاسم المنظومة والألوان بدون تعديل الكود.</p>
+        </div>
+    </div>
+
+    <div class="design-settings-grid">
+        <div class="field">
+            <label>اسم المنظومة</label>
+            <input type="text" id="designAppName" autocomplete="off">
+        </div>
+
+        <div class="field">
+            <label>النص أسفل العنوان</label>
+            <input type="text" id="designAppSubtitle" autocomplete="off">
+        </div>
+
+        <div class="field">
+            <label>اللون الأساسي</label>
+            <input type="color" id="designPrimaryColor" oninput="previewDesignSettings()">
+            <div class="color-preview" id="primaryColorPreview"></div>
+        </div>
+
+        <div class="field">
+            <label>اللون الثانوي</label>
+            <input type="color" id="designSecondaryColor" oninput="previewDesignSettings()">
+            <div class="color-preview" id="secondaryColorPreview"></div>
+        </div>
+    </div>
+
+        
+        <div class="field">
+            <label>رقم النسخة</label>
+            <input type="text" id="designAppVersion" autocomplete="off" placeholder="مثال: v6.1.6">
+            <div class="design-version-note">يظهر رقم النسخة في صفحة تسجيل الدخول وأسفل القائمة الجانبية.</div>
+        </div>
+
+        <div class="field">
+            <label>طريقة عرض كروت الحالات</label>
+            <select id="designCaseCardView" class="case-view-select">
+                <option value="full">العرض الكامل - الافتراضي</option>
+                <option value="compact">العرض المختصر الاحترافي</option>
+                <option value="list">قائمة - List</option>
+            </select>
+            <div class="settings-mini-note">العرض الكامل يعرض كل البيانات مباشرة، والمختصر يقلل الزحمة، والقائمة تعرض الحالات كسطور مختصرة يمكن فتح تفاصيلها.</div>
+        </div>
+
+        <div class="field v481-compact-header-setting">
+            <label>الهيدر المصغر عند السكرول</label>
+            <label class="switch-row v481-compact-switch">
+                <input type="checkbox" id="designCompactHeaderEnabled" onchange="if(window.v481ApplyCompactHeaderSettings){window.v481ApplyCompactHeaderSettings();}">
+                <span>تفعيل الكبسولة الزجاجية المصغرة</span>
+            </label>
+            <div class="settings-mini-note">عند النزول في الصفحة يتحول شريط المستخدم العلوي إلى كبسولة زجاجية أنحف.</div>
+        </div>
+
+        <div class="field v481-compact-header-title-setting">
+            <label>العنوان الوسطي في الهيدر المصغر</label>
+            <input type="text" id="designCompactHeaderTitle" autocomplete="off" placeholder="صناع الحياة" oninput="if(window.v481ApplyCompactHeaderSettings){window.v481ApplyCompactHeaderSettings();}">
+            <div class="settings-mini-note">الافتراضي: صناع الحياة. يظهر في منتصف الشريط عند السكرول.</div>
+        </div>
+
+    <div class="design-preview-card">
+        <h4 id="designPreviewTitle">منظومة حالات صناع الحياة أبو المطامير</h4>
+        <p id="designPreviewSubtitle">نظام متكامل لإدارة وتتبع الحالات الاجتماعية</p>
+    </div>
+
+    <div class="modal-actions">
+        <button class="btn btn-light" onclick="resetDesignSettingsForm()">استرجاع الافتراضي</button>
+        <button class="btn btn-primary" onclick="saveDesignSettings()">حفظ إعدادات التصميم</button>
+    </div>
+</section>
+            </main>
+        </div>
+    </div>
+
+</div>
+
+<!-- ============================================================
+     LOCAL LIBRARY — JSZip-compatible image archive fallback
+     ============================================================ -->
+<script src="js/vendor/jszip-lite.js"></script>
+
+<!-- ============================================================
+     SCRIPT LOADER — V455
+     ترتيب التحميل مقصود:
+     01) JSZip local fallback library
+     02) Structured source modules
+     03) Core/UI/feature modules extracted from patches.js
+     ============================================================ -->
+
+<!-- Structured source modules — exact code moved to domain folders -->
+<script src="js/extracted/core/auth-storage-v604.js"></script>
+<script src="js/extracted/core/api.js"></script>
+<script src="js/extracted/core/supabase-admin-bridge-v534.js"></script>
+<script src="js/extracted/core/auth.js"></script>
+<script src="js/extracted/features/images/images.js"></script>
+<script src="js/extracted/features/cases/cases.js"></script>
+<script src="js/extracted/features/cases/case-dynamic-fields-v535-plus.js"></script>
+<script src="js/extracted/admin/settings.js"></script>
+<script src="js/extracted/admin/users.js"></script>
+<script src="js/extracted/admin/users-v603.js"></script>
+<script src="js/extracted/admin/users-v604.js"></script>
+<script src="js/extracted/features/regions/regions.js"></script>
+<script src="js/extracted/features/reports/reports.js"></script>
+<script src="js/extracted/features/distribution/distribution-core-v534.js"></script>
+<script src="js/extracted/features/notifications/notifications.js"></script>
+<script src="js/extracted/features/detailed-research/detailed-research.js"></script>
+<script src="js/extracted/core/app/00-early-globals-loader.js"></script>
+<script src="js/extracted/core/app/01-permissions-sidebar-settings.js"></script>
+<script src="js/extracted/core/app/02-regions-loading.js"></script>
+<script src="js/extracted/core/supabase-auth-bridge-v068.js"></script>
+<script src="js/extracted/core/app/03-tabs-pwa-bootstrap.js"></script>
+<script src="js/extracted/core/app/04-distribution-supabase-v534.js"></script>
+
+<!-- Core/runtime modules -->
+<script src="js/extracted/core/00-build-info.js"></script>
+<script src="js/extracted/core/01-core-runtime.js"></script>
+<script src="js/extracted/ui/dark-mode.js"></script>
+<script src="js/extracted/core/04-user-role-preset.js"></script>
+
+<!-- Feature and compatibility modules -->
+<script src="js/extracted/features/print/mobile-print-preview.js"></script>
+<script src="js/extracted/features/recent-cases/recent-cases-print.js"></script>
+
+<!-- Stable helpers -->
+<script src="js/extracted/ui/events.js"></script>
+<script src="js/extracted/ui/single-header-compact-v483.js"></script>
+
+<!-- Data bridges -->
+<script src="js/extracted/core/supabase-read-bridge-v067.js"></script>
+<script src="js/extracted/core/supabase-write-bridge-v069.js"></script>
+
+<!-- Operations center -->
+<script src="js/extracted/sona3-v526-operations-center.js"></script>
+
+<!-- Medical services bridge -->
+<script src="js/extracted/sona3-v084-medical-services-polish.js"></script>
+<script src="js/extracted/sona3-v085-medical-supabase-bridge.js"></script>
+
+<!-- Single explicit runtime owner -->
+<script src="js/extracted/sona3-v526-runtime-owner.js"></script>
+<script src="js/extracted/core/professional-ui-sanitizer-v535.js"></script>
+
+<!-- Sona3 V6.0.6 stability modules -->
+<script src="js/extracted/core/error-manager-v600.js"></script>
+<script src="js/extracted/core/security/session-manager-v600.js"></script>
+<script src="js/extracted/core/security/secure-image-client-v600.js"></script>
+<script src="js/extracted/core/security/action-password-v600.js"></script>
+<script src="js/extracted/features/print/professional-pdf-v600.js"></script>
+<script src="js/extracted/core/navigation/navigation-manager-v600.js"></script>
+<script src="js/extracted/core/security/permission-guard-v600.js"></script>
+<script src="js/extracted/core/pwa-update-v600.js"></script>
+<script src="js/extracted/release/sona3-v607-release.js"></script>
+<script src="js/extracted/release/sona3-v608-release.js"></script>
+<script src="js/extracted/release/sona3-v609-release.js"></script>
+<script src="js/extracted/release/sona3-v610-plus-release.js"></script>
+<script src="js/extracted/release/sona3-v612-release.js"></script>
+<script src="js/extracted/release/sona3-v616-release.js"></script>
+
+</body>
+</html>

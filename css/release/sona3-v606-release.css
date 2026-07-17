@@ -1,0 +1,10 @@
+/* Sona3 V6.0.6 — targeted stability fixes only. */
+.v606-users-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 16px}
+.v606-user-filter{appearance:none;border:1px solid rgba(34,50,80,.14);background:#fff;border-radius:999px;padding:11px 13px;display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;color:#334155;cursor:pointer;transition:.18s ease;box-shadow:0 4px 14px rgba(15,23,42,.04)}
+.v606-user-filter strong{font-size:1.05em}.v606-user-filter:hover{transform:translateY(-1px)}
+.v606-user-filter.is-active{border-color:#147d75;box-shadow:0 0 0 3px rgba(20,125,117,.12);font-weight:800}
+.v606-user-filter.active{color:#176b3a;background:#f1fff6}.v606-user-filter.disabled{color:#9a5a00;background:#fffaf0}.v606-user-filter.deleted{color:#596273;background:#f4f6fa}
+.v606-filter-empty{margin-top:12px;text-align:center}
+.case-form-engine-root .computed-field{background:#f3f6fa!important;color:#30415b!important;font-weight:700}
+#v409RecentModalBody .case-dynamic-details{max-height:65vh;overflow:auto;padding-inline:2px}
+@media(max-width:720px){.v606-users-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.v606-user-filter{padding:10px 8px;font-size:.9rem}}

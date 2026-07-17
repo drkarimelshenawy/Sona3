@@ -1,0 +1,126 @@
+/* === js/auth.js — مستخرج من js/app.js (المرحلة 3A) === */
+/* يحتوي على: currentUser، إدارة الجلسة، login، logout، initApp */
+/* يعتمد على: Supabase Auth bridge و Supabase admin bridge. Apps Script معطل نهائيًا. */
+/* يعتمد على: app.js (toBool, getSetting, applyDesignSettings, showLoader, hideLoader,
+              loadCSV, loadRegions, activateTab, applyPermissions, refreshExportButtons) */
+
+let currentUser = null;
+
+/* ===== B05) Login / Session / App initialization ===== */
+async function loadSettings(){
+    try{
+        const bridge = window.SONA3_V070_SUPABASE_ADMIN_BRIDGE;
+        if(bridge && typeof bridge.listSettings === "function"){
+            const result = await bridge.listSettings();
+            if(result && result.success){
+                appSettings = result.settings || {};
+                applyDesignSettings();
+                return;
+            }
+        }
+    }catch(err){
+        console.warn("Supabase settings load skipped", err && err.message || err);
+    }
+    appSettings = appSettings || {};
+    applyDesignSettings();
+}
+
+function legacySaveCurrentUser(user){
+    currentUser = user || null;
+    try{ window.currentUser = currentUser; }catch(_){ }
+    localStorage.setItem("currentUser",JSON.stringify(currentUser));
+}
+
+function getSavedUser(){
+    try{
+        const saved = localStorage.getItem("currentUser");
+        return saved ? JSON.parse(saved) : null;
+    }catch(err){
+        return null;
+    }
+}
+
+function showLogin(){
+    document.getElementById("loginScreen").style.display = "flex";
+    document.getElementById("mainApp").style.display = "none";
+    if(window.SONA3_NAVIGATION_MANAGER && window.SONA3_NAVIGATION_MANAGER.setLoginRoute){ window.SONA3_NAVIGATION_MANAGER.setLoginRoute(); }
+    else if(window.history && window.location.pathname !== "/login"){ history.replaceState({sona3:true,auth:"login"},"","/login"); }
+}
+
+function legacyUpdateUserIdentity(){
+    const user = currentUser || getSavedUser() || {};
+    const displayName = user.username || "مستخدم";
+    const displayRole = user.roleLabel || (typeof v492GetRoleLabel === "function" ? v492GetRoleLabel(user.role) : (user.role || "User"));
+    const currentLabel = document.getElementById("currentUserLabel");
+    const currentRoleLabel = document.getElementById("currentUserRoleLabel");
+    const sideName = document.getElementById("sideUserName");
+    const sideRole = document.getElementById("sideUserRole");
+    if(currentLabel){ currentLabel.textContent = displayName; }
+    if(currentRoleLabel){ currentRoleLabel.textContent = displayRole; }
+    if(sideName){ sideName.textContent = displayName; }
+    if(sideRole){ sideRole.textContent = displayRole; }
+}
+
+function legacyShowApp(){
+    document.getElementById("loginScreen").style.display = "none";
+    document.getElementById("mainApp").style.display = "block";
+    const topUserBar = document.getElementById("topUserBar");
+    if(topUserBar){ topUserBar.style.display = "flex"; }
+
+    legacyUpdateUserIdentity();
+    applyPermissions();
+    refreshExportButtons();
+    window.activateTab("home");
+}
+
+function legacyLogout(){
+    closeSidebar();
+    localStorage.removeItem("currentUser");
+    currentUser = null;
+    showLogin();
+}
+
+async function legacyLogin(){
+    const loginError = document.getElementById("loginError");
+    if(loginError){
+        loginError.textContent = "اسم المستخدم أو كلمة المرور غير صحيحة.";
+        loginError.style.display = "block";
+    }
+    if(typeof showToast === "function") showToast("اسم المستخدم أو كلمة المرور غير صحيحة.", "warning", 6000);
+    return false;
+}
+
+async function initApp(){
+    await loadSettings();
+
+    const loginEnabled = toBool(getSetting("loginEnabled","TRUE"));
+
+    if(!loginEnabled){
+        console.warn("Unsafe guest super-admin mode was blocked in v540.");
+        if(typeof showToast === "function"){
+            showToast("تم منع فتح النظام بدون تسجيل دخول. فعّل Supabase Auth أو أعد إعداد loginEnabled.", "error", 8000);
+        }
+        showLogin();
+        return;
+    }
+
+    const savedUser = getSavedUser();
+
+    if(savedUser && savedUser.username){
+        currentUser = savedUser;
+        try{ window.currentUser = currentUser; }catch(_){}
+        legacyShowApp();
+        await loadCSV(true);
+        await loadRegions();
+    }else{
+        showLogin();
+    }
+}
+
+window.SONA3_LEGACY_AUTH = Object.assign(window.SONA3_LEGACY_AUTH || {}, {
+    saveCurrentUser: legacySaveCurrentUser,
+    updateUserIdentity: legacyUpdateUserIdentity,
+    showApp: legacyShowApp,
+    logout: legacyLogout,
+    login: legacyLogin
+});

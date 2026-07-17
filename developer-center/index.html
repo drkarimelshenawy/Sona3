@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>وضع المطور — مركز تشغيل النظام</title>
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  <link rel="stylesheet" href="css/extracted/sona3-v082-inline-soc-css.css">
+  <link rel="stylesheet" href="css/release/sona3-v610-plus-developer.css">
+  <script src="../config/app-config.js"></script>
+</head>
+<body>
+  <div id="loginScreen" class="soc-login-screen">
+    <div class="soc-login-card soc-dev-login-card">
+      <div class="soc-dev-login-badge">منطقة محمية</div>
+      <div class="soc-dev-login-icon">⌘</div>
+      <h1>وضع المطور</h1>
+      <p>بوابة تشغيل وإدارة مخصصة لمالك النظام فقط. يتم التحقق من الهوية والصلاحيات قبل فتح مركز التشغيل.</p>
+      <label for="loginUsername">اسم المستخدم</label>
+      <input id="loginUsername" autocomplete="username" placeholder="اسم المستخدم">
+      <label for="loginPassword">كلمة المرور</label>
+      <input id="loginPassword" type="password" autocomplete="current-password" placeholder="كلمة المرور">
+      <button id="loginBtn" type="button">دخول وضع المطور</button>
+      <div id="loginError" class="soc-login-error"></div>
+    </div>
+  </div>
+  <div id="mainApp" class="soc-app-shell">
+    <main class="tab-content active" id="systemAdminCenter"></main>
+  </div>
+  <div id="socLoaderMask" class="soc-loader-mask"><div class="soc-loader-card" id="socLoaderText">جاري التنفيذ...</div></div>
+  <script src="js/extracted/inline-script-001.js"></script>
+  <script src="js/extracted/developer-center/core/api.js"></script>
+  <script src="js/extracted/developer-center/standalone-soc.js"></script>
+  <script src="js/extracted/developer-center/admin/system-operation-center-rebuild.js"></script>
+  <script src="js/extracted/developer-center/release/sona3-v610-plus-developer.js"></script>
+  <script src="js/extracted/inline-script-006.js"></script>
+</body>
+</html>

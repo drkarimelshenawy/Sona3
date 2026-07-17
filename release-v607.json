@@ -1,0 +1,13 @@
+{
+  "name": "Sona3 V6.0.7",
+  "version": "6.0.7",
+  "releaseCode": "v607-permissions-health-stable-20260714",
+  "date": "2026-07-14",
+  "scope": [
+    "health-default-dynamic-fields",
+    "recent-cases-details-modal-layout",
+    "permission-scoped-safe-case-delete",
+    "developer-role-permission-sync",
+    "strict-medical-permissions"
+  ]
+}

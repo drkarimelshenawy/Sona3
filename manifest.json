@@ -1,0 +1,29 @@
+{
+  "name": "منظومة حالات صناع الحياة أبو المطامير",
+  "short_name": "صناع الحياة",
+  "description": "نظام متكامل لإدارة وتتبع الحالات الاجتماعية",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "dir": "rtl",
+  "lang": "ar",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "id": "/",
+  "version": "v6.1.6"
+}
