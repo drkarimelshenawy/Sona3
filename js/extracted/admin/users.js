@@ -33,6 +33,12 @@ const SETTINGS_CHILD_PERMISSION_IDS = ["permCanManageUsers","permCanManagePasswo
 const EXPORT_CHILD_PERMISSION_IDS = ["permCanExportCSV","permCanExportExcel","permCanExportPDF","permCanExportImagesZip","permCanPrintCards","permCanManageTemplates"];
 const MEDICAL_ACTION_PERMISSION_IDS = ["permCanAddMedical","permCanEditMedical","permCanApproveMedical","permCanDeleteMedical"];
 const PROTECTED_PERMISSION_IDS = ["permCanSettings","permCanManageUsers","permCanManagePasswords","permCanViewLogs","permCanManageRegions","permCanEditDesign","permCanManageNotifications"];
+let sona3UserSaveInFlight = false;
+
+function sona3NewRequestId(){
+    if(window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,function(ch){ const r=Math.random()*16|0, v=ch === "x" ? r : (r&3|8); return v.toString(16); });
+}
 
 function isCurrentActorSuperAdmin(){
     const user = window.currentUser || currentUser || {};
@@ -66,10 +72,7 @@ function syncPermissionDependencies(){
     if(SETTINGS_CHILD_PERMISSION_IDS.some(function(id){ return getCheck(id); })) setCheck("permCanSettings", true);
     SETTINGS_CHILD_PERMISSION_IDS.forEach(function(id){ setDependentState(id, false, ""); });
 
-    if(EXPORT_CHILD_PERMISSION_IDS.some(function(id){ return getCheck(id); }) || getCheck("permCanExtractData")){
-        setCheck("permCanExport", true);
-        if(EXPORT_CHILD_PERMISSION_IDS.some(function(id){ return getCheck(id); })) setCheck("permCanExtractData", true);
-    }
+    // canExtractData وصلاحيات الصور دقيقة ومستقلة؛ لا نجبرها على canExport العام.
     setDependentState("permCanExtractData", false, "");
     EXPORT_CHILD_PERMISSION_IDS.forEach(function(id){ setDependentState(id, false, ""); });
 
@@ -135,12 +138,12 @@ function permissionFromUserObject(user, permission, fallbackPermission){
 function detailedPermissionsFromUser(user){
     return {
         canDetailedSearch: permissionFromUserObject(user,"canDetailedSearch",null),
-        canExtractData: permissionFromUserObject(user,"canExtractData","canExport"),
+        canExtractData: permissionFromUserObject(user,"canExtractData","canExportCaseReports"),
         canExportCSV: permissionFromUserObject(user,"canExportCSV","canExport"),
         canExportExcel: permissionFromUserObject(user,"canExportExcel","canExport"),
         canExportPDF: permissionFromUserObject(user,"canExportPDF","canExport"),
-        canExportImagesZip: permissionFromUserObject(user,"canExportImagesZip","canExport"),
-        canPrintCards: permissionFromUserObject(user,"canPrintCards","canExport"),
+        canExportImagesZip: permissionFromUserObject(user,"canExportImagesZip","canExportCardImages"),
+        canPrintCards: permissionFromUserObject(user,"canPrintCards","canPrintCardImages"),
         canManageTemplates: permissionFromUserObject(user,"canManageTemplates","canExport"),
         canManageUsers: permissionFromUserObject(user,"canManageUsers",null),
         canManagePasswords: permissionFromUserObject(user,"canManagePasswords",null),
@@ -162,8 +165,7 @@ function detailedPermissionsFromUser(user){
 
 function getDetailedPermissionsPayload(){
     syncPermissionDependencies();
-    const canExport = getCheck("permCanExport");
-    const canExtract = canExport && getCheck("permCanExtractData");
+    const canExtract = getCheck("permCanExtractData");
     const canSettings = getCheck("permCanSettings");
     const fullMedical = getCheck("permCanManageMedical");
     const canViewMedical = fullMedical || getCheck("permCanViewMedical");
@@ -563,6 +565,7 @@ function editUserInForm(userId){
 }
 
 async function saveUserFromSettings(){
+    if(sona3UserSaveInFlight) return;
     if(!isCurrentActorSuperAdmin() && !userHasPermission("canManageUsers")){
         showPermissionDenied();
         return;
@@ -587,6 +590,7 @@ async function saveUserFromSettings(){
         return;
     }
     const payload = {
+        requestId: sona3NewRequestId(),
         userId,
         username,
         password,
@@ -609,15 +613,20 @@ async function saveUserFromSettings(){
         payload.bypassEditPassword = getCheck("permBypassEditPassword");
         payload.bypassDeletePassword = getCheck("permBypassDeletePassword");
     }
+    const saveButton = document.getElementById("saveUserButton");
+    sona3UserSaveInFlight = true;
+    if(saveButton){ saveButton.disabled = true; saveButton.setAttribute("aria-busy","true"); }
     try{
         showLoader(!userId ? "جاري إنشاء المستخدم عبر Edge Function..." : (password ? "جاري تحديث المستخدم وتغيير كلمة المرور عبر Edge Functions..." : "جاري تحديث المستخدم في Supabase..."));
         const result = await bridge.updateUserProfile(payload);
-        hideLoader();
         showToast(result.message || "تم تنفيذ العملية", result.success ? "success" : "error", result.success ? 3500 : 7500);
         if(result.success){ hideUserForm(); await loadUsersForSettings(true, {silent:true}); }
     }catch(err){
-        hideLoader();
         showToast(err.message || "تعذر تحديث المستخدم في Supabase. لن يتم تعديل Google Sheet.", "error", 7500);
+    }finally{
+        hideLoader();
+        sona3UserSaveInFlight = false;
+        if(saveButton){ saveButton.disabled = false; saveButton.removeAttribute("aria-busy"); }
     }
 }
 

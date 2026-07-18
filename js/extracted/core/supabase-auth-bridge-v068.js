@@ -15,10 +15,11 @@
   const SESSION_KEY = "sona3_v067_supabase_session";
   let refreshInFlight = null;
   let profileRefreshTimer = null;
+  let profileRefreshRetryDelay = 30000;
 
   const PERMISSIONS = [
     "canView","canDetailedSearch","canAdd","canEdit","canDelete","canExport","canSettings",
-    "canExtractData","canExportCSV","canExportExcel","canExportPDF","canExportImagesZip","canPrintCards",
+    "canExtractData","canExportCaseReports","canExportCSV","canExportExcel","canExportPDF","canExportImagesZip","canExportCardImages","canPrintCards","canPrintCardImages",
     "canViewImages","canManageTemplates","canManageUsers","canManagePasswords","canViewLogs",
     "canManageRegions","canEditDesign","canManageNotifications","canOpenOperationsCenter","canManageDistribution",
     "canDirectDeliveryOnly","canManageSystem","canViewMedical","canAddMedical","canEditMedical",
@@ -298,7 +299,7 @@
     const canManageSystem = isSuper || permissions.canManageSystem;
     const canSettings = isSuper || permissions.canSettings || canManageSystem;
     const canExport = isSuper || permissions.canExport || permissions.canView;
-    const canExportImagesZip = isSuper || permissions.canExportImagesZip || permissions.canViewImages;
+    const canExportImagesZip = isSuper || permissions.canExportImagesZip || permissions.canExportCardImages || permissions.canPrintCardImages;
 
     return {
       userId: p.id,
@@ -320,12 +321,12 @@
       canDelete: isSuper || permissions.canDelete,
       canExport,
       canSettings,
-      canExtractData: canExport,
+      canExtractData: isSuper || permissions.canExtractData || permissions.canExportCaseReports,
       canExportCSV: canExport,
       canExportExcel: canExport,
       canExportPDF: canExport,
       canExportImagesZip,
-      canPrintCards: canExport,
+      canPrintCards: isSuper || permissions.canPrintCards || permissions.canPrintCardImages || permissions.canExportCardImages,
       canManageUsers: canSettings && (isSuper || permissions.canManageUsers),
       canManagePasswords: canSettings && (isSuper || permissions.canManagePasswords || canManageSystem),
       canViewLogs: canSettings && (isSuper || permissions.canViewLogs || canManageSystem),
@@ -448,8 +449,14 @@
         setCurrentUser(user);
         if(typeof applyPermissions === "function") applyPermissions();
         if(typeof applyPermissionLocks === "function") applyPermissionLocks();
+        profileRefreshRetryDelay = 30000;
       }catch(error){
-        if(!isTerminalSessionError(error)) scheduleProfileRefresh(5000);
+        // فشل الشبكة لا يُخرج المستخدم ولا يحول الاستعادة إلى polling سريع.
+        if(!isTerminalSessionError(error)){
+          const nextDelay = Math.min(profileRefreshRetryDelay, 5 * 60 * 1000);
+          profileRefreshRetryDelay = Math.min(nextDelay * 2, 5 * 60 * 1000);
+          scheduleProfileRefresh(nextDelay);
+        }
       }
     },Math.max(1000,Number(delay)||3000));
   }
@@ -465,11 +472,10 @@
     const session = savedSession();
     if(session && session.access_token){
       try{
-        if(typeof showLoader === "function") showLoader("جاري استعادة الجلسة...");
+        if(typeof showToast === "function") showToast("جاري استعادة الجلسة في الخلفية…", "info", 2200);
         await ensureFreshSession();
         const user = await loadSupabaseProfile();
         setCurrentUser(user);
-        if(typeof hideLoader === "function") hideLoader();
         if(typeof showApp === "function") showApp();
         if(typeof loadActiveNotifications === "function") setTimeout(function(){ loadActiveNotifications("afterLogin"); }, 250);
         try{
@@ -482,14 +488,13 @@
         try{ await loadRegions(); }catch(_){}
         return;
       }catch(e){
-        if(typeof hideLoader === "function") hideLoader();
         const currentSession = savedSession();
         const cachedUser = cachedUserForSession(currentSession);
         if(isNetworkError(e) && cachedUser){
           setCurrentUser(cachedUser);
           if(typeof showApp === "function") showApp();
           if(typeof showToast === "function") showToast("الاتصال ضعيف؛ سيتم تحديث الجلسة والبيانات تلقائيًا.","warning",4500);
-          scheduleProfileRefresh(2500);
+          scheduleProfileRefresh(30000);
           return;
         }
         if(isAuthExpiredError(e)){
@@ -500,7 +505,7 @@
             if(isNetworkError(refreshError) && cachedUser){
               setCurrentUser(cachedUser);
               if(typeof showApp === "function") showApp();
-              scheduleProfileRefresh(3000);
+              scheduleProfileRefresh(30000);
               return;
             }
             if(isTerminalSessionError(refreshError)){
@@ -511,7 +516,7 @@
         }else if(cachedUser){
           setCurrentUser(cachedUser);
           if(typeof showApp === "function") showApp();
-          scheduleProfileRefresh(2500);
+          scheduleProfileRefresh(30000);
           return;
         }
       }
@@ -546,7 +551,7 @@
   // Returning from another app, PDF preview or an open sidebar must not reload section data.
   // Refresh the token silently only when connectivity returns or on a conservative timer.
   window.addEventListener("online", function(){
-    ensureFreshSession().then(function(){ scheduleProfileRefresh(1200); }).catch(function(error){
+    ensureFreshSession().then(function(){ scheduleProfileRefresh(30000); }).catch(function(error){
       if(isTerminalSessionError(error)) return;
     });
   });

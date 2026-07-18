@@ -1086,3 +1086,10 @@ window.__SONA3_V613_BUILD__ = Object.freeze({
   base:"v6.1.2 R2", serviceWorkerVersion:"sona3-v613-20260716",
   scope:"medical-deep-links-operations-preload-permission-settings-compact-actions"
 });
+
+// المصدر التشخيصي الحالي؛ تبقى العلامات السابقة أدناه كسجل توافق فقط ولا تضبط
+// رقم التشغيل أو الكاش أو التخزين المحلي.
+window.__SONA3_V617_BUILD__ = Object.freeze({
+  build:"SONA3_V617_PRODUCTION", version:"v6.1.7", releaseCode:"v617-20260718",
+  serviceWorkerVersion:"sona3-v617-20260718", scope:"verified-cache-session-security-r2-permissions-audit"
+});

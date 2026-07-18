@@ -5,11 +5,11 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "any",
+  "orientation": "portrait-primary",
   "dir": "rtl",
   "lang": "ar",
-  "background_color": "#f8fafc",
-  "theme_color": "#0f766e",
+  "background_color": "#082b5d",
+  "theme_color": "#082b5d",
   "icons": [
     {
       "src": "assets/icons/icon-192.png",
@@ -25,5 +25,5 @@
     }
   ],
   "id": "/",
-  "version": "v6.1.6"
+  "version": "v6.1.7"
 }

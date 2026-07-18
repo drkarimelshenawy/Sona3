@@ -450,6 +450,7 @@
       allowed_regions: payload.allowedRegionsList || payload.allowedRegions || [],
       permissions: permissionPayloadFromCamel(payload)
     };
+    if(payload.requestId || payload.request_id) body.request_id = payload.requestId || payload.request_id;
     if(Object.prototype.hasOwnProperty.call(payload,"allowedAllRegions")) body.allowed_all_regions=!!payload.allowedAllRegions;
     if(Object.prototype.hasOwnProperty.call(payload,"bypassAddPassword")) body.bypass_add_password=!!payload.bypassAddPassword;
     if(Object.prototype.hasOwnProperty.call(payload,"bypassEditPassword")) body.bypass_edit_password=!!payload.bypassEditPassword;

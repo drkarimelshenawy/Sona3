@@ -1349,6 +1349,17 @@ function getDriveImageCandidates(url){
 function handleDriveImageError(img){
     if(!img){ return; }
 
+    const r2Key = img.getAttribute("data-r2-key") || "";
+    if(r2Key && !img.dataset.sona3SignedRetry && window.SONA3_SECURE_IMAGES && typeof window.SONA3_SECURE_IMAGES.refreshUrlFor === "function"){
+        img.dataset.sona3SignedRetry = "1";
+        window.SONA3_SECURE_IMAGES.refreshUrlFor(r2Key).then(function(nextUrl){
+            if(nextUrl){ img.src = nextUrl; return; }
+            img.classList.add("img-load-failed");
+            img.title = "تعذر تجديد رابط الصورة الموقّع";
+        }).catch(function(){ img.classList.add("img-load-failed"); img.title = "تعذر تجديد رابط الصورة الموقّع"; });
+        return;
+    }
+
     const original = img.getAttribute("data-original-src") || img.src || "";
     const candidates = getDriveImageCandidates(original);
     let index = Number(img.getAttribute("data-fallback-index") || "0");
@@ -1369,6 +1380,7 @@ function handleDriveImageError(img){
 function caseImageThumbHtml(url){
     const directUrl = ensureDirectDriveLink(url);
     if(!directUrl){ return ""; }
+    const r2Key = window.__SONA3_SIGNED_IMAGE_KEYS__ && window.__SONA3_SIGNED_IMAGE_KEYS__.get(directUrl) || "";
 
-    return `<img class="case-img-thumb" src="${escapeText(directUrl)}" data-original-src="${escapeText(cleanImageUrl(url))}" data-fallback-index="0" loading="lazy" decoding="async" onerror="handleDriveImageError(this)" onclick="openLightbox(this.src)" title="عرض الصورة بالحجم الكامل" alt="صورة الحالة">`;
+    return `<img class="case-img-thumb" src="${escapeText(directUrl)}" data-original-src="${escapeText(cleanImageUrl(url))}"${r2Key ? ` data-r2-key="${escapeText(r2Key)}"` : ""} data-fallback-index="0" loading="lazy" decoding="async" onerror="handleDriveImageError(this)" onclick="openLightbox(this.src)" title="عرض الصورة بالحجم الكامل" alt="صورة الحالة">`;
 }

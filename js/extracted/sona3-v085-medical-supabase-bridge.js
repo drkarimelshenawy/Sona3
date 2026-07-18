@@ -9,7 +9,7 @@
   const CONFIG = window.SONA3_CONFIG || {};
   const SUPABASE_URL = CONFIG.supabaseUrl || "https://rnliavliecgcfpocriya.supabase.co";
   const ANON_KEY = CONFIG.supabaseAnonKey || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJubGlhdmxpZWNnY2Zwb2NyaXlhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE5NDQ4NDksImV4cCI6MjA5NzUyMDg0OX0.RLARW5ieM487Tyi2Eh-15hg7S_VYHWk8mtG6i1R7Z7I";
-  const R2_WORKER_URL = CONFIG.r2WorkerUrl || "https://sona3-images-worker.dr-karimelshenawy.workers.dev";
+  const R2_WORKER_URL = CONFIG.r2WorkerUrl || "https://sona3-images-worker-test.dr-karimelshenawy.workers.dev";
   const SESSION_KEY = "sona3_v067_supabase_session";
   const STORE_KEY = "sona3.medicalServices.v083";
   const MIGRATION_KEY = "sona3.medicalServices.v085.migrated";
@@ -76,7 +76,15 @@
     localStorage.setItem(STORE_KEY, JSON.stringify(rows || []));
   }
   function syncRemoteToLegacyStore(rows){
-    localStorage.setItem(STORE_KEY, JSON.stringify(Array.isArray(rows) ? rows : []));
+    // الروابط الموقعة قصيرة العمر ولا يجوز حفظها في localStorage.
+    const safeRows=(Array.isArray(rows)?rows:[]).map(function(row){
+      const copy=Object.assign({},row);
+      copy.attachmentRecords=(row.attachmentRecords||[]).map(function(attachment){
+        const safeAttachment=Object.assign({},attachment);delete safeAttachment.url;delete safeAttachment.r2Key;return safeAttachment;
+      });
+      return copy;
+    });
+    localStorage.setItem(STORE_KEY, JSON.stringify(safeRows));
   }
   function numberValue(value){
     const n = Number(String(value == null ? "" : value).replace(/[^\d.-]/g, ""));
@@ -140,8 +148,7 @@
 
   function attachmentUrl(row){
     if(row && row.__signedUrl) return row.__signedUrl;
-    if(row && row.r2_key && CONFIG.allowUnsignedImageFallback === true) return R2_WORKER_URL + "/image/" + encodeURIComponent(row.r2_key);
-    return row && row.public_url || "";
+    return "";
   }
   function remoteToLocal(row, attachmentMap){
     const attachments = attachmentMap[row.id] || [];
@@ -185,7 +192,7 @@
       attachmentRecords: attachments.map(function(a){
         return {
           id:a.id, type:a.attachment_type, name:a.file_name,
-          url:attachmentUrl(a), r2Key:a.r2_key
+          url:attachmentUrl(a), r2Key:a.r2_key, signedUnavailable:!!(a.r2_key && !a.__signedUrl)
         };
       }),
       notes: row.notes || "",
@@ -381,7 +388,7 @@
         mime_type:file.type || null,
         size_bytes:file.size || null,
         r2_key:upload.key,
-        public_url:upload.url || null,
+        public_url:null,
         uploaded_by:userId()
       })
     });
@@ -414,18 +421,25 @@
       throw new Error("تعذر رفع " + failed.length + " صورة بعد إعادة المحاولة. تم الاحتفاظ بها لإعادة المحاولة فقط دون إعادة رفع الصور الناجحة.");
     }
   }
-  async function deleteAttachmentRecords(ids){
-    ids = Array.from(new Set((ids || []).map(function(id){return String(id || "").trim();}).filter(Boolean)));
-    for(const id of ids){
+  function newRequestId(){
+    if(window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,function(ch){var r=Math.random()*16|0,v=ch==="x"?r:(r&3|8);return v.toString(16);});
+  }
+  async function deleteAttachmentRecords(entries){
+    const byId=new Map();
+    (entries||[]).forEach(function(entry){var id=String(entry&&entry.id||entry||"").trim(),reason=String(entry&&entry.reason||"").trim();if(id)byId.set(id,{id:id,reason:reason});});
+    for(const item of byId.values()){
+      if(!item.reason || item.reason.length>500) throw new Error("سبب حذف أو أرشفة كل مرفق مطلوب وبحد أقصى 500 حرف");
       try{
-        await request("/rest/v1/rpc/archive_medical_attachment_v616", {
+        const result=await request("/rest/v1/rpc/archive_medical_attachment_v617", {
           method:"POST",
           headers:headers("return=representation"),
-          body:JSON.stringify({target_attachment_id:id})
+          body:JSON.stringify({target_attachment_id:item.id,reason:item.reason,operation:"archive",request_id:newRequestId()})
         });
+        if(result && result.success === false) throw new Error(result.message || "رفض النظام أرشفة المرفق");
       }catch(error){
-        if(error && (error.status === 404 || error.code === "PGRST202" || /archive_medical_attachment_v616|schema cache/i.test(error.message || ""))){
-          throw new Error("يلزم تشغيل تحديث SQL الخاص بالإصدار v6.1.6 قبل حذف التقارير المرفقة.");
+        if(error && (error.status === 404 || error.code === "PGRST202" || /archive_medical_attachment_v617|schema cache/i.test(error.message || ""))){
+          throw new Error("يلزم تشغيل تحديث SQL الخاص بالإصدار v6.1.7 قبل أرشفة التقارير المرفقة.");
         }
         throw error;
       }
@@ -489,8 +503,8 @@
     const stableFiles = fileState && typeof fileState.getFiles === "function" ? fileState.getFiles() : [];
     const files = stableFiles.length ? stableFiles : (input && input.files ? Array.from(input.files) : []);
     if(files.length) await saveAttachments(saved, files, formValue("medAttachmentType"));
-    const removedAttachmentIds = fileState && typeof fileState.getRemovedAttachmentIds === "function" ? fileState.getRemovedAttachmentIds() : [];
-    if(removedAttachmentIds.length) await deleteAttachmentRecords(removedAttachmentIds);
+    const removedAttachments = fileState && typeof fileState.getRemovedAttachments === "function" ? fileState.getRemovedAttachments() : [];
+    if(removedAttachments.length) await deleteAttachmentRecords(removedAttachments);
     await loadRemote();
     $("medModal") && $("medModal").classList.remove("open");
     addStorageBadge();

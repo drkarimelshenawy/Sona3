@@ -3,7 +3,8 @@
   "use strict";
   if(window.__SONA3_V612_RELEASE__) return;
   window.__SONA3_V612_RELEASE__=true;
-  var VERSION="v6.1.2";
+  // احتفظ بإصلاحات V6.1.2 فقط؛ يمنع هذا الملف فرض رقمها على V6.1.7.
+  var VERSION="v6.1.7";
 
   function meaningful(node){
     if(!node) return false;
@@ -64,5 +65,5 @@
   document.addEventListener("sona3:data-refresh-success",clearConnectionState);
   window.addEventListener("online",function(){clearConnectionState();cleanupEmptyArtifacts();});
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot();
-  window.__SONA3_V612_BUILD__=Object.freeze({version:VERSION,releaseCode:"v612-20260716"});
+  window.__SONA3_V612_BUILD__=Object.freeze({version:VERSION,releaseCode:"v617-20260718-compat"});
 })();

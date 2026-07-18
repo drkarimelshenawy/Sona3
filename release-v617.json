@@ -1,0 +1,11 @@
+{
+  "release": "v6.1.7",
+  "build": "v617-20260718",
+  "cache_build_key": "sona3-v617-20260718",
+  "worker_url": "https://sona3-images-worker-test.dr-karimelshenawy.workers.dev",
+  "notes": [
+    "Verified critical app-shell cache",
+    "Portrait PWA and internal approved splash",
+    "Signed-image-only client and V6.1.7 permission compatibility"
+  ]
+}

@@ -9,5 +9,7 @@ body{direction:rtl;font-family:Arial,Tahoma,sans-serif;-webkit-print-color-adjus
 .single-card-pair{display:grid;grid-template-columns:1fr 1fr;gap:3mm;height:100%}
 .print-img-box,.duplex-img-box{border:1px solid #111;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .print-img-box img,.duplex-img-box img{max-width:100%;max-height:100%;object-fit:contain}
-.duplex-print-page{grid-template-columns:1fr 1fr}
-@media print{.no-print{display:none!important}.a4-print-page{margin:0}}
+.duplex-print-page{grid-template-columns:1fr 1fr;position:relative}
+.duplex-side-label{position:absolute;z-index:2;top:2mm;right:2mm;padding:1mm 2mm;border-radius:3px;background:#111827;color:#fff;font:700 10px Arial,Tahoma,sans-serif;direction:rtl;pointer-events:none}
+@media screen and (max-width:700px){html,body{max-width:100%;overflow-x:hidden}.a4-print-page{width:calc(100vw - 16px);max-width:198mm;margin:0 auto 12px}.duplex-print-page{min-width:0}}
+@media print{.no-print{display:none!important}.a4-print-page{margin:0}.duplex-side-label{display:none!important}}

@@ -265,8 +265,11 @@ let lastDataVisibleRows = [];
 let lastImageVisibleRows = [];
 
 function switchExtractMainTab(kind){
-    const permission = kind === "images" ? "canExportCardImages" : "canExportCaseReports";
-    if(!userHasPermission(permission)){
+    // مفاتيح V6.1.7 هي المرجع؛ مدير الصلاحيات يتكفل فقط بترجمة الأسماء القديمة.
+    const allowed = kind === "images"
+        ? (userHasPermission("canExportImagesZip") || userHasPermission("canPrintCards"))
+        : userHasPermission("canExtractData");
+    if(!allowed){
         showPermissionDenied();
         applyPermissionLocks();
         return;
@@ -1142,7 +1145,8 @@ function buildDuplexSidePage(pageRows, layout, side, pageNumber){
 
     const sideLabel = side === "back" ? "backs" : "fronts";
     const style = '--duplex-rows:' + layout.rows + ';--duplex-row-height:' + layout.rowSlotMm + 'mm;--duplex-row-gap:' + layout.gapMm + 'mm;--duplex-col-gap:' + layout.colGapMm + 'mm;';
-    return '<section class="a4-print-page duplex-print-page duplex-' + sideLabel + ' cards-per-page-' + layout.cardsPerPage + ' rows-' + layout.rows + '" style="' + style + '" data-page="' + pageNumber + '" data-side="' + side + '">' + cellsHtml + '</section>';
+    const previewLabel = side === "back" ? "ظهر" : "وجه";
+    return '<section class="a4-print-page duplex-print-page duplex-' + sideLabel + ' cards-per-page-' + layout.cardsPerPage + ' rows-' + layout.rows + '" style="' + style + '" data-page="' + pageNumber + '" data-side="' + side + '"><span class="duplex-side-label" aria-label="معاينة ' + previewLabel + '">معاينة: ' + previewLabel + ' — الورقة ' + pageNumber + '</span>' + cellsHtml + '</section>';
 }
 
 function buildCardsPrintHtml(autoPrint){
@@ -1203,7 +1207,9 @@ function buildCardsPrintHtml(autoPrint){
       .duplex-card-cell{direction:rtl!important;min-width:0!important;min-height:0!important;box-sizing:border-box!important;}
       .duplex-img-box{width:100%!important;height:100%!important;box-sizing:border-box!important;}
       .duplex-img-box img{width:100%!important;height:100%!important;object-fit:contain!important;}
-      @media print{.duplex-print-page{direction:ltr!important;}}
+      .duplex-side-label{position:absolute;z-index:2;top:2mm;right:2mm;padding:1mm 2mm;border-radius:3px;background:#0f172a;color:#fff;font:700 10px Arial,sans-serif;direction:rtl;pointer-events:none;}
+      @media screen and (max-width:700px){html,body{max-width:100%;overflow-x:hidden}.a4-print-page{width:calc(100vw - 16px)!important;max-width:198mm!important;margin:0 auto 12px!important}.duplex-print-page{min-width:0!important;}}
+      @media print{.duplex-print-page{direction:ltr!important;}.duplex-side-label{display:none!important;}}
     </style>` : "";
     return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><link rel="stylesheet" href="css/extracted/inline-style-005.css">${duplexCss}</head><body><div class="no-print"><button onclick="window.print()">طباعة / حفظ PDF</button><button onclick="window.close()">إغلاق</button><span class="print-note">${note}</span></div>${rowsHtml}<script>${autoPrintScript}<\/script></body></html>`;
 }

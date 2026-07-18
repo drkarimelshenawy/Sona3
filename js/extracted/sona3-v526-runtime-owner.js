@@ -31,7 +31,7 @@
   }
 
   function currentAppVersion(){
-    return String(safe(function(){ return appSettings && appSettings.appVersion; }, "") || window.__SONA3_RUNTIME_VERSION__ || window.__SONA3_APP_VERSION__ || CONFIG.appVersion || VERSION || "6.0.6");
+    return String(safe(function(){ return appSettings && appSettings.appVersion; }, "") || window.__SONA3_RUNTIME_VERSION__ || window.__SONA3_APP_VERSION__ || CONFIG.appVersion || VERSION || "v6.1.7");
   }
 
   function currentAppVersionLabel(){
@@ -40,12 +40,12 @@
   }
 
   var FALLBACKS = {
-    canExtractData: "canExport",
+    canExtractData: ["canExportCaseReports"],
     canExportCSV: "canExport",
     canExportExcel: "canExport",
     canExportPDF: "canExport",
-    canExportImagesZip: "canExport",
-    canPrintCards: "canExport",
+    canExportImagesZip: ["canExportCardImages","canPrintCardImages"],
+    canPrintCards: ["canPrintCardImages","canExportCardImages"],
     canManageTemplates: "canExport",
 
     canOpenDistribution: "canManageDistribution",

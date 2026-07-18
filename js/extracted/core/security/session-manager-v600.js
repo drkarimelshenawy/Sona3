@@ -7,8 +7,10 @@
   var SESSION_KEY = "sona3_v067_supabase_session";
   var USER_KEY = "currentUser";
   var FALLBACKS = {
-    canExtractData:"canExport", canExportCSV:"canExport", canExportExcel:"canExport",
-    canExportPDF:"canExport", canExportImagesZip:"canExport", canPrintCards:"canExport",
+    // الصلاحيات الدقيقة لا ترث canExport العامة. الأسماء القديمة أدناه
+    // توافقية فقط لحسابات تم حفظها قبل توحيد المفاتيح.
+    canExtractData:["canExportCaseReports"], canExportCSV:"canExport", canExportExcel:"canExport",
+    canExportPDF:"canExport", canExportImagesZip:["canExportCardImages","canPrintCardImages"], canPrintCards:["canPrintCardImages","canExportCardImages"],
     canManageTemplates:"canExport",
     canOpenSettings:["canSettings","canManageSystem"],
     canOpenDistribution:["canManageDistribution","canDirectDeliveryOnly"],

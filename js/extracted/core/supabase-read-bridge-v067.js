@@ -12,7 +12,7 @@
   const CONFIG = window.SONA3_CONFIG || {};
   const SUPABASE_URL = CONFIG.supabaseUrl || "https://rnliavliecgcfpocriya.supabase.co";
   const ANON_KEY = CONFIG.supabaseAnonKey || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJubGlhdmxpZWNnY2Zwb2NyaXlhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE5NDQ4NDksImV4cCI6MjA5NzUyMDg0OX0.RLARW5ieM487Tyi2Eh-15hg7S_VYHWk8mtG6i1R7Z7I";
-  const R2_WORKER_URL = CONFIG.r2WorkerUrl || "https://sona3-images-worker.dr-karimelshenawy.workers.dev";
+  const R2_WORKER_URL = CONFIG.r2WorkerUrl || "https://sona3-images-worker-test.dr-karimelshenawy.workers.dev";
   const EMAIL_DOMAIN = "sona3-test.local";
   const SESSION_KEY = "sona3_v067_supabase_session";
   const CACHE_TTL = 3 * 60 * 1000;
@@ -180,8 +180,9 @@
   function imageUrl(record){
     if(!record) return "";
     if(record.__signedUrl) return record.__signedUrl;
-    if(record.r2_key && CONFIG.allowUnsignedImageFallback === true) return R2_WORKER_URL + "/image/" + encodeURIComponent(record.r2_key);
-    return record.legacy_drive_url || "";
+    // سجل R2 بلا رابط موقّع يعرض placeholder؛ لا يوجد مسار مباشر بديل.
+    if(record.r2_key) return "/assets/branding/image-unavailable.svg";
+    return CONFIG.allowGoogleDriveImageFallback === true ? (record.legacy_drive_url || "") : "";
   }
 
   function chunkArray(values, size){
@@ -222,7 +223,13 @@
     });
     if(r2Records.length && window.SONA3_SECURE_IMAGES){
       const signed = await window.SONA3_SECURE_IMAGES.signBatch(r2Records.map(function(r){return r.r2_key;}));
-      r2Records.forEach(function(record){record.__signedUrl = signed[record.r2_key] || "";});
+      r2Records.forEach(function(record){
+        record.__signedUrl = signed[record.r2_key] || "";
+        if(record.__signedUrl){
+          window.__SONA3_SIGNED_IMAGE_KEYS__=window.__SONA3_SIGNED_IMAGE_KEYS__||new Map();
+          window.__SONA3_SIGNED_IMAGE_KEYS__.set(record.__signedUrl,record.r2_key);
+        }
+      });
     }
     return byCase;
   }

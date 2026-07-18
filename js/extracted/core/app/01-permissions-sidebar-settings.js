@@ -2,15 +2,16 @@
 const PERMISSION_DENIED_MESSAGE = "ليس لديك صلاحية الوصول لهذا الاختيار";
 
 const DETAILED_PERMISSION_FALLBACKS = {
-    canExtractData: "canExport",
+    // الأسماء القديمة تُقرأ كـ aliases ولا تمنح canExport العام صلاحيات استخراج.
+    canExtractData: ["canExportCaseReports"],
     canExportCSV: "canExport",
     canExportExcel: "canExport",
     canExportPDF: "canExport",
-    canExportCaseReports: "canExport",
-    canExportCardImages: "canExport",
-    canExportImagesZip: "canExport",
-    canPrintCards: "canExport",
-    canPrintCardImages: "canExport",
+    canExportCaseReports: null,
+    canExportCardImages: null,
+    canExportImagesZip: ["canExportCardImages","canPrintCardImages"],
+    canPrintCards: ["canPrintCardImages","canExportCardImages"],
+    canPrintCardImages: null,
     canManageTemplates: "canExport",
     canManageDistribution: null,
     canOpenDistribution: ["canManageDistribution", "canDirectDeliveryOnly"],

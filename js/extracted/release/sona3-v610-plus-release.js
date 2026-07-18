@@ -4,12 +4,12 @@
   if(window.__SONA3_V610_PLUS_RELEASE__) return;
   window.__SONA3_V610_PLUS_RELEASE__ = true;
 
-  function cleanVersion(value){
-    const raw = String(value == null ? "" : value).trim().replace(/^الإصدار\s*/i, "");
-    return raw || "v6.1.0 plus";
-  }
+  // هذا الملف متوافق مع إصدارات أقدم، لكنه لا يملك حق تغيير نسخة التشغيل.
+  // V6.1.7 هو المصدر الوحيد حتى لا يعيد التخزين المحلي إصدارًا قديمًا.
+  const AUTHORITATIVE_VERSION = "v6.1.7";
+  function cleanVersion(){ return AUTHORITATIVE_VERSION; }
   function applyVersion(value, persist){
-    const version = cleanVersion(value);
+    const version = AUTHORITATIVE_VERSION;
     const label = "الإصدار " + version;
     window.__SONA3_RUNTIME_VERSION__ = version;
     window.__SONA3_APP_VERSION__ = version;
@@ -28,7 +28,7 @@
   }
   window.SONA3_VERSION_SYNC = Object.freeze({apply:applyVersion, clean:cleanVersion});
   window.addEventListener("storage", function(event){
-    if(event.key === "sona3.runtime.version" && event.newValue) applyVersion(event.newValue, false);
+    if(event.key === "sona3.runtime.version" && event.newValue !== AUTHORITATIVE_VERSION) applyVersion(AUTHORITATIVE_VERSION, true);
   });
 
   function installToastDeduplication(){
@@ -60,7 +60,7 @@
 
   document.addEventListener("DOMContentLoaded", function(){
     installToastDeduplication();
-    try{ applyVersion((window.appSettings && window.appSettings.appVersion) || localStorage.getItem("sona3.runtime.version") || window.__SONA3_APP_VERSION__); }catch(_){ applyVersion(window.__SONA3_APP_VERSION__); }
+    try{ applyVersion(AUTHORITATIVE_VERSION); }catch(_){ applyVersion(AUTHORITATIVE_VERSION); }
   }, {once:true});
   installToastDeduplication();
 })();

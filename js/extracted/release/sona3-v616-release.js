@@ -4,8 +4,8 @@
   if(window.__SONA3_V616_RELEASE__) return;
   window.__SONA3_V616_RELEASE__ = true;
 
-  var VERSION = "v6.1.6";
-  var BUILD = "v616-20260717";
+  var VERSION = "v6.1.7";
+  var BUILD = "v617-20260718";
   var STORE_KEY = "sona3.medicalServices.v083";
   var MEDICAL_LOAD_KEY = "sona3.medical.v616.lastLoaded";
   var PRELOAD_PREFIX = "sona3.fullLoad.v616.";
@@ -24,6 +24,7 @@
   var caseSearchSequence = 0;
   var pendingFilesByRoute = new Map();
   var removedAttachmentsByRoute = new Map();
+  var removedAttachmentReasonsByRoute = new Map();
   var formVisibilityHandlerBound = false;
   var formDirty = false;
   var formBaseline = "";
@@ -251,8 +252,9 @@
   function clearPendingFiles(mode,id){pendingFilesByRoute.delete(routeKey(mode,id));}
   function markPendingFileUploaded(file){var key=currentRouteKey();if(!key)return;var files=getPendingFiles().filter(function(item){return item!==file;});pendingFilesByRoute.set(key,files);previewFileList(files);}
   function getRemovedAttachmentIds(){var key=currentRouteKey();return key&&removedAttachmentsByRoute.has(key)?Array.from(removedAttachmentsByRoute.get(key)):[];}
-  function clearRemovedAttachments(mode,id){removedAttachmentsByRoute.delete(routeKey(mode,id));}
-  function markAttachmentForRemoval(id){var key=currentRouteKey();if(!key||!id)return;var set=removedAttachmentsByRoute.get(key)||new Set();set.add(String(id));removedAttachmentsByRoute.set(key,set);formDirty=true;saveDraftSoon();}
+  function getRemovedAttachments(){var key=currentRouteKey(),ids=getRemovedAttachmentIds(),reasons=key&&removedAttachmentReasonsByRoute.get(key);return ids.map(function(id){return {id:id,reason:(reasons&&reasons.get(id))||""};});}
+  function clearRemovedAttachments(mode,id){var key=routeKey(mode,id);removedAttachmentsByRoute.delete(key);removedAttachmentReasonsByRoute.delete(key);}
+  function markAttachmentForRemoval(id,reason){var key=currentRouteKey(),cleanReason=String(reason||"").trim();if(!key||!id||!cleanReason||cleanReason.length>500)return false;var set=removedAttachmentsByRoute.get(key)||new Set(),reasons=removedAttachmentReasonsByRoute.get(key)||new Map();set.add(String(id));reasons.set(String(id),cleanReason);removedAttachmentsByRoute.set(key,set);removedAttachmentReasonsByRoute.set(key,reasons);formDirty=true;saveDraftSoon();return true;}
   function calculateAge(nationalId){
     var id=String(nationalId||"").replace(/\D/g,"");if(id.length!==14||!["2","3"].includes(id[0]))return "";
     var year=(id[0]==="2"?1900:2000)+Number(id.slice(1,3)),month=Number(id.slice(3,5)),day=Number(id.slice(5,7));var born=new Date(year,month-1,day);if(born.getFullYear()!==year||born.getMonth()!==month-1||born.getDate()!==day)return "";
@@ -261,8 +263,8 @@
   function modeSection(linked){return '<section class="v613-form-section"><h3>نوع الطلب</h3><div class="v613-mode-toggle"><button type="button" class="v613-mode-btn '+(linked?"active":"")+'" data-med-mode="linked">مرتبط بحالة من السيستم</button><button type="button" class="v613-mode-btn '+(!linked?"active":"")+'" data-med-mode="independent">غير مرتبط بحالة</button></div><select id="medRequestMode"><option value="linked" '+(linked?"selected":"")+'>linked</option><option value="independent" '+(!linked?"selected":"")+'>independent</option></select><div class="v613-form-grid" id="medLinkedFields" style="margin-top:9px;'+(linked?"":"display:none")+'"><label class="full">بحث في حالات السيستم<input id="medCaseSearch" placeholder="اكتب اسم الحالة أو CaseID أو رقم قومي أو رقم هاتف"></label><label class="full">اختر الحالة<select id="medLinkedCase"></select><span class="v613-help">تظهر النتائج المطابقة لبيانات الحالات المتاحة للحساب.</span></label><label class="full">اسم الحالة المرتبطة<input id="medCaseName" readonly></label></div></section>';}
   function formHtml(mode,row){
     row=row||{};var linked=!!row.linkedCaseKey;var editing=mode==="edit";
-    var canRemoveAttachment=editing&&permission("canEditMedical");
-    var existing=(row.attachmentRecords||[]).map(function(a){return '<div class="v613-existing-file" data-existing-attachment="'+esc(a.id||"")+'"><span>'+esc((a.type? a.type+": ":"")+(a.name||"مرفق"))+'</span><div class="v615-existing-actions">'+(a.url?'<a href="'+esc(a.url)+'" target="_blank" rel="noopener">فتح</a>':'<span>محفوظ</span>')+(canRemoveAttachment&&a.id?'<button type="button" class="v615-remove-attachment" data-remove-attachment="'+esc(a.id)+'" aria-label="حذف المرفق" title="حذف المرفق">×</button>':'')+'</div></div>';}).join("");
+    var canRemoveAttachment=editing&&permission("canDeleteMedical");
+    var existing=(row.attachmentRecords||[]).map(function(a){return '<div class="v613-existing-file" data-existing-attachment="'+esc(a.id||"")+'"><span>'+esc((a.type? a.type+": ":"")+(a.name||"مرفق"))+'</span><div class="v615-existing-actions">'+(a.url?'<a href="'+esc(a.url)+'" data-sona3-r2-key="'+esc(a.r2Key||"")+'" target="_blank" rel="noopener">فتح</a>':(a.signedUnavailable?'<span class="v617-signed-image-unavailable">الصورة غير متاحة مؤقتًا</span>':'<span>محفوظ</span>'))+(canRemoveAttachment&&a.id?'<button type="button" class="v615-remove-attachment" data-remove-attachment="'+esc(a.id)+'" aria-label="حذف المرفق" title="حذف المرفق">×</button>':'')+'</div></div>';}).join("");
     return '<div class="v613-form-page"><header class="v613-form-hero"><div><h2>'+(editing?'تعديل طلب خدمة طبية':'إضافة طلب خدمة طبية')+'</h2><p>'+(editing?esc(row.medicalId||row.id||""):"تُحفظ البيانات داخل نفس الصفحة حتى إتمام العملية")+'</p></div><button type="button" class="v613-back-btn" id="medFormBackBtn">رجوع</button></header>'+
       '<form id="medForm" data-id="'+esc(editing?row.id||"":"")+'" novalidate>'+
       (editing?'<section class="v613-form-status-first"><div class="v613-form-grid"><label class="full">حالة الطلب<select id="medStatus">'+options(STATUSES,row.status||"جديد")+'</select><span class="v613-help">تم وضع حالة الطلب أولًا لتسهيل تحديثها.</span></label></div></section>':"")+
@@ -338,7 +340,7 @@
     $("medExpectedCost").addEventListener("input",function(){if(!$("medRequestedAmount").value.trim())$("medRequestedAmount").value=this.value;});
     form.addEventListener("submit",function(event){event.preventDefault();event.stopPropagation();});
     form.addEventListener("input",function(){formDirty=true;saveDraftSoon();});form.addEventListener("change",function(){formDirty=true;saveDraftSoon();});
-    form.addEventListener("click",function(event){var pending=event.target.closest("[data-remove-pending]");if(pending){removePendingFile(pending.getAttribute("data-remove-pending"));return;}var remove=event.target.closest("[data-remove-attachment]");if(remove){if(!window.confirm("هل تريد حذف هذا التقرير من الطلب عند الحفظ؟"))return;markAttachmentForRemoval(remove.getAttribute("data-remove-attachment"));var item=remove.closest("[data-existing-attachment]");if(item)item.remove();}});
+    form.addEventListener("click",function(event){var pending=event.target.closest("[data-remove-pending]");if(pending){removePendingFile(pending.getAttribute("data-remove-pending"));return;}var remove=event.target.closest("[data-remove-attachment]");if(remove){var reason=window.prompt("سبب حذف أو أرشفة المرفق (إلزامي، حتى 500 حرف):","");if(reason===null)return;reason=String(reason).trim();if(!reason){toast("سبب الحذف أو الأرشفة مطلوب","warning",4200);return;}if(reason.length>500){toast("سبب الحذف أو الأرشفة يجب ألا يتجاوز 500 حرف","warning",4200);return;}if(!window.confirm("سيُرسل طلب الأرشفة مع سبب موثق. هل تريد المتابعة؟"))return;if(!markAttachmentForRemoval(remove.getAttribute("data-remove-attachment"),reason)){toast("تعذر تجهيز طلب أرشفة المرفق","error",4200);return;}var item=remove.closest("[data-existing-attachment]");if(item)item.remove();}});
     if(!formVisibilityHandlerBound){document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden")saveDraftNow();});formVisibilityHandlerBound=true;}
     function cancel(){if(!confirmDiscardChanges())return;navigationBypass=true;clearDraft(mode,row&&row.id);clearPendingFiles(mode,row&&row.id);clearRemovedAttachments(mode,row&&row.id);formDirty=false;currentFormRoute=null;window.__SONA3_MEDICAL_FORM_ACTIVE__=null;navigate("medical",{});navigationBypass=false;}
     $("medCancelStandalone").addEventListener("click",cancel);$("medFormBackBtn").addEventListener("click",cancel);
@@ -486,7 +488,7 @@
     function fixAll(){fix("homeRecentCases");fix("searchRecentCases");}
     var previousHome=window.updateHomeDashboard;if(typeof previousHome==="function"&&!previousHome.__v616Recent){var home=function(){["homeRecentCases","searchRecentCases"].forEach(snapshot);var result=previousHome.apply(this,arguments);setTimeout(fixAll,0);return result;};home.__v616Recent=true;window.updateHomeDashboard=home;safe(function(){updateHomeDashboard=home;});}
     var previousList=window.renderRecentCasesList;if(typeof previousList==="function"&&!previousList.__v616Recent){var listFn=function(id){snapshot(id);var result=previousList.apply(this,arguments);setTimeout(function(){fix(id);},0);return result;};listFn.__v616Recent=true;window.renderRecentCasesList=listFn;safe(function(){renderRecentCasesList=listFn;});}
-    var observer=new MutationObserver(function(){setTimeout(fixAll,0);});["homeRecentCases","searchRecentCases"].forEach(function(id){var el=$(id);if(el)observer.observe(el,{childList:true,subtree:true});});document.addEventListener("sona3:data-refresh-success",fixAll);document.addEventListener("sona3:data-refresh-error",fixAll);setInterval(fixAll,1000);fixAll();
+    var scheduled=false,observer=new MutationObserver(function(){if(scheduled)return;scheduled=true;requestAnimationFrame(function(){scheduled=false;fixAll();});});["homeRecentCases","searchRecentCases"].forEach(function(id){var el=$(id);if(el)observer.observe(el,{childList:true,subtree:true});});document.addEventListener("sona3:data-refresh-success",fixAll);document.addEventListener("sona3:data-refresh-error",fixAll);fixAll();
   }
   function uniformInlineStates(){document.querySelectorAll(".home-empty-note,.dt-empty,.v613-med-empty,.ops-empty").forEach(function(el){el.classList.add("v615-inline-state");el.setAttribute("role","status");});}
   function lastSyncText(){var rows=safe(function(){return JSON.parse(localStorage.getItem("sona3.operations.syncLog.v526")||"[]");},[]);return rows&&rows[0]&&rows[0].at?new Date(rows[0].at).toLocaleString("ar-EG"):"لم تُسجل مزامنة بعد";}
@@ -505,8 +507,8 @@
   function ensureReadinessSection(){
     var page=$("operationsCenterPage");if(!page||$("v615ReadinessSection"))return;var section=document.createElement("section");section.id="v615ReadinessSection";section.className="v615-readiness-section";section.innerHTML='<div class="v615-readiness-head"><div><h3>جاهزية النظام</h3><small id="v615ReadinessSummary">جاري فحص الحالة…</small></div><button type="button" id="v615RunReadiness">إعادة الاختبار</button></div><div class="v615-readiness-grid" id="v615ReadinessGrid">'+readinessItem("قاعدة البيانات",navigator.onLine===false?"غير متصل":"متصل مبدئيًا",navigator.onLine===false?"fail":"pass")+readinessItem("التخزين",window.SONA3_V085_MEDICAL?"جاهز":"غير متاح",window.SONA3_V085_MEDICAL?"pass":"fail")+readinessItem("آخر مزامنة",lastSyncText(),"info")+readinessItem("الإصدار",VERSION,"pass")+'</div><div class="v615-readiness-results" id="v615ReadinessResults">'+skeletonHtml(2)+'</div>';var actions=page.querySelector(".ops-actions");if(actions)actions.insertAdjacentElement("afterend",section);else page.appendChild(section);$("v615RunReadiness").addEventListener("click",runReadinessChecks);if(!readinessRan){readinessRan=true;runReadinessChecks();}
   }
-  function cleanVersion(value){var raw=String(value==null?"":value).trim().replace(/^الإصدار\s*/i,"");return raw||VERSION;}
-  function effectiveVersion(explicit){var stored=safe(function(){return localStorage.getItem("sona3.runtime.version");},"");if(["v6.1.4","v6.1.5"].indexOf(stored)!==-1)stored="";return cleanVersion(explicit||stored||VERSION);}
+  function cleanVersion(){return VERSION;}
+  function effectiveVersion(){return VERSION;}
   function applyVersionEverywhere(explicit){
     var version=effectiveVersion(explicit),label="الإصدار "+version;window.__SONA3_APP_VERSION__=version;window.__SONA3_RUNTIME_VERSION__=version;window.__SONA3_APP_VERSION_LABEL__=label;window.__SONA3_BUILD_TAG__=BUILD;
     if(window.SONA3_CONFIG){window.SONA3_CONFIG.appVersion=version;window.SONA3_CONFIG.releaseCode=BUILD;}safe(function(){if(window.appSettings)window.appSettings.appVersion=version;});safe(function(){if(typeof appSettings!=="undefined")appSettings.appVersion=version;});safe(function(){if(localStorage.getItem("sona3.runtime.version")!==version)localStorage.setItem("sona3.runtime.version",version);});
@@ -524,7 +526,7 @@
       switchWrapper.__v616=true;switchWrapper.__original=originalSwitchSettings;window.switchSettingsSection=switchWrapper;
     }
     window.SONA3_V616_MEDICAL={open:openMedicalServices,openForm:openMedicalFormRoute,refresh:refreshMedicalInBackground,render:renderMedical,printCase:printMedicalCase,printList:printMedicalList,exportCsv:exportMedicalCsv,resolveCase:findCase};window.SONA3_V615_MEDICAL=window.SONA3_V616_MEDICAL;window.SONA3_V614_MEDICAL=window.SONA3_V616_MEDICAL;
-    window.SONA3_V616_MEDICAL_FILES={getFiles:getPendingFiles,getRemovedAttachmentIds:getRemovedAttachmentIds,markUploaded:markPendingFileUploaded,clearCurrent:function(){if(currentFormRoute){clearPendingFiles(currentFormRoute.mode,currentFormRoute.id);clearRemovedAttachments(currentFormRoute.mode,currentFormRoute.id);}},saveDraft:saveDraftNow};window.SONA3_V615_MEDICAL_FILES=window.SONA3_V616_MEDICAL_FILES;window.SONA3_V614_MEDICAL_FILES=window.SONA3_V616_MEDICAL_FILES;
+    window.SONA3_V616_MEDICAL_FILES={getFiles:getPendingFiles,getRemovedAttachmentIds:getRemovedAttachmentIds,getRemovedAttachments:getRemovedAttachments,markUploaded:markPendingFileUploaded,clearCurrent:function(){if(currentFormRoute){clearPendingFiles(currentFormRoute.mode,currentFormRoute.id);clearRemovedAttachments(currentFormRoute.mode,currentFormRoute.id);}},saveDraft:saveDraftNow};window.SONA3_V615_MEDICAL_FILES=window.SONA3_V616_MEDICAL_FILES;window.SONA3_V614_MEDICAL_FILES=window.SONA3_V616_MEDICAL_FILES;
     window.SONA3_V616_SECTION_PRELOADER={ensure:ensureOperationsPreload,load:requestSectionPreload,estimate:estimateSection};window.SONA3_V615_SECTION_PRELOADER=window.SONA3_V616_SECTION_PRELOADER;window.SONA3_V613_SECTION_PRELOADER=window.SONA3_V616_SECTION_PRELOADER;
     window.SONA3_V616_READINESS={run:runReadinessChecks,ensure:ensureReadinessSection};window.SONA3_V615_READINESS=window.SONA3_V616_READINESS;
     bindEvents();patchOperationsPermission();applySettingsLanding();patchRecentCasesLoading();enhanceUsersSection();uniformInlineStates();observeUi();setTimeout(function(){ensureOperationsPreload();ensureReadinessSection();applyVersionEverywhere();},0);

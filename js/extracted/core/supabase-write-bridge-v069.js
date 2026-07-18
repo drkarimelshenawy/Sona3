@@ -14,7 +14,7 @@
   const CONFIG = window.SONA3_CONFIG || {};
   const SUPABASE_URL = CONFIG.supabaseUrl || "https://rnliavliecgcfpocriya.supabase.co";
   const ANON_KEY = CONFIG.supabaseAnonKey || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJubGlhdmxpZWNnY2Zwb2NyaXlhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE5NDQ4NDksImV4cCI6MjA5NzUyMDg0OX0.RLARW5ieM487Tyi2Eh-15hg7S_VYHWk8mtG6i1R7Z7I";
-  const R2_WORKER_URL = CONFIG.r2WorkerUrl || "https://sona3-images-worker.dr-karimelshenawy.workers.dev";
+  const R2_WORKER_URL = CONFIG.r2WorkerUrl || "https://sona3-images-worker-test.dr-karimelshenawy.workers.dev";
   const SESSION_KEY = "sona3_v067_supabase_session";
 
   let regionNameToId = null;
@@ -137,7 +137,7 @@
       updated_at: new Date().toISOString(),
       metadata: {
         worker_url: R2_WORKER_URL,
-        public_url: upload.url || "",
+        public_url: null,
         legacy_case_id: legacyCaseId || "",
         source: "sona3-v076"
       }

@@ -24,14 +24,14 @@ window.__SONA3_V510_OVERLAY_STACK_NORMALIZED__ = true;
 window.__SONA3_V510_SINGLE_DISTRIBUTION_OWNER__ = false;
 window.__SONA3_V510_SINGLE_SOC_OWNER__ = true;
 window.__SONA3_V511_SAFE_MODE__ = true;
-window.__SONA3_APP_VERSION__ = "v6.1.6";
-window.__SONA3_APP_VERSION_LABEL__ = "الإصدار v6.1.6";
-window.__SONA3_BUILD_TAG__ = "v616-20260717";
+window.__SONA3_APP_VERSION__ = "v6.1.7";
+window.__SONA3_APP_VERSION_LABEL__ = "الإصدار v6.1.7";
+window.__SONA3_BUILD_TAG__ = "v617-20260718";
 </script>
 <script src="config/app-config.js"></script>
 
 <!-- PWA Meta Tags -->
-<meta name="theme-color" content="#0f766e">
+<meta name="theme-color" content="#082b5d">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -40,8 +40,9 @@ window.__SONA3_BUILD_TAG__ = "v616-20260717";
 
 <!-- Manifest Link -->
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+<link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="assets/icons/favicon-16.png" sizes="16x16" type="image/png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" sizes="180x180">
 <!-- Apple Touch Icon -->
 
 <!-- Favicon -->
@@ -60,10 +61,30 @@ window.__SONA3_BUILD_TAG__ = "v616-20260717";
 <link rel="stylesheet" href="css/release/sona3-v610-plus-release.css">
 <link rel="stylesheet" href="css/release/sona3-v612-release.css">
 <link rel="stylesheet" href="css/release/sona3-v616-release.css">
+<link rel="stylesheet" href="css/release/sona3-v617-release.css">
+
+<!-- حماية مبكرة: لا تسمح بعرض عناصر الواجهة المخفية إذا تعذر تحميل CSS الرئيسي. -->
+<style id="sona3EarlySafetyCss">
+html { background:#082b5d; }
+body { background:#082b5d; }
+html:not(.sona3-css-ready) .modal-overlay,
+html:not(.sona3-css-ready) .azkar-image-editor-overlay,
+html:not(.sona3-css-ready) .global-loader-overlay,
+html:not(.sona3-css-ready) .side-overlay,
+html:not(.sona3-css-ready) dialog,
+html:not(.sona3-css-ready) [role="dialog"],
+html:not(.sona3-css-ready) .tab-content:not(.active),
+html:not(.sona3-css-ready) .hidden,
+html:not(.sona3-css-ready) [hidden] { display:none !important; }
+</style>
 
 <script src="js/extracted/sona3-v081-no-sw-guard.js"></script>
 </head>
 <body>
+
+<div id="sona3AppSplash" class="sona3-app-splash" role="status" aria-label="جارٍ تشغيل صناع الحياة أبو المطامير">
+    <span class="sona3-app-splash-label">جارٍ تجهيز التطبيق…</span>
+</div>
 
 
 <!-- ============================================================
@@ -136,7 +157,7 @@ window.__SONA3_BUILD_TAG__ = "v616-20260717";
 </button>
         </div>
 
-        <div class="login-version-badge" id="loginVersionBadge">الإصدار v6.1.6</div>
+        <div class="login-version-badge" id="loginVersionBadge">الإصدار v6.1.7</div>
     </div>
 </div>
 
@@ -445,7 +466,7 @@ window.__SONA3_BUILD_TAG__ = "v616-20260717";
         <span>🚪 تسجيل الخروج</span>
         <span>↩</span>
     </button>
-    <div class="sidebar-version" id="sidebarVersionBadge">الإصدار 6.0.6</div>
+    <div class="sidebar-version" id="sidebarVersionBadge">الإصدار v6.1.7</div>
 </aside>
 
 <div class="container" id="mainApp" style="display:none;">
@@ -525,7 +546,7 @@ window.__SONA3_BUILD_TAG__ = "v616-20260717";
             </div>
         </div>
 
-        <div class="home-version-footer" id="homeVersionChip">v6.1.6</div>
+        <div class="home-version-footer" id="homeVersionChip">v6.1.7</div>
     </div>
 
     <!-- شريط التنقل السريع - يظهر فقط عند فتح search/add/manage -->
@@ -1332,7 +1353,7 @@ window.__SONA3_BUILD_TAG__ = "v616-20260717";
                 </div>
             </div>
 
-            <div class="dt-version-footer">الإصدار 6.0.6</div>
+            <div class="dt-version-footer">الإصدار v6.1.7</div>
         </div>
     </div>
 
@@ -1530,7 +1551,7 @@ window.__SONA3_BUILD_TAG__ = "v616-20260717";
 
                         <div class="form-actions-line">
                             <button class="btn btn-light" onclick="hideUserForm()">إغلاق النافذة</button>
-                            <button class="btn btn-primary" onclick="saveUserFromSettings()">حفظ المستخدم</button>
+                            <button class="btn btn-primary" id="saveUserButton" onclick="saveUserFromSettings()">حفظ المستخدم</button>
                         </div>
                     </div>
 
@@ -1819,7 +1840,7 @@ window.__SONA3_BUILD_TAG__ = "v616-20260717";
         
         <div class="field">
             <label>رقم النسخة</label>
-            <input type="text" id="designAppVersion" autocomplete="off" placeholder="مثال: v6.1.6">
+            <input type="text" id="designAppVersion" autocomplete="off" placeholder="مثال: v6.1.7">
             <div class="design-version-note">يظهر رقم النسخة في صفحة تسجيل الدخول وأسفل القائمة الجانبية.</div>
         </div>
 
@@ -1945,6 +1966,7 @@ window.__SONA3_BUILD_TAG__ = "v616-20260717";
 <script src="js/extracted/release/sona3-v610-plus-release.js"></script>
 <script src="js/extracted/release/sona3-v612-release.js"></script>
 <script src="js/extracted/release/sona3-v616-release.js"></script>
+<script src="js/extracted/release/sona3-v617-release.js"></script>
 
 </body>
 </html>

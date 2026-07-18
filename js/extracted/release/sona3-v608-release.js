@@ -81,9 +81,10 @@
       }catch(error){
         var online = navigator.onLine !== false;
         showConnectionState(online ? "تعذر تحديث بيانات المستخدم؛ ستتم إعادة المحاولة تلقائيًا." : "لا يوجد اتصال؛ سيبقى تسجيل الدخول محفوظًا حتى عودة الشبكة.","warning");
-        if(user()) refreshSessionProfile(8000);
+        // لا تحوّل فشل الشبكة إلى polling سريع؛ التجديد التالي في الخلفية فقط.
+        if(user()) refreshSessionProfile(30000);
       }
-    },Math.max(800,Number(delay) || (navigator.onLine === false ? 5000 : 1200)));
+    },Math.max(30000,Number(delay) || 30000));
   }
 
   function onReady(){
