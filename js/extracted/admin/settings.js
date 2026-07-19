@@ -373,19 +373,20 @@ function setupNumberValidityHints(){
             input.classList.remove("is-valid","is-invalid");
             note.className = "number-validity-note";
 
+            const currentLength = value.length;
             if(!value){
-                note.textContent = maxLen === 14 ? "تأكد أن الرقم القومي يتكون من 14 رقم" : "تأكد أن رقم الموبايل يتكون من 11 رقم";
+                note.textContent = `0 / ${maxLen}`;
                 return;
             }
 
-            if(value.length === maxLen){
+            if(currentLength === maxLen){
                 input.classList.add("is-valid");
                 note.classList.add("valid");
-                note.textContent = "✓ العدد صحيح";
+                note.textContent = `✓ ${currentLength} / ${maxLen}`;
             }else{
                 input.classList.add("is-invalid");
                 note.classList.add("invalid");
-                note.textContent = `العدد الحالي ${value.length} / ${maxLen}`;
+                note.textContent = `${currentLength} / ${maxLen}`;
             }
         };
 

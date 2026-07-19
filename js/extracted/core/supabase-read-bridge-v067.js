@@ -1,5 +1,5 @@
 /* ============================================================
-   Sona3 V6.0.6 — canonical dynamic-first scoped Supabase case reader
+   Sona3 V6.1.8 — canonical fixed/dynamic/computed scoped Supabase case reader
    Scope: replace case loading only. Existing v050 UI, search,
    manage, reports and filters keep reading the legacy allRows shape.
    ============================================================ */
@@ -241,7 +241,7 @@
   function humanDynamicLabel(key, fallback){
     const labels = {
       case_id:"رقم الحالة",name:"الاسم",national_id:"الرقم القومي",age:"السن",phone:"رقم الهاتف",
-      region:"المنطقة",address:"العنوان التفصيلي",social_status:"الحالة الاجتماعية",family_count:"عدد أفراد الأسرة",
+      region:"المنطقة",address:"العنوان التفصيلي",social_status:"الحالة الاجتماعية",spouse_name:"اسم الزوج أو الزوجة",family_count:"عدد أفراد الأسرة",
       house_type:"نوع المنزل",roof_type:"نوع السقف",income_source:"مصدر الدخل",income_value:"قيمة الدخل",
       assets:"أملاك؟",has_debt:"هل يوجد ديون؟",debt_value:"قيمة الديون",
       has_sick_member:"أحد أفراد الأسرة مريض؟",disease_details:"تفاصيل المرض",volunteer:"المتطوع المسؤول",notes:"الملاحظات"
@@ -258,7 +258,7 @@
     caseSectionsById = {};
     try{
       const results = await Promise.all([
-        request("/rest/v1/case_fields?select=id,section_id,field_key,label_ar,field_type,sort_order,options,is_active&order=sort_order.asc", {headers: headers(true)}),
+        request("/rest/v1/case_fields?select=id,section_id,field_key,canonical_key,label_ar,field_type,sort_order,options,is_active,required,storage_mode,storage_column&order=sort_order.asc", {headers: headers(true)}),
         request("/rest/v1/case_form_sections?select=id,section_key,title_ar,sort_order,is_active&order=sort_order.asc", {headers: headers(true)}).catch(function(){ return []; })
       ]);
       const fields = results[0] || [];
@@ -277,7 +277,7 @@
         if(!field || !field.id) return;
         const section = caseSectionsById[field.section_id] || {key:"other",title:"بيانات إضافية",sortOrder:999,active:true};
         const options = field.options || {};
-        const key = normalizeDynamicKey(field.field_key || field.id,field.label_ar || field.field_key || "",section.key,section.title);
+        const key = normalizeDynamicKey(field.canonical_key || field.field_key || field.id,field.label_ar || field.field_key || "",section.key,section.title);
         rawById[field.id] = {
           id:field.id,
           key:key,
@@ -289,6 +289,9 @@
           sectionSortOrder:section.sortOrder,
           active:field.is_active !== false,
           sectionActive:section.active !== false,
+          required:field.required === true,
+          storageMode:String(field.storage_mode || options.storageMode || (options.computed ? "computed" : "dynamic")).toLowerCase(),
+          storageColumn:String(field.storage_column || options.storageColumn || ""),
           options:options,
           mergedIntoFieldId:String(options.mergedIntoFieldId || options.merged_into_field_id || "")
         };
@@ -308,9 +311,11 @@
           if(target) resolved = target;
         }
         const label = humanDynamicLabel(resolved.key,resolved.label);
-        const showView = !!label && resolved.active !== false && resolved.sectionActive !== false && resolved.options.showInView !== false && resolved.options.showInAdd !== false && resolved.options.compatibilityField !== true && resolved.options.hiddenFromForms !== true;
-        caseFieldsById[id] = Object.assign({},resolved,{sourceFieldId:id,label:label,showView:showView});
-        if(showView && resolved.key && !caseFieldsByKey[resolved.key]) caseFieldsByKey[resolved.key] = caseFieldsById[id];
+        const visibleBase = !!label && resolved.active !== false && resolved.sectionActive !== false && resolved.storageMode !== "legacy" && resolved.options.compatibilityField !== true && resolved.options.hiddenFromForms !== true;
+        const showView = visibleBase && resolved.options.showInView !== false;
+        const showPrint = visibleBase && resolved.options.showInPrint !== false;
+        caseFieldsById[id] = Object.assign({},resolved,{sourceFieldId:id,label:label,showView:showView,showPrint:showPrint});
+        if((showView || showPrint) && resolved.key && !caseFieldsByKey[resolved.key]) caseFieldsByKey[resolved.key] = caseFieldsById[id];
       });
     }catch(error){
       console.warn("case_fields schema load skipped", error && error.message || error);
@@ -342,7 +347,11 @@
           if(!valueRow || !valueRow.case_id || !valueRow.field_id) return;
           const field = fields[valueRow.field_id];
           // Orphaned/technical field ids must never be exposed to end users.
-          if(!field || field.showView === false || !field.label || isUuidText(field.label)) return;
+          if(!field || (field.showView === false && field.showPrint === false) || !field.label || isUuidText(field.label)) return;
+          // Fixed/computed values have one canonical source in public.cases. Ignore
+          // their historical case_dynamic_values copies to prevent stale values
+          // from leaking back into Add/Edit/View after the V6.1.8 migration.
+          if(String(field.storageMode || "dynamic").toLowerCase() !== "dynamic") return;
           const value = displayDynamicValue(valueRow);
           if(String(value || "").trim() === "") return;
           byCase[valueRow.case_id] = byCase[valueRow.case_id] || [];
@@ -357,7 +366,12 @@
             sortOrder:field.sortOrder,
             sectionKey:field.sectionKey || "other",
             sectionTitle:field.sectionTitle || "بيانات إضافية",
-            sectionSortOrder:Number(field.sectionSortOrder) || 999
+            sectionSortOrder:Number(field.sectionSortOrder) || 999,
+            storageMode:field.storageMode || "dynamic",
+            storageColumn:field.storageColumn || "",
+            options:field.options || {},
+            showView:field.showView !== false,
+            showPrint:field.showPrint !== false
           };
           if(!existing){ byCase[valueRow.case_id].push(entry); }
           else if(String(existing.value || "").trim() === "" && String(value || "").trim() !== "") Object.assign(existing,entry);
@@ -391,6 +405,7 @@
       mobile:"phone",mobile_number:"phone",phone_number:"phone",telephone:"phone",
       area:"region",region_name:"region",area_name:"region",
       marital_status:"social_status",social_state:"social_status",social_case:"social_status",
+      spouse:"spouse_name",spouse_full_name:"spouse_name",husband_name:"spouse_name",wife_name:"spouse_name",
       family_members:"family_count",family_size:"family_count",household_size:"family_count",family_number:"family_count",
       job:"income_source",work:"income_source",employment:"income_source",source_of_income:"income_source",work_source:"income_source",
       income:"income_value",monthly_income:"income_value",income_amount:"income_value",
@@ -413,57 +428,87 @@
     if(/احد_?افراد_?الاسره_?مريض|فرد_?مريض|هل_?يوجد_?مريض/.test(labelText)) return "has_sick_member";
     if(/تفاصيل_?المرض|بيانات_?المرض|نوع_?المرض/.test(labelText)) return "disease_details";
     if(/عدد_?(افراد_?)?الاسره|^افراد_?الاسره$/.test(labelText)) return "family_count";
+    if(/اسم_?(الزوج|الزوجه)|الزوج_?او_?الزوجه/.test(labelText)) return "spouse_name";
     if(/الحاله_?الاجتماعيه/.test(labelText)) return "social_status";
     if((raw==="status"||raw==="case")&&/اجتماع/.test(sectionText)) return "social_status";
     return raw;
   }
   function fixedCompatibilityMap(item){
     return {
-      case_id:item.legacy_case_id || legacyValue(item,["CaseID"]) || item.id || "",
-      name:item.name || legacyValue(item,["الاسم"]),
-      national_id:item.national_id || legacyValue(item,["الرقم القومي"]),
-      phone:item.phone || legacyValue(item,["رقم الموبايل"]),
-      address:item.address || legacyValue(item,["العنوان"]),
-      family_count:item.family_members || legacyValue(item,["عدد الأسرة","عدد الاسرة"]),
-      family_members:item.family_members || legacyValue(item,["عدد الأسرة","عدد الاسرة"]),
-      social_status:item.social_status || legacyValue(item,["الحالة الاجتماعية"]),
-      income_source:legacyValue(item,["مصدر الدخل/العمل","مصدر الدخل / العمل"]) || item.aid_type || "",
-      aid_type:item.aid_type || legacyValue(item,["نوع المساعدة"]),
-      priority:item.priority || legacyValue(item,["الأولوية"]),
-      legacy_record_status:item.status || legacyValue(item,["حالة السجل"]),
-      legacy_source:item.source || legacyValue(item,["مصدر السجل","المصدر"]),
-      notes:item.notes || legacyValue(item,["ملاحظات","الملاحظات"]),
-      region:regionsById[item.region_id] || legacyValue(item,["المنطقة","اسم المنطقة"]),
-      volunteer:item.volunteer_name || legacyValue(item,["المتطوع المسؤول","المتطوع"]),
-      volunteer_name:item.volunteer_name || legacyValue(item,["المتطوع المسؤول","المتطوع"])
+      case_id:item.legacy_case_id || item.id || "",
+      name:item.name || "",
+      // Invalid legacy-only identifiers remain preserved in legacy_row for manual
+      // review, but are not promoted back into the canonical national_id field.
+      national_id:item.national_id || "",
+      phone:item.phone || "",
+      address:item.address || "",
+      family_count:item.family_count == null ? (item.family_members || "") : item.family_count,
+      family_members:item.family_count == null ? (item.family_members || "") : item.family_count,
+      social_status:item.social_status || "",
+      income_source:item.income_source || item.aid_type || "",
+      aid_type:item.aid_type || item.income_source || "",
+      priority:item.priority || "",
+      legacy_record_status:item.status || "",
+      legacy_source:item.source || "",
+      notes:item.notes || "",
+      region:regionsById[item.region_id] || "",
+      volunteer:item.volunteer_name || "",
+      volunteer_name:item.volunteer_name || ""
     };
   }
+  function detailValueMatchesCondition(field, valueMap){
+    const conditional = field && field.options && field.options.conditional;
+    if(!conditional || !conditional.fieldKey) return true;
+    const sourceKey = normalizeDynamicKey(conditional.fieldKey);
+    const current = String(valueMap[sourceKey] == null ? "" : valueMap[sourceKey]).trim();
+    const expected = String(conditional.value == null ? "" : conditional.value).trim();
+    if(String(conditional.match || "") === "semantic" && expected === "married"){
+      const normalized = normalizeArabicText(current).replace(/_/g,"");
+      return normalized === "married" || (normalized.includes("متزوج") && !normalized.includes("غيرمتزوج"));
+    }
+    const normalizeYesNo = function(v){ const x=String(v||"").trim().toLowerCase(); if(["yes","true","1","نعم"].includes(x)) return "yes"; if(["no","false","0","لا"].includes(x)) return "no"; return x; };
+    return normalizeYesNo(current) === normalizeYesNo(expected);
+  }
   function mergeDynamicWithLegacy(item, dynamicValues){
-    const values = Array.isArray(dynamicValues) ? dynamicValues.slice() : [];
-    const existing = new Set(values.map(function(v){ return normalizeDynamicKey(v && v.key,v && v.label,v && v.sectionKey,v && v.sectionTitle); }).filter(Boolean));
     const compat = fixedCompatibilityMap(item);
-    Object.keys(compat).forEach(function(key){
-      const normalized = normalizeDynamicKey(key,key,"","");
-      const value = compat[key];
-      if(existing.has(normalized) || String(value == null ? "" : value).trim() === "") return;
-      const field = caseFieldsByKey && caseFieldsByKey[normalized];
-      if(!field || field.showView === false) return;
-      values.push({
-        fieldId:field.id,
-        key:field.key,
-        label:field.label,
-        type:field.type,
-        value:String(value),
-        sortOrder:field.sortOrder,
-        sectionKey:field.sectionKey || "other",
-        sectionTitle:field.sectionTitle || "بيانات إضافية",
-        sectionSortOrder:Number(field.sectionSortOrder) || 999,
-        compatibilityFallback:true
-      });
-      existing.add(normalized);
+    const raw = Array.isArray(dynamicValues) ? dynamicValues.slice() : [];
+    const byKey = new Map();
+    raw.forEach(function(entry){
+      const key=normalizeDynamicKey(entry&&entry.key,entry&&entry.label,entry&&entry.sectionKey,entry&&entry.sectionTitle);
+      if(key && !byKey.has(key)) byKey.set(key,Object.assign({},entry,{key:key}));
     });
-    values.sort(function(a,b){ return (a.sectionSortOrder||0)-(b.sectionSortOrder||0) || (a.sortOrder||0)-(b.sortOrder||0); });
-    return values;
+    const valueMap = Object.assign({},compat);
+    byKey.forEach(function(entry,key){
+      const field=caseFieldsByKey&&caseFieldsByKey[key];
+      const fixedOrComputed=field && ["fixed","computed","computed_fixed"].includes(String(field.storageMode||"").toLowerCase());
+      if(!fixedOrComputed && String(entry.value == null ? "" : entry.value).trim() !== "") valueMap[key]=entry.value;
+    });
+
+    Object.keys(caseFieldsByKey || {}).forEach(function(key){
+      const field=caseFieldsByKey[key];
+      if(!field || (field.showView===false && field.showPrint===false)) return;
+      if(!detailValueMatchesCondition(field,valueMap)){ byKey.delete(key); return; }
+      let value="";
+      const mode=String(field.storageMode||"dynamic").toLowerCase();
+      if(mode === "fixed" || mode === "computed_fixed" || (mode === "computed" && key === "case_id")) value=compat[key] == null ? "" : compat[key];
+      else if(mode === "computed" && key === "age"){
+        const c=window.SONA3_CASE_FIELD_CANONICALIZER;
+        value=c&&typeof c.calculateAgeFromNationalId==="function" ? c.calculateAgeFromNationalId(compat.national_id||"") : "";
+      }else if(byKey.has(key)) value=byKey.get(key).value;
+      const existing=byKey.get(key);
+      byKey.set(key,Object.assign({},existing||{}, {
+        fieldId:field.id,key:field.key,label:field.label,type:field.type,value:String(value == null ? "" : value),
+        sortOrder:field.sortOrder,sectionKey:field.sectionKey||"other",sectionTitle:field.sectionTitle||"بيانات إضافية",
+        sectionSortOrder:Number(field.sectionSortOrder)||999,storageMode:field.storageMode||"dynamic",
+        options:field.options||{},showView:field.showView!==false,showPrint:field.showPrint!==false,
+        schemaPlaceholder:String(value == null ? "" : value).trim()===""
+      }));
+      valueMap[key]=value;
+    });
+    return Array.from(byKey.values()).filter(function(entry){
+      const field=caseFieldsByKey&&caseFieldsByKey[entry.key];
+      return field && (field.showView!==false || field.showPrint!==false) && detailValueMatchesCondition(field,valueMap);
+    }).sort(function(a,b){return (a.sectionSortOrder||0)-(b.sectionSortOrder||0)||(a.sortOrder||0)-(b.sortOrder||0);});
   }
   function toLegacyRow(item, index, imageMap, dynamicValues){
     const images = imageMap || {};
@@ -514,7 +559,7 @@
 	  }
 
 	  function selectedColumns(){
-	    return "id,legacy_case_id,name,national_id,phone,address,family_members,social_status,aid_type,priority,source,status,notes,region_id,volunteer_name,created_at,updated_at,legacy_row";
+	    return "id,legacy_case_id,name,national_id,phone,address,family_count,family_members,social_status,income_source,aid_type,priority,source,status,notes,region_id,volunteer_name,created_at,updated_at,legacy_row";
 	  }
 
 	  function pageBounds(page, pageSize){

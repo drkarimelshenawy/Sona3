@@ -24,9 +24,9 @@ window.__SONA3_V510_OVERLAY_STACK_NORMALIZED__ = true;
 window.__SONA3_V510_SINGLE_DISTRIBUTION_OWNER__ = false;
 window.__SONA3_V510_SINGLE_SOC_OWNER__ = true;
 window.__SONA3_V511_SAFE_MODE__ = true;
-window.__SONA3_APP_VERSION__ = "v6.1.7";
-window.__SONA3_APP_VERSION_LABEL__ = "الإصدار v6.1.7";
-window.__SONA3_BUILD_TAG__ = "v617-20260718";
+window.__SONA3_APP_VERSION__ = "v6.1.8";
+window.__SONA3_APP_VERSION_LABEL__ = "الإصدار v6.1.8";
+window.__SONA3_BUILD_TAG__ = "v618-20260719";
 </script>
 <script src="config/app-config.js"></script>
 
@@ -62,6 +62,7 @@ window.__SONA3_BUILD_TAG__ = "v617-20260718";
 <link rel="stylesheet" href="css/release/sona3-v612-release.css">
 <link rel="stylesheet" href="css/release/sona3-v616-release.css">
 <link rel="stylesheet" href="css/release/sona3-v617-release.css">
+<link rel="stylesheet" href="css/release/sona3-v618-release.css">
 
 <!-- حماية مبكرة: لا تسمح بعرض عناصر الواجهة المخفية إذا تعذر تحميل CSS الرئيسي. -->
 <style id="sona3EarlySafetyCss">
@@ -157,7 +158,7 @@ html:not(.sona3-css-ready) [hidden] { display:none !important; }
 </button>
         </div>
 
-        <div class="login-version-badge" id="loginVersionBadge">الإصدار v6.1.7</div>
+        <div class="login-version-badge" id="loginVersionBadge">الإصدار v6.1.8</div>
     </div>
 </div>
 
@@ -466,7 +467,7 @@ html:not(.sona3-css-ready) [hidden] { display:none !important; }
         <span>🚪 تسجيل الخروج</span>
         <span>↩</span>
     </button>
-    <div class="sidebar-version" id="sidebarVersionBadge">الإصدار v6.1.7</div>
+    <div class="sidebar-version" id="sidebarVersionBadge">الإصدار v6.1.8</div>
 </aside>
 
 <div class="container" id="mainApp" style="display:none;">
@@ -546,7 +547,7 @@ html:not(.sona3-css-ready) [hidden] { display:none !important; }
             </div>
         </div>
 
-        <div class="home-version-footer" id="homeVersionChip">v6.1.7</div>
+        <div class="home-version-footer" id="homeVersionChip">v6.1.8</div>
     </div>
 
     <!-- شريط التنقل السريع - يظهر فقط عند فتح search/add/manage -->
@@ -1050,7 +1051,7 @@ html:not(.sona3-css-ready) [hidden] { display:none !important; }
                             <div class="extract-note">ملاحظة: يتم تجهيز ملف أرشيف من خلال النظام، وقد يستغرق بعض الوقت حسب عدد الصور المختارة.</div>
                         </div>
 
-                        <div id="printModePanel" style="display:none;">
+                        <div id="printModePanel" class="cards-print-panel" style="display:none;">
                             <p class="small">اختر نوع طباعة صور البطاقات. الطباعة المزدوجة تفصل الأوجه في صفحة والظهور في الصفحة التالية بنفس الترتيب والمكان.</p>
                             <input type="hidden" id="cardsA4PrintMode" value="single">
                             <div class="extract-mode-switch cards-print-type-switch">
@@ -1070,15 +1071,15 @@ html:not(.sona3-css-ready) [hidden] { display:none !important; }
                             <div class="extract-pdf-options cards-print-options" id="cardsDuplexOptions" style="display:none;">
                                 <label for="cardsDuplexFlipMode">إعداد قلب الورق في الطابعة</label>
                                 <select id="cardsDuplexFlipMode" onchange="updateCardsPerPageHint()">
-                                    <option value="long-edge" selected>قلب على الحافة الطويلة — الافتراضي للطباعة الرأسية</option>
+                                    <option value="long-edge" selected>قلب على الحافة الطويلة</option>
                                     <option value="short-edge">قلب على الحافة القصيرة</option>
                                 </select>
-                                <small>النظام يعكس مواضع صفحة الظهر تلقائيًا لضمان مطابقة كل بطاقة مع ظهرها.</small>
+                                <small class="cards-duplex-helper">الحافة الطويلة هي الإعداد الافتراضي للطباعة الرأسية، والحافة القصيرة تُستخدم عند ضبط الطابعة على القلب من أعلى الصفحة. النظام يعكس مواضع صفحة الظهر تلقائيًا لضمان مطابقة كل بطاقة مع ظهرها.</small>
                             </div>
                             <span class="cards-print-hint" id="cardsPerA4Hint">الافتراضي: طباعة على جهة واحدة — 5 حالات في الصفحة، كل حالة صف به صورة الوش وصورة الضهر بجوار بعض.</span>
                             <div class="extract-output-buttons">
-                                <button class="btn btn-light" onclick="previewCardsPrint()">معاينة الطباعة</button>
-                                <button class="btn btn-primary" onclick="printCardsA4()">طباعة / حفظ PDF</button>
+                                <button type="button" class="btn btn-light" onclick="previewCardsPrint()">معاينة الطباعة</button>
+                                <button type="button" class="btn btn-primary" onclick="printCardsA4()">طباعة / حفظ PDF</button>
                             </div>
                         </div>
                     </div>
@@ -1353,7 +1354,7 @@ html:not(.sona3-css-ready) [hidden] { display:none !important; }
                 </div>
             </div>
 
-            <div class="dt-version-footer">الإصدار v6.1.7</div>
+            <div class="dt-version-footer">الإصدار v6.1.8</div>
         </div>
     </div>
 
@@ -1840,7 +1841,7 @@ html:not(.sona3-css-ready) [hidden] { display:none !important; }
         
         <div class="field">
             <label>رقم النسخة</label>
-            <input type="text" id="designAppVersion" autocomplete="off" placeholder="مثال: v6.1.7">
+            <input type="text" id="designAppVersion" autocomplete="off" placeholder="مثال: v6.1.8">
             <div class="design-version-note">يظهر رقم النسخة في صفحة تسجيل الدخول وأسفل القائمة الجانبية.</div>
         </div>
 
@@ -1966,7 +1967,7 @@ html:not(.sona3-css-ready) [hidden] { display:none !important; }
 <script src="js/extracted/release/sona3-v610-plus-release.js"></script>
 <script src="js/extracted/release/sona3-v612-release.js"></script>
 <script src="js/extracted/release/sona3-v616-release.js"></script>
-<script src="js/extracted/release/sona3-v617-release.js"></script>
+<script src="js/extracted/release/sona3-v618-release.js"></script>
 
 </body>
 </html>

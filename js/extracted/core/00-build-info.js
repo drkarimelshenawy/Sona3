@@ -1087,9 +1087,15 @@ window.__SONA3_V613_BUILD__ = Object.freeze({
   scope:"medical-deep-links-operations-preload-permission-settings-compact-actions"
 });
 
-// المصدر التشخيصي الحالي؛ تبقى العلامات السابقة أدناه كسجل توافق فقط ولا تضبط
-// رقم التشغيل أو الكاش أو التخزين المحلي.
+// سجل إصدار V6.1.7 للتوافق التاريخي.
 window.__SONA3_V617_BUILD__ = Object.freeze({
   build:"SONA3_V617_PRODUCTION", version:"v6.1.7", releaseCode:"v617-20260718",
   serviceWorkerVersion:"sona3-v617-20260718", scope:"verified-cache-session-security-r2-permissions-audit"
+});
+
+
+// المصدر التشخيصي الحالي للإصدار الإنتاجي.
+window.__SONA3_V618_BUILD__ = Object.freeze({
+  build:"SONA3_V618_PRODUCTION", version:"v6.1.8", releaseCode:"v618-20260719",
+  serviceWorkerVersion:"sona3-v618-20260719", scope:"canonical-case-form-developer-consistency-mobile-duplex-overflow"
 });

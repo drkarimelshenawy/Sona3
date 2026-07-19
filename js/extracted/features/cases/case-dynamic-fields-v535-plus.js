@@ -1,4 +1,4 @@
-/* Sona3 V6.0.6: one canonical dynamic schema for Add/Edit/View with safe legacy fallback. */
+/* Sona3 V6.1.8: canonical fixed/dynamic/computed schema for Add/Edit/View with safe legacy fallback. */
 (function(){
   "use strict";
   if(window.__SONA3_DYNAMIC_CASE_FIELDS_V535_PLUS__) return;
@@ -32,31 +32,33 @@
   };
   const FALLBACK_SECTIONS = [
     {id:"fallback-identification", key:"identification", name:"بيانات التعريف", active:true, sortOrder:10, system:true},
-    {id:"fallback-basic", key:"basic", name:"البيانات الأساسية", active:true, sortOrder:20, system:false},
-    {id:"fallback-contact", key:"contact", name:"بيانات التواصل", active:true, sortOrder:30, system:false},
-    {id:"fallback-social", key:"social", name:"الجانب الاجتماعي", active:true, sortOrder:40, system:false},
-    {id:"fallback-housing", key:"housing", name:"الجانب السكني", active:true, sortOrder:50, system:false},
-    {id:"fallback-economic", key:"economic", name:"الجانب الاقتصادي", active:true, sortOrder:60, system:false},
-    {id:"fallback-health", key:"health", name:"الحالة الصحية", active:true, sortOrder:70, system:false}
+    {id:"fallback-personal", key:"personal_data", name:"البيانات الشخصية", active:true, sortOrder:20, system:true},
+    {id:"fallback-contact-address", key:"contact_address", name:"التواصل والعنوان", active:true, sortOrder:30, system:true},
+    {id:"fallback-social", key:"social", name:"الجانب الاجتماعي", active:true, sortOrder:40, system:true},
+    {id:"fallback-housing", key:"housing", name:"الجانب السكني", active:true, sortOrder:50, system:true},
+    {id:"fallback-economic", key:"economic", name:"الجانب الاقتصادي", active:true, sortOrder:60, system:true},
+    {id:"fallback-health", key:"health", name:"الحالة الصحية", active:true, sortOrder:70, system:true}
   ];
   const FALLBACK_FIELDS = [
-    {id:"fallback-case-id", key:"case_id", label:"رقم الحالة", type:"computed", sectionKey:"identification", required:false, active:true, protected:true, sortOrder:10, options:{computed:true, locked:true}},
-    {id:"fallback-name", key:"name", label:"الاسم", type:"text", sectionKey:"basic", required:true, active:true, protected:true, sortOrder:20, options:{locked:true}},
-    {id:"fallback-national", key:"national_id", label:"الرقم القومي", type:"nationalId", sectionKey:"basic", required:false, active:true, protected:false, sortOrder:30, options:{}},
-    {id:"fallback-age", key:"age", label:"السن", type:"computed", sectionKey:"basic", required:false, active:true, protected:true, sortOrder:40, options:{computed:true, compute:"age_from_national_id", readonly:true}},
-    {id:"fallback-phone", key:"phone", label:"رقم الهاتف", type:"text", sectionKey:"contact", required:false, active:true, protected:false, sortOrder:50, options:{}},
-    {id:"fallback-region", key:"region", label:"المنطقة", type:"region", sectionKey:"contact", required:false, active:true, protected:false, sortOrder:60, options:{}},
-    {id:"fallback-status", key:"social_status", label:"الحالة", type:"select", sectionKey:"social", required:false, active:true, protected:false, sortOrder:70, lookupListKey:"social_status", options:{}},
-    {id:"fallback-family", key:"family_count", label:"عدد أفراد الأسرة", type:"number", sectionKey:"social", required:false, active:true, protected:false, sortOrder:80, options:{}},
-    {id:"fallback-house-type", key:"house_type", label:"نوع المنزل", type:"select", sectionKey:"housing", required:false, active:true, protected:false, sortOrder:90, lookupListKey:"house_type", options:{}},
-    {id:"fallback-roof-type", key:"roof_type", label:"نوع السقف", type:"select", sectionKey:"housing", required:false, active:true, protected:false, sortOrder:100, lookupListKey:"roof_type", options:{}},
-    {id:"fallback-income-source", key:"income_source", label:"مصدر الدخل", type:"text", sectionKey:"economic", required:false, active:true, protected:false, sortOrder:110, options:{}},
-    {id:"fallback-income-value", key:"income_value", label:"قيمة الدخل", type:"number", sectionKey:"economic", required:false, active:true, protected:false, sortOrder:120, options:{}},
-    {id:"fallback-assets", key:"assets", label:"أملاك؟", type:"text", sectionKey:"economic", required:false, active:true, protected:false, sortOrder:130, options:{}},
-    {id:"fallback-has-debt", key:"has_debt", label:"هل يوجد ديون؟", type:"yes_no", sectionKey:"economic", required:false, active:true, protected:false, sortOrder:140, lookupListKey:"yes_no", options:{}},
-    {id:"fallback-debt-value", key:"debt_value", label:"قيمة الديون", type:"number", sectionKey:"economic", required:false, active:true, protected:false, sortOrder:150, options:{conditional:{fieldKey:"has_debt", value:"yes"}}},
-    {id:"fallback-has-sick", key:"has_sick_member", label:"أحد أفراد الأسرة مريض؟", type:"yes_no", sectionKey:"health", required:false, active:true, protected:false, sortOrder:160, lookupListKey:"yes_no", options:{}},
-    {id:"fallback-disease", key:"disease_details", label:"تفاصيل المرض", type:"textarea", sectionKey:"health", required:false, active:true, protected:false, sortOrder:170, options:{conditional:{fieldKey:"has_sick_member", value:"yes"}}}
+    {id:"fallback-case-id", key:"case_id", canonicalKey:"case_id", label:"رقم الحالة", type:"computed", sectionKey:"identification", required:false, active:true, protected:true, sortOrder:10, storageMode:"computed", storageColumn:"legacy_case_id", options:{computed:true, locked:true, readonly:true, showInAdd:true, showInEdit:true, showInView:true, showInPrint:true}},
+    {id:"fallback-name", key:"name", canonicalKey:"name", label:"الاسم", type:"text", sectionKey:"personal_data", required:true, active:true, protected:true, sortOrder:20, storageMode:"fixed", storageColumn:"name", options:{locked:true, showInAdd:true, showInEdit:true, showInView:true, showInPrint:true}},
+    {id:"fallback-national", key:"national_id", canonicalKey:"national_id", label:"الرقم القومي", type:"nationalId", sectionKey:"personal_data", required:false, active:true, protected:true, sortOrder:30, storageMode:"fixed", storageColumn:"national_id", options:{showInAdd:true, showInEdit:true, showInView:true, showInPrint:true}},
+    {id:"fallback-age", key:"age", canonicalKey:"age", label:"السن", type:"computed", sectionKey:"personal_data", required:false, active:true, protected:true, sortOrder:40, storageMode:"computed", storageColumn:"", options:{computed:true, compute:"age_from_national_id", readonly:true, showInAdd:true, showInEdit:true, showInView:true, showInPrint:true}},
+    {id:"fallback-phone", key:"phone", canonicalKey:"phone", label:"رقم الهاتف", type:"phone", sectionKey:"contact_address", required:false, active:true, protected:true, sortOrder:50, storageMode:"fixed", storageColumn:"phone", options:{showInAdd:true, showInEdit:true, showInView:true, showInPrint:true}},
+    {id:"fallback-region", key:"region", canonicalKey:"region", label:"المنطقة", type:"region", sectionKey:"contact_address", required:false, active:true, protected:true, sortOrder:60, storageMode:"fixed", storageColumn:"region_id", options:{showInAdd:true, showInEdit:true, showInView:true, showInPrint:true}},
+    {id:"fallback-address", key:"address", canonicalKey:"address", label:"العنوان التفصيلي", type:"textarea", sectionKey:"contact_address", required:false, active:true, protected:true, sortOrder:70, storageMode:"fixed", storageColumn:"address", options:{showInAdd:true, showInEdit:true, showInView:true, showInPrint:true}},
+    {id:"fallback-status", key:"social_status", canonicalKey:"social_status", label:"الحالة الاجتماعية", type:"select", sectionKey:"social", required:false, active:true, protected:true, sortOrder:80, storageMode:"fixed", storageColumn:"social_status", lookupListKey:"social_status", options:{showInAdd:true, showInEdit:true, showInView:true, showInPrint:true}},
+    {id:"fallback-spouse", key:"spouse_name", canonicalKey:"spouse_name", label:"اسم الزوج أو الزوجة", type:"text", sectionKey:"social", required:false, active:true, protected:false, sortOrder:90, storageMode:"dynamic", storageColumn:"", options:{showInAdd:true, showInEdit:true, showInView:true, showInPrint:true, conditional:{fieldKey:"social_status", value:"married", match:"semantic"}}},
+    {id:"fallback-family", key:"family_count", canonicalKey:"family_count", label:"عدد أفراد الأسرة", type:"number", sectionKey:"social", required:false, active:true, protected:true, sortOrder:100, storageMode:"fixed", storageColumn:"family_count", options:{showInAdd:true, showInEdit:true, showInView:true, showInPrint:true}},
+    {id:"fallback-house-type", key:"house_type", canonicalKey:"house_type", label:"نوع المنزل", type:"select", sectionKey:"housing", required:false, active:true, protected:false, sortOrder:110, storageMode:"dynamic", storageColumn:"", lookupListKey:"house_type", options:{showInAdd:true, showInEdit:true, showInView:true, showInPrint:true}},
+    {id:"fallback-roof-type", key:"roof_type", canonicalKey:"roof_type", label:"نوع السقف", type:"select", sectionKey:"housing", required:false, active:true, protected:false, sortOrder:120, storageMode:"dynamic", storageColumn:"", lookupListKey:"roof_type", options:{showInAdd:true, showInEdit:true, showInView:true, showInPrint:true}},
+    {id:"fallback-income-source", key:"income_source", canonicalKey:"income_source", label:"مصدر الدخل", type:"text", sectionKey:"economic", required:false, active:true, protected:true, sortOrder:130, storageMode:"fixed", storageColumn:"income_source", options:{showInAdd:true, showInEdit:true, showInView:true, showInPrint:true}},
+    {id:"fallback-income-value", key:"income_value", canonicalKey:"income_value", label:"قيمة الدخل", type:"number", sectionKey:"economic", required:false, active:true, protected:false, sortOrder:140, storageMode:"dynamic", storageColumn:"", options:{showInAdd:true, showInEdit:true, showInView:true, showInPrint:true}},
+    {id:"fallback-assets", key:"assets", canonicalKey:"assets", label:"أملاك", type:"text", sectionKey:"economic", required:false, active:true, protected:false, sortOrder:150, storageMode:"dynamic", storageColumn:"", options:{showInAdd:true, showInEdit:true, showInView:true, showInPrint:true}},
+    {id:"fallback-has-debt", key:"has_debt", canonicalKey:"has_debt", label:"هل توجد ديون؟", type:"yes_no", sectionKey:"economic", required:false, active:true, protected:false, sortOrder:160, storageMode:"dynamic", storageColumn:"", lookupListKey:"yes_no", options:{showInAdd:true, showInEdit:true, showInView:true, showInPrint:true}},
+    {id:"fallback-debt-value", key:"debt_value", canonicalKey:"debt_value", label:"قيمة الديون", type:"number", sectionKey:"economic", required:false, active:true, protected:false, sortOrder:170, storageMode:"dynamic", storageColumn:"", options:{showInAdd:true, showInEdit:true, showInView:true, showInPrint:true, conditional:{fieldKey:"has_debt", value:"yes"}}},
+    {id:"fallback-has-sick", key:"has_sick_member", canonicalKey:"has_sick_member", label:"هل يوجد فرد مريض؟", type:"yes_no", sectionKey:"health", required:false, active:true, protected:false, sortOrder:180, storageMode:"dynamic", storageColumn:"", lookupListKey:"yes_no", options:{showInAdd:true, showInEdit:true, showInView:true, showInPrint:true}},
+    {id:"fallback-disease", key:"disease_details", canonicalKey:"disease_details", label:"تفاصيل المرض", type:"textarea", sectionKey:"health", required:false, active:true, protected:false, sortOrder:190, storageMode:"dynamic", storageColumn:"", options:{showInAdd:true, showInEdit:true, showInView:true, showInPrint:true, conditional:{fieldKey:"has_sick_member", value:"yes"}}}
   ];
   const FALLBACK_LOOKUPS = {
     social_status:[
@@ -111,10 +113,11 @@
   function bool(value){ return value === true || String(value).toUpperCase() === "TRUE"; }
   function isVisibleMode(field, mode){
     const options = field.options || {};
+    if(field.active === false || field.storageMode === "legacy" || options.legacyField === true) return false;
     if(options.compatibilityField === true || options.hiddenFromForms === true) return false;
-    // Add, Edit and View must use the same developer-configured dynamic schema.
-    // Edit does not resurrect fields that were intentionally hidden from Add.
-    if(mode === "edit") return options.showInAdd !== false && options.showInEdit !== false;
+    if(mode === "edit") return options.showInEdit !== false;
+    if(mode === "view") return options.showInView !== false;
+    if(mode === "print") return options.showInPrint !== false;
     return options.showInAdd !== false;
   }
   function isSystemMapped(field){ return !!(SYSTEM_VALUE_IDS.add[field.key] || SYSTEM_VALUE_IDS.edit[field.key]); }
@@ -139,6 +142,7 @@
       mobile:"phone", mobile_number:"phone", phone_number:"phone", telephone:"phone",
       area:"region", region_name:"region", area_name:"region",
       marital_status:"social_status", social_state:"social_status", social_case:"social_status",
+      spouse:"spouse_name", spouse_full_name:"spouse_name", husband_name:"spouse_name", wife_name:"spouse_name",
       family_members:"family_count", family_size:"family_count", household_size:"family_count", family_number:"family_count",
       job:"income_source", work:"income_source", employment:"income_source", source_of_income:"income_source", work_source:"income_source",
       income:"income_value", monthly_income:"income_value", income_amount:"income_value",
@@ -164,6 +168,7 @@
     if(/احد_?افراد_?الاسره_?مريض|فرد_?مريض|هل_?يوجد_?مريض/.test(labelText)) return "has_sick_member";
     if(/تفاصيل_?المرض|بيانات_?المرض|نوع_?المرض/.test(labelText)) return "disease_details";
     if(/عدد_?(افراد_?)?الاسره|^افراد_?الاسره$/.test(labelText)) return "family_count";
+    if(/اسم_?(الزوج|الزوجه)|الزوج_?او_?الزوجه/.test(labelText)) return "spouse_name";
     if(/الحاله_?الاجتماعيه/.test(labelText)) return "social_status";
     if((raw === "status" || raw === "case") && /اجتماع/.test(sectionText)) return "social_status";
     return raw;
@@ -190,18 +195,25 @@
     const options = row.options || row.config || {};
     const label = String(row.label_ar || row.label || row.field_key || "حقل");
     const sectionKey = String(row.section_key || options.sectionKey || "");
+    const canonical = String(row.canonical_key || options.canonicalKey || row.field_key || "");
+    const storageMode = String(row.storage_mode || options.storageMode || (options.computed ? "computed" : "dynamic")).toLowerCase();
+    const storageColumn = String(row.storage_column || options.storageColumn || "");
+    const key = normalizeFieldKey(canonical || row.field_key || row.source_field || row.sheet_column || row.id, label, sectionKey, options.sectionTitle || "");
     return {
       id:String(row.id || row.field_id || row.field_key || ""),
       sectionId:String(row.section_id || ""),
       sectionKey:sectionKey,
-      key:normalizeFieldKey(row.field_key || row.source_field || row.sheet_column || row.id, label, sectionKey, options.sectionTitle || ""),
+      key:key,
+      canonicalKey:key,
       label:label,
       type:normalizeFieldKey(row.field_type || options.type || "text"),
       lookupListKey:String(row.lookup_list_key || options.lookupListKey || ""),
       required:!!row.required,
       active:row.is_active !== false,
-      protected:!!row.is_system || !!options.locked,
+      protected:!!row.is_system || storageMode === "fixed" || storageMode === "computed" || storageMode === "computed_fixed" || !!options.locked,
       sortOrder:Number(row.sort_order) || 0,
+      storageMode:storageMode,
+      storageColumn:storageColumn,
       options:options
     };
   }
@@ -271,9 +283,6 @@
           field.key = normalizeFieldKey(field.key, field.label, field.sectionKey, section && section.name || "");
           return field;
         });
-        const ensured = ensureHealthSchema(sections, fields);
-        sections = ensured.sections;
-        fields = ensured.fields;
         schemaCache = {sections:sections, fields:fields, fallback:false};
         fieldIdByKeyCache = Object.fromEntries(fields.filter(f => isUuid(f.id)).map(f => [f.key, f.id]));
         return schemaCache;
@@ -300,11 +309,11 @@
   }
   async function loadFieldIdsByKey(force){
     if(fieldIdByKeyCache && !force) return fieldIdByKeyCache;
-    const rows = await request("/rest/v1/case_fields?select=id,field_key&is_active=eq.true", {headers:headers()});
+    const rows = await request("/rest/v1/case_fields?select=id,field_key,canonical_key,storage_mode&is_active=eq.true", {headers:headers()});
     fieldIdByKeyCache = {};
     (rows || []).forEach(row => {
-      const key = normalizeFieldKey(row && row.field_key);
-      if(key && isUuid(row && row.id)) fieldIdByKeyCache[key] = String(row.id);
+      const key = normalizeFieldKey(row && (row.canonical_key || row.field_key));
+      if(key && String(row && row.storage_mode || "dynamic") === "dynamic" && isUuid(row && row.id)) fieldIdByKeyCache[key] = String(row.id);
     });
     return fieldIdByKeyCache;
   }
@@ -391,36 +400,34 @@
   function currentFieldValue(field, mode, dynamicValues){
     const id = fieldId(field, mode);
     if(field.key === "case_id") return mode === "edit" ? currentEditLegacyCaseId : "يتم توليده تلقائيًا";
+    if(field.key === "age"){
+      const birthDate = dynamicValues && (dynamicValues["key:birth_date"] ?? dynamicValues[fieldIdByKeyCache && fieldIdByKeyCache.birth_date]) || currentEditCompatibilityValues.birth_date || "";
+      const national = currentEditCompatibilityValues.national_id || valueOf(SYSTEM_VALUE_IDS[mode].national_id) || dynamicValues && (dynamicValues["key:national_id"] ?? dynamicValues[fieldIdByKeyCache && fieldIdByKeyCache.national_id]) || "";
+      return calculateAgeFromBirthDate(birthDate) || calculateAgeFromNationalId(national);
+    }
+    if(mode === "edit" && (["fixed","computed","computed_fixed"].includes(field.storageMode)) && Object.prototype.hasOwnProperty.call(currentEditCompatibilityValues, field.key)){
+      return String(currentEditCompatibilityValues[field.key] == null ? "" : currentEditCompatibilityValues[field.key]);
+    }
     const hasById = Object.prototype.hasOwnProperty.call(dynamicValues || {}, field.id);
     const keyName = "key:" + field.key;
     const hasByKey = Object.prototype.hasOwnProperty.call(dynamicValues || {}, keyName);
     const dynamicValue = hasById ? dynamicValues[field.id] : (hasByKey ? dynamicValues[keyName] : undefined);
-    if(field.key === "age"){
-      const birthDate = dynamicValues && (dynamicValues["key:birth_date"] ?? dynamicValues[fieldIdByKeyCache && fieldIdByKeyCache.birth_date]) || currentEditCompatibilityValues.birth_date || "";
-      const national = dynamicValues && (dynamicValues["key:national_id"] ?? dynamicValues[fieldIdByKeyCache && fieldIdByKeyCache.national_id]) || valueOf(SYSTEM_VALUE_IDS[mode].national_id);
-      return calculateAgeFromBirthDate(birthDate) || calculateAgeFromNationalId(national);
-    }
     if(field.key === "region"){
       const candidate = dynamicValue !== undefined && dynamicValue !== null ? String(dynamicValue).trim() : "";
       const compatibleName = String(currentEditCompatibilityValues.region || "").trim();
-      // Old records sometimes stored the UUID in the dynamic value while the UI
-      // select is populated by region names. Prefer the resolved case region name.
       if((!candidate || isUuid(candidate)) && compatibleName) return compatibleName;
     }
-    // Dynamic values are the source of truth. The fixed table is a compatibility
-    // fallback only and never creates a second visible field.
-    if(dynamicValue !== undefined && dynamicValue !== null && String(dynamicValue).trim() !== "") return String(dynamicValue);
+    if(field.storageMode === "dynamic" && dynamicValue !== undefined && dynamicValue !== null) return String(dynamicValue);
     if(mode === "edit" && Object.prototype.hasOwnProperty.call(currentEditCompatibilityValues, field.key)){
-      const compatibilityValue = currentEditCompatibilityValues[field.key];
-      if(compatibilityValue !== undefined && compatibilityValue !== null && String(compatibilityValue).trim() !== "") return String(compatibilityValue);
+      return String(currentEditCompatibilityValues[field.key] == null ? "" : currentEditCompatibilityValues[field.key]);
     }
     if(isSystemMapped(field)) return valueOf(id);
-    return "";
+    return dynamicValue == null ? "" : String(dynamicValue);
   }
   function inputHtml(field, mode, value, lookups){
     const id = fieldId(field, mode);
     const req = field.required || field.key === "name" ? " required" : "";
-    const data = ' data-case-field-id="' + esc(field.id) + '" data-case-field-key="' + esc(field.key) + '"';
+    const data = ' data-case-field-id="' + esc(field.id) + '" data-case-field-key="' + esc(field.key) + '" data-storage-mode="' + esc(field.storageMode || "dynamic") + '" data-storage-column="' + esc(field.storageColumn || "") + '"';
     const readonly = field.type === "computed" || field.options.readonly || field.key === "case_id" || field.key === "age" ? " readonly" : "";
     const common = data + req + readonly;
     if(field.key === "name"){
@@ -430,7 +437,7 @@
       return '<input type="text" id="' + esc(id) + '" value="' + esc(value) + '" class="computed-field" tabindex="-1"' + common + '>';
     }
     if(field.type === "region" || field.key === "region"){
-      return '<select id="' + esc(id) + '" data-pending-region-value="' + esc(value) + '"' + data + '></select>';
+      return '<select id="' + esc(id) + '" data-pending-region-value="' + esc(value) + '"' + common + '></select>';
     }
     if(field.type === "textarea"){
       return '<textarea id="' + esc(id) + '"' + common + '>' + esc(value) + '</textarea>';
@@ -442,14 +449,14 @@
     }
     const type = field.type === "number" ? "number" : field.type === "date" ? "date" : "text";
     const extra = field.type === "nationalid" || field.type === "national_id" || field.type === "nationalId" || field.key === "national_id"
-      ? ' class="number-validity-field" data-valid-length="14" autocomplete="off" inputmode="numeric" placeholder="تأكد أن الرقم القومي يتكون من 14 رقم"'
-      : field.key === "phone" ? ' class="number-validity-field" data-valid-length="11" autocomplete="off" inputmode="numeric" placeholder="تأكد أن رقم الهاتف يتكون من 11 رقم"' : "";
+      ? ' class="number-validity-field" data-valid-length="14" maxlength="14" autocomplete="off" inputmode="numeric" pattern="[0-9]{14}" placeholder="الرقم القومي — 14 رقمًا"'
+      : field.key === "phone" ? ' class="number-validity-field" data-valid-length="11" maxlength="11" autocomplete="off" inputmode="numeric" pattern="[0-9]{11}" placeholder="رقم الهاتف — 11 رقمًا"' : "";
     return '<input type="' + type + '" id="' + esc(id) + '" value="' + esc(value) + '"' + extra + common + '>';
   }
   function fieldHtml(field, mode, dynamicValues, lookups){
     const conditional = field.options && field.options.conditional || null;
     const conditionAttrs = conditional && conditional.fieldKey
-      ? ' data-condition-field="' + esc(normalizeFieldKey(conditional.fieldKey)) + '" data-condition-value="' + esc(normalizeConditionalValue(conditional.value)) + '"'
+      ? ' data-condition-field="' + esc(normalizeFieldKey(conditional.fieldKey)) + '" data-condition-value="' + esc(normalizeConditionalValue(conditional.value)) + '" data-condition-match="' + esc(conditional.match || "exact") + '"'
       : "";
     const requiredMark = field.required || field.key === "name" ? ' <span class="required-mark">*</span>' : "";
     const value = currentFieldValue(field, mode, dynamicValues);
@@ -484,15 +491,28 @@
   }
   function valueByKey(root, key){
     const input = root && root.querySelector('[data-case-field-key="' + CSS.escape(key) + '"]');
-    return normalizeConditionalValue(input ? input.value : "");
+    if(input) return normalizeConditionalValue(input.value);
+    if(root && root.id === "dynamicEditCaseFormRoot" && Object.prototype.hasOwnProperty.call(currentEditCompatibilityValues,key)){
+      return normalizeConditionalValue(currentEditCompatibilityValues[key]);
+    }
+    return "";
+  }
+  function isMarriedValue(value){
+    const normalized = normalizeArabicText(value).replace(/_/g,"");
+    return normalized === "married" || (normalized.includes("متزوج") && !normalized.includes("غيرمتزوج"));
+  }
+  function conditionMatches(current, expected, matchMode){
+    if(matchMode === "semantic" && expected === "married") return isMarriedValue(current);
+    return normalizeConditionalValue(current) === normalizeConditionalValue(expected);
   }
   function refreshConditionalFields(root){
     if(!root) return;
     root.querySelectorAll("[data-condition-field]").forEach(box => {
       const key = normalizeFieldKey(box.getAttribute("data-condition-field"));
-      const expected = normalizeConditionalValue(box.getAttribute("data-condition-value"));
+      const expected = box.getAttribute("data-condition-value") || "";
+      const matchMode = box.getAttribute("data-condition-match") || "exact";
       const current = valueByKey(root, key);
-      const visible = current === expected;
+      const visible = conditionMatches(current, expected, matchMode);
       box.style.display = visible ? "" : "none";
       box.querySelectorAll("input,select,textarea").forEach(input => {
         input.disabled = !visible;
@@ -563,8 +583,8 @@
       fields.push({
         id:"virtual-age", key:"age", label:"السن", type:"computed",
         sectionId:national.sectionId, sectionKey:national.sectionKey, required:false, active:true,
-        protected:true, sortOrder:(Number(national.sortOrder)||0)+0.1,
-        options:{computed:true, compute:"age_from_birth_date_or_national_id", readonly:true, virtual:true}
+        protected:true, sortOrder:(Number(national.sortOrder)||0)+0.1, storageMode:"computed", storageColumn:"",
+        options:{computed:true, compute:"age_from_birth_date_or_national_id", readonly:true, virtual:true, showInAdd:true, showInEdit:true, showInView:true, showInPrint:true}
       });
       fields.sort((a,b) => a.sortOrder - b.sortOrder);
     }
@@ -641,28 +661,36 @@
         if(!key || key === "case_id" || key === "age") return;
         const value = input.disabled ? "" : String(input.value || "");
         byKey[key] = value;
-        dynamic[id || key] = value;
+        if(String(input.getAttribute("data-storage-mode") || "dynamic") === "dynamic") dynamic[id || key] = value;
       });
     }
+    const resolved = function(key){
+      if(Object.prototype.hasOwnProperty.call(byKey,key)) return byKey[key];
+      if(mode === "edit" && Object.prototype.hasOwnProperty.call(currentEditCompatibilityValues,key)) return currentEditCompatibilityValues[key];
+      return "";
+    };
     return {
-      name:byKey.name || "",
-      nationalId:byKey.national_id || "",
-      phone:byKey.phone || "",
-      job:byKey.income_source || byKey.aid_type || "",
-      status:byKey.social_status || byKey.status || "",
-      familyCount:byKey.family_count || byKey.family_members || "",
-      region:byKey.region || "",
-      volunteer:byKey.volunteer || byKey.volunteer_name || "",
-      notes:byKey.notes || "",
+      name:resolved("name"),
+      nationalId:resolved("national_id"),
+      phone:resolved("phone"),
+      address:resolved("address"),
+      job:resolved("income_source"),
+      status:resolved("social_status"),
+      spouseName:resolved("spouse_name"),
+      familyCount:resolved("family_count"),
+      region:resolved("region"),
+      volunteer:resolved("volunteer") || resolved("volunteer_name"),
+      notes:resolved("notes"),
       dynamic:dynamic,
-      valuesByKey:byKey
+      valuesByKey:Object.assign({},currentEditCompatibilityValues,byKey),
+      renderedKeys:Object.keys(byKey)
     };
   }
   function collectDynamicRows(mode){
     const root = mode === "edit" ? el("dynamicEditCaseFormRoot") : el("caseFormEngineAddRoot");
     if(!root) return [];
     const seen = new Set();
-    return Array.from(root.querySelectorAll("[data-case-field-id]")).map(input => {
+    return Array.from(root.querySelectorAll('[data-case-field-id][data-storage-mode="dynamic"]')).map(input => {
       const key = normalizeFieldKey(input.getAttribute("data-case-field-key"));
       if(!key || key === "case_id" || key === "age" || seen.has(key)) return null;
       seen.add(key);
@@ -742,7 +770,7 @@
     loadSchema:function(){ return loadSchema().then(function(schema){
       return {
         sections:(schema.sections||[]).map(function(s){return {id:s.id,key:s.key,name:s.name};}),
-        fields:(schema.fields||[]).map(function(f){return {id:f.id,key:f.key,label:f.label,sectionKey:f.sectionKey,active:f.active,options:f.options};})
+        fields:(schema.fields||[]).map(function(f){return {id:f.id,key:f.key,label:f.label,sectionKey:f.sectionKey,active:f.active,storageMode:f.storageMode,storageColumn:f.storageColumn,options:f.options};})
       };
     }); },
     buildHtml:function(mode,caseId){return buildFormHtml(mode||"add",caseId||"");},

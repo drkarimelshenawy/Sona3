@@ -1,5 +1,5 @@
 /* ============================================================
-   Sona3 v079 — Supabase write bridge + local data state updates
+   Sona3 V6.1.8 — canonical Supabase write bridge + local data state updates
    Scope: add/edit/delete cases through Supabase, keep v050 UI.
    No SQL required. Case images go through Cloudflare Worker + R2.
    ============================================================ */
@@ -7,7 +7,7 @@
   "use strict";
   if(window.__SONA3_V069_SUPABASE_WRITE_BRIDGE__) return;
   window.__SONA3_V069_SUPABASE_WRITE_BRIDGE__ = true;
-  const CASE_WRITE_OWNER = "supabase-v069";
+  const CASE_WRITE_OWNER = "supabase-v618";
   const CASE_DELETE_POLICY = "permission-scoped-safe-delete-v607";
   const CASE_DELETE_POLICY_LABEL = "حذف الحالة متاح وفق صلاحية حذف الحالة ونطاق المناطق، ويتم كحذف آمن";
 
@@ -241,21 +241,29 @@
 
   async function buildCasePayload(data, options){
     const regionId = await regionIdFromName(data.region);
+    const normalizedPhone = normalizePhone(data.phone);
+    const familyCount = String(data.familyCount == null ? "" : data.familyCount).trim();
+    const incomeSource = String(data.job == null ? "" : data.job).trim();
     const payload = {
       name: data.name || null,
       national_id: normalizeNationalId(data.nationalId) || null,
-      phone: data.phone || null,
-      phone_normalized: data.phone ? normalizePhone(data.phone) : null,
+      phone: normalizedPhone || null,
+      phone_normalized: normalizedPhone || null,
       address: data.address || null,
-      family_members: data.familyCount || null,
+      family_count: familyCount || null,
+      family_members: familyCount || null,
       social_status: data.status || null,
-      aid_type: data.job || null,
-      priority: data.priority || null,
+      income_source: incomeSource || null,
+      aid_type: incomeSource || null,
       notes: data.notes || null,
       region_id: regionId,
       volunteer_name: data.volunteer || currentUsername(),
       updated_by: userId()
     };
+
+    if(Object.prototype.hasOwnProperty.call(data || {}, "priority") && data.priority !== undefined){
+      payload.priority = data.priority || null;
+    }
 
     if(options && options.create){
       const caseId = "CASE-" + Date.now();
@@ -267,10 +275,11 @@
         "CaseID": caseId,
         "الاسم": data.name || "",
         "الرقم القومي": normalizeNationalId(data.nationalId) || "",
-        "رقم الموبايل": data.phone || "",
-        "مصدر الدخل/العمل": data.job || "",
+        "رقم الموبايل": normalizedPhone || "",
+        "العنوان": data.address || "",
+        "مصدر الدخل/العمل": incomeSource || "",
         "الحالة الاجتماعية": data.status || "",
-        "عدد الأسرة": data.familyCount || "",
+        "عدد الأسرة": familyCount || "",
         "ملاحظات": data.notes || "",
         "المنطقة": data.region || "",
         "المتطوع المسؤول": data.volunteer || currentUsername()
@@ -296,7 +305,7 @@
         values:dynamicValuesFor(mode)
       }
     };
-    const result = await request("/rest/v1/rpc/save_case_bundle_v609", {
+    const result = await request("/rest/v1/rpc/save_case_bundle_v618", {
       method:"POST",
       headers:Object.assign({}, headers(), {Prefer:"return=representation"}),
       body:JSON.stringify(body)
@@ -316,6 +325,7 @@
       name: addValue("name"),
       nationalId: addValue("nationalId"),
       phone: addValue("phone"),
+      address: addValue("address"),
       job: addValue("job"),
       status: addValue("status"),
       familyCount: addValue("family"),
@@ -334,6 +344,7 @@
       name: editValue("editName"),
       nationalId: editValue("editNationalId"),
       phone: editValue("editPhone"),
+      address: editValue("editAddress"),
       job: editValue("editJob"),
       status: editValue("editStatus"),
       familyCount: editValue("editFamily"),
@@ -349,6 +360,24 @@
     const id = mode === "edit" ? "editName" : "name";
     safe(function(){ document.getElementById(id).focus(); });
     return false;
+  }
+
+  function validateCanonicalNumbers(data, mode, existingRow){
+    const national = normalizeNationalId(data && data.nationalId);
+    const phone = normalizePhone(data && data.phone);
+    const oldNational = mode === "edit" ? normalizeNationalId(existingRow && existingRow[2]) : "";
+    const oldPhone = mode === "edit" ? normalizePhone(existingRow && existingRow[3]) : "";
+    if(national && national.length !== 14 && national !== oldNational){
+      toast("الرقم القومي يجب أن يتكون من 14 رقمًا", "error", 4200);
+      return false;
+    }
+    if(phone && phone.length !== 11 && phone !== oldPhone){
+      toast("رقم الهاتف يجب أن يتكون من 11 رقمًا", "error", 4200);
+      return false;
+    }
+    data.nationalId = national;
+    data.phone = phone;
+    return true;
   }
 
   function refreshLocalUi(){
@@ -449,6 +478,7 @@
       put("name",currentRow && currentRow[1]);
       put("national_id",currentRow && currentRow[2]);
       put("phone",currentRow && currentRow[3]);
+      put("address",currentRow && currentRow.__dynamicMap && currentRow.__dynamicMap.address);
       put("income_source",currentRow && currentRow[4]);
       put("social_status",currentRow && currentRow[5]);
       put("family_count",currentRow && currentRow[6]);
@@ -497,7 +527,7 @@
     if(typeof userHasPermission === "function" && !userHasPermission("canAdd")){ toast("ليس لديك صلاحية إضافة حالات", "error"); return; }
     const data = collectAddData();
     if(!requireCaseName(data, "add")) return;
-    if(typeof confirmOptionalNumberWarnings === "function" && !confirmOptionalNumberWarnings(data)) return;
+    if(!validateCanonicalNumbers(data, "add", null)) return;
     const cleanNationalId = normalizeNationalId(data.nationalId);
     try{
       if(typeof showLoader === "function") showLoader("جاري التحقق وحفظ الحالة كاملة...");
@@ -535,7 +565,7 @@
     if(!selectedRowForEdit){ toast("لا توجد حالة محددة للتعديل", "warning"); return; }
     const data = collectEditData();
     if(!requireCaseName(data, "edit")) return;
-    if(typeof confirmOptionalNumberWarnings === "function" && !confirmOptionalNumberWarnings(data)) return;
+    if(!validateCanonicalNumbers(data, "edit", selectedRowForEdit)) return;
     try{
       if(typeof showLoader === "function") showLoader("جاري التحقق وحفظ التعديل كاملًا...");
       const id = await findCaseId(selectedRowForEdit);

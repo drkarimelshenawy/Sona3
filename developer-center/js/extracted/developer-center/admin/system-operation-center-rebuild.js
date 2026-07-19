@@ -39,6 +39,7 @@
       outputFieldId: ''
     },
     entryUnlocked: false,
+    caseFormLegacyView: false,
     data: {
       caseForm: {sections:[], fields:[], lookupLists:[]},
       lookups: {lists:[]},
@@ -258,12 +259,24 @@
       supabaseRequest('/rest/v1/case_fields?select=*&order=sort_order.asc'),
       supabaseRequest('/rest/v1/lookup_lists?select=*&order=sort_order.asc').catch(function(){ return []; })
     ]).then(function(parts){
+      var legacySectionKeys = {basic_data:true,basic:true,contact:true,social_data:true,income_work:true,region_address:true,documents_images:true,legacy_compatibility:true};
       return {
         success:true,
-        sections:(parts[0] || []).map(function(s){ return {id:s.id, key:s.section_key, name:s.title_ar || s.name || s.section_key, nameEn:s.title_en || '', active:bool(s.is_active), system:bool(s.is_system), sortOrder:s.sort_order || 0}; }),
+        sections:(parts[0] || []).map(function(s){
+          var key=String(s.section_key || '');
+          return {id:s.id,key:key,name:s.title_ar || s.name || key,nameEn:s.title_en || '',active:bool(s.is_active),system:bool(s.is_system),legacy:!!legacySectionKeys[key],sortOrder:s.sort_order || 0,notes:s.notes || ''};
+        }),
         fields:(parts[1] || []).map(function(f){
           var options = f.options || {};
-          return {id:f.id, sectionId:f.section_id, key:f.field_key, label:f.label_ar || f.field_key, labelEn:f.label_en || '', type:f.field_type || 'text', sheetColumn:f.sheet_column || '', lookupListId:f.lookup_list_key || '', required:bool(f.required), active:bool(f.is_active), protected:bool(f.is_system), computed:bool(options.computed), showAdd:options.showInAdd !== false, showEdit:options.showInEdit !== false, showView:options.showInView !== false, showPrint:options.showInPrint !== false, sortOrder:f.sort_order || 0, notes:options.notes || ''};
+          var storageMode=String(f.storage_mode || options.storageMode || (options.computed ? 'computed' : 'dynamic')).toLowerCase();
+          var canonicalKey=String(f.canonical_key || options.canonicalKey || f.field_key || '');
+          var storageColumn=String(f.storage_column || options.storageColumn || '');
+          var conditional=options.conditional && typeof options.conditional === 'object' ? options.conditional : {};
+          var legacy=storageMode === 'legacy' || bool(options.legacyField) || bool(options.compatibilityField) || bool(options.hiddenFromForms);
+          var protectedField=bool(f.is_system) || storageMode === 'fixed' || storageMode === 'computed' || storageMode === 'computed_fixed';
+          return {
+            id:f.id,sectionId:f.section_id,key:f.field_key,label:f.label_ar || f.field_key,labelEn:f.label_en || '',type:f.field_type || 'text',sheetColumn:f.sheet_column || '',lookupListId:f.lookup_list_key || '',required:bool(f.required),active:bool(f.is_active),protected:protectedField,system:bool(f.is_system),legacy:legacy,computed:storageMode === 'computed' || storageMode === 'computed_fixed' || bool(options.computed),canonicalKey:canonicalKey,storageMode:storageMode,storageColumn:storageColumn,showAdd:options.showInAdd !== false,showEdit:options.showInEdit !== false,showView:options.showInView !== false,showPrint:options.showInPrint !== false,conditionalKey:String(conditional.fieldKey || ''),conditionalValue:String(conditional.value || ''),conditionalMatch:String(conditional.match || ''),sortOrder:f.sort_order || 0,notes:options.notes || '',options:options
+          };
         }),
         lookupLists:(parts[2] || []).map(function(l){ return {id:l.list_key || l.id, title:l.name_ar || l.list_key || l.id, code:l.list_key || l.id}; })
       };
@@ -272,32 +285,108 @@
   function saveCaseSection(section){
     section = section || {};
     var id = section.sectionId || '';
-    var body = {section_key:cleanKey(section.sectionKey, section.name), title_ar:section.name || 'قسم جديد', title_en:section.sectionNameEn || null, is_active:!!section.isActive, updated_at:nowIso()};
-    if(id){ return restWrite('/rest/v1/case_form_sections?id=eq.' + enc(id), 'PATCH', body).then(function(){ return {success:true, message:'تم حفظ القسم'}; }); }
-    return restWrite('/rest/v1/case_form_sections', 'POST', body).then(function(){ return {success:true, message:'تم إنشاء القسم'}; });
+    function persist(existing){
+      existing=existing || null;
+      var system=!!(existing && bool(existing.is_system));
+      var body = {
+        section_key:system ? existing.section_key : cleanKey(section.sectionKey, section.name),
+        title_ar:section.name || (existing && existing.title_ar) || 'قسم جديد',
+        title_en:section.sectionNameEn || null,
+        is_active:system ? true : !!section.isActive,
+        updated_at:nowIso()
+      };
+      if(id) return restWrite('/rest/v1/case_form_sections?id=eq.' + enc(id), 'PATCH', body).then(function(){ return {success:true, message:'تم حفظ القسم'}; });
+      body.is_system=false;
+      return restWrite('/rest/v1/case_form_sections', 'POST', body).then(function(){ return {success:true, message:'تم إنشاء القسم'}; });
+    }
+    if(!id) return persist(null);
+    return supabaseRequest('/rest/v1/case_form_sections?id=eq.'+enc(id)+'&select=*&limit=1').then(function(rows){
+      if(!rows || !rows[0]) throw new Error('تعذر العثور على القسم المطلوب.');
+      return persist(rows[0]);
+    });
   }
   function saveCaseField(field){
     field = field || {};
     var id = field.fieldId || '';
-    var fieldType = String(field.fieldType || 'text');
-    if(/^(image|file|attachment|attachments)$/i.test(fieldType)){
-      return Promise.reject(new Error('تم إلغاء المرفقات/الصور الديناميكية. صور البطاقة فقط ثابتة خارج تهيئة الاستمارة.'));
+    function persist(existing){
+      existing=existing || null;
+      var existingOptions=existing && existing.options && typeof existing.options === 'object' ? existing.options : {};
+      var existingMode=String(existing && existing.storage_mode || existingOptions.storageMode || '').toLowerCase();
+      var protectedField=!!existing && (bool(existing.is_system) || existingMode === 'fixed' || existingMode === 'computed' || existingMode === 'computed_fixed');
+      var legacy=!!existing && (existingMode === 'legacy' || bool(existingOptions.legacyField) || bool(existingOptions.compatibilityField) || bool(existingOptions.hiddenFromForms));
+      if(legacy) throw new Error('الحقول القديمة محفوظة للقراءة فقط ولا يمكن تعديلها.');
+      var requestedType=String(field.fieldType || 'text');
+      if(/^(image|file|attachment|attachments)$/i.test(requestedType)) throw new Error('تم إلغاء المرفقات/الصور الديناميكية. صور البطاقة فقط ثابتة خارج تهيئة الاستمارة.');
+      var key=protectedField ? String(existing.field_key || '') : cleanKey(field.fieldKey, field.sheetColumn || field.fieldLabelAr);
+      var canonicalKey=protectedField ? String(existing.canonical_key || existingOptions.canonicalKey || key) : key;
+      var storageMode=protectedField ? (existingMode || (requestedType === 'computed' ? 'computed' : 'fixed')) : 'dynamic';
+      var storageColumn=protectedField ? (existing.storage_column || existingOptions.storageColumn || null) : null;
+      var fieldType=protectedField ? String(existing.field_type || requestedType) : requestedType;
+      var options=Object.assign({},existingOptions,{
+        showInAdd:!!field.showInAdd,
+        showInEdit:!!field.showInEdit,
+        showInView:!!field.showInView,
+        showInPrint:!!field.showInPrint,
+        computed:storageMode === 'computed' || storageMode === 'computed_fixed',
+        canonicalKey:canonicalKey,
+        storageMode:storageMode,
+        storageColumn:storageColumn,
+        notes:field.notes || ''
+      });
+      delete options.hiddenFromForms;
+      delete options.compatibilityField;
+      delete options.legacyField;
+      if(protectedField){
+        // System fields may be relabelled/reordered and their visibility/required
+        // flags may change, but their structural lookup/condition contract stays
+        // immutable to prevent Developer Mode from breaking the canonical form.
+        if(existingOptions.conditional) options.conditional=existingOptions.conditional;
+        else delete options.conditional;
+      }else if(field.conditionalKey){
+        var oldConditional=existingOptions.conditional && typeof existingOptions.conditional === 'object' ? existingOptions.conditional : {};
+        var conditionValue=String(field.conditionalValue || 'yes');
+        var conditionMatch=String(field.conditionalMatch || oldConditional.match || '');
+        if(!conditionMatch && String(field.conditionalKey)==='social_status' && conditionValue==='married') conditionMatch='semantic';
+        options.conditional={fieldKey:String(field.conditionalKey),value:conditionValue};
+        if(conditionMatch) options.conditional.match=conditionMatch;
+      }else{
+        delete options.conditional;
+      }
+      var body={
+        section_id:field.sectionId || (existing && existing.section_id) || null,
+        field_key:key,
+        canonical_key:canonicalKey,
+        storage_mode:storageMode,
+        storage_column:storageColumn,
+        label_ar:field.fieldLabelAr || (existing && existing.label_ar) || 'حقل جديد',
+        label_en:field.fieldLabelEn || null,
+        field_type:fieldType,
+        sheet_column:protectedField ? existing.sheet_column : (field.sheetColumn || key),
+        lookup_list_key:protectedField ? (existing.lookup_list_key || null) : (field.lookupListId || null),
+        required:!!field.isRequired || key === 'name',
+        is_active:protectedField ? true : !!field.isActive,
+        is_system:protectedField ? true : false,
+        options:options,
+        updated_at:nowIso()
+      };
+      return supabaseRequest('/rest/v1/case_fields?select=id,field_key,canonical_key,storage_mode,options').then(function(rows){
+        var duplicate=(rows || []).some(function(row){
+          if(id && String(row.id) === String(id)) return false;
+          var rowOptions=row.options || {};
+          var rowMode=String(row.storage_mode || rowOptions.storageMode || '').toLowerCase();
+          if(rowMode === 'legacy' || bool(rowOptions.legacyField) || bool(rowOptions.compatibilityField)) return false;
+          return String(row.canonical_key || rowOptions.canonicalKey || row.field_key || '').toLowerCase() === canonicalKey.toLowerCase();
+        });
+        if(duplicate) throw new Error('يوجد حقل حالي آخر بنفس المفتاح المعتمد. لا يمكن إنشاء تكرار.');
+        if(id) return restWrite('/rest/v1/case_fields?id=eq.' + enc(id), 'PATCH', body).then(function(){ return {success:true,message:'تم حفظ الحقل مع الحفاظ على إعداداته'}; });
+        return restWrite('/rest/v1/case_fields','POST',body).then(function(){ return {success:true,message:'تم إنشاء الحقل الديناميكي'}; });
+      });
     }
-    var body = {
-      section_id:field.sectionId || null,
-      field_key:cleanKey(field.fieldKey, field.sheetColumn || field.fieldLabelAr),
-      label_ar:field.fieldLabelAr || 'حقل جديد',
-      label_en:field.fieldLabelEn || null,
-      field_type:fieldType,
-      sheet_column:field.sheetColumn || null,
-      lookup_list_key:field.lookupListId || null,
-      required:!!field.isRequired || cleanKey(field.fieldKey, field.sheetColumn || field.fieldLabelAr) === 'name',
-      is_active:!!field.isActive,
-      options:{showInAdd:!!field.showInAdd, showInEdit:!!field.showInEdit, showInView:!!field.showInView, showInPrint:!!field.showInPrint, computed:!!field.isComputed, notes:field.notes || ''},
-      updated_at:nowIso()
-    };
-    if(id){ return restWrite('/rest/v1/case_fields?id=eq.' + enc(id), 'PATCH', body).then(function(){ return {success:true, message:'تم حفظ الحقل'}; }); }
-    return restWrite('/rest/v1/case_fields', 'POST', body).then(function(){ return {success:true, message:'تم إنشاء الحقل'}; });
+    if(!id) return persist(null);
+    return supabaseRequest('/rest/v1/case_fields?id=eq.'+enc(id)+'&select=*&limit=1').then(function(rows){
+      if(!rows || !rows[0]) throw new Error('تعذر العثور على الحقل المطلوب.');
+      return persist(rows[0]);
+    });
   }
   function loadLookupBundle(){
     return Promise.all([
@@ -386,9 +475,11 @@
     if(action === 'saveCaseFormSection') return saveCaseSection(payload.section);
     if(action === 'saveCaseField') return saveCaseField(payload.field);
     if(action === 'toggleCaseField'){
-      return supabaseRequest('/rest/v1/case_fields?select=id,field_key,is_system&id=eq.' + enc(payload.fieldId) + '&limit=1').then(function(rows){
+      return supabaseRequest('/rest/v1/case_fields?select=id,field_key,is_system,storage_mode,options&id=eq.' + enc(payload.fieldId) + '&limit=1').then(function(rows){
         var f = rows && rows[0] || {};
-        var locked = bool(f.is_system) || String(f.field_key || '').toLowerCase() === 'name';
+        var options=f.options || {};
+        var mode=String(f.storage_mode || options.storageMode || '').toLowerCase();
+        var locked = bool(f.is_system) || mode === 'fixed' || mode === 'computed' || mode === 'computed_fixed' || mode === 'legacy' || bool(options.legacyField) || String(f.field_key || '').toLowerCase() === 'name';
         if(!payload.isActive && locked) throw new Error('لا يمكن تعطيل الحقول النظامية أو حقل الاسم.');
         return restWrite('/rest/v1/case_fields?id=eq.' + enc(payload.fieldId), 'PATCH', {is_active:!!payload.isActive, updated_at:nowIso()});
       }).then(function(){ return {success:true, message:'تم تحديث الحقل'}; });
@@ -401,6 +492,12 @@
     if(action === 'saveOutputTemplateField') return saveOutputField(payload);
     if(action === 'toggleOutputTemplate') return restWrite('/rest/v1/output_templates?id=eq.' + enc(payload.templateId), 'PATCH', {is_active:!!payload.isActive, updated_at:nowIso()}).then(function(){ return {success:true, message:'تم تحديث القالب'}; });
     if(action === 'toggleOutputTemplateField') return restWrite('/rest/v1/output_template_fields?id=eq.' + enc(payload.fieldId), 'PATCH', {is_active:!!payload.isActive, updated_at:nowIso()}).then(function(){ return {success:true, message:'تم تحديث البند'}; });
+    if(action === 'reorderCaseFormSections'){
+      return Promise.all(asArray(payload.orderedSectionIds).map(function(id,index){ return restWrite('/rest/v1/case_form_sections?id=eq.'+enc(id),'PATCH',{sort_order:(index+1)*10,updated_at:nowIso()}); })).then(function(){ return {success:true,message:'تم ترتيب الأقسام'}; });
+    }
+    if(action === 'reorderCaseFields'){
+      return Promise.all(asArray(payload.orderedFieldIds).map(function(id,index){ return restWrite('/rest/v1/case_fields?id=eq.'+enc(id),'PATCH',{sort_order:(index+1)*10,updated_at:nowIso()}); })).then(function(){ return {success:true,message:'تم ترتيب الحقول'}; });
+    }
     if(action === 'exportSystemConfigBackup') return exportSystemConfigBackup();
     if(action === 'getSystemFinalAuditBundle') return Promise.resolve({success:true, checks:[{name:'Supabase-only runtime', status:'ok', message:'وضع المطور يستخدم Supabase router'}], generatedAt:nowIso()});
     if(/^setup|^seed|^reorder|^restore|^createSystemDriveBackup|^setupAdminToolsSchema/.test(action)){
@@ -884,103 +981,138 @@
   }
 
   /* Case form */
-  function ensureCaseSelection(){
-    var d = state.data.caseForm;
-    if(!state.selected.caseSectionId && d.sections[0]) state.selected.caseSectionId = d.sections[0].id;
-    if(!findById(d.sections, state.selected.caseSectionId) && d.sections[0]) state.selected.caseSectionId = d.sections[0].id;
-    var fields = currentCaseFields();
-    if(!state.selected.caseFieldId && fields[0]) state.selected.caseFieldId = fields[0].id;
-    if(!findById(fields, state.selected.caseFieldId) && fields[0]) state.selected.caseFieldId = fields[0].id;
+  function caseFormVisibleSections(){
+    var d=state.data.caseForm;
+    var legacyView=!!state.caseFormLegacyView;
+    return d.sections.filter(function(section){
+      var hasMatchingField=d.fields.some(function(field){ return String(field.sectionId)===String(section.id) && (!!field.legacy===legacyView); });
+      return legacyView ? (section.legacy || hasMatchingField) : (!section.legacy && (section.active || hasMatchingField));
+    }).sort(byOrderName);
   }
-  function currentCaseSection(){ return findById(state.data.caseForm.sections, state.selected.caseSectionId); }
-  function currentCaseFields(){ return state.data.caseForm.fields.filter(function(f){ return String(f.sectionId) === String(state.selected.caseSectionId); }).sort(byOrderName); }
-  function currentCaseField(){ return findById(currentCaseFields(), state.selected.caseFieldId); }
-  function selectCaseSection(id){ state.selected.caseSectionId = id; state.selected.caseFieldId = ''; ensureCaseSelection(); renderActiveSection(false); }
-  function selectCaseField(id){ state.selected.caseFieldId = id; renderActiveSection(false); }
+  function ensureCaseSelection(){
+    var sections=caseFormVisibleSections();
+    if(!state.selected.caseSectionId && sections[0]) state.selected.caseSectionId=sections[0].id;
+    if(!findById(sections,state.selected.caseSectionId) && sections[0]) state.selected.caseSectionId=sections[0].id;
+    var fields=currentCaseFields();
+    if(!state.selected.caseFieldId && fields[0]) state.selected.caseFieldId=fields[0].id;
+    if(!findById(fields,state.selected.caseFieldId) && fields[0]) state.selected.caseFieldId=fields[0].id;
+    if(!fields.length) state.selected.caseFieldId='';
+  }
+  function currentCaseSection(){ return findById(caseFormVisibleSections(),state.selected.caseSectionId); }
+  function currentCaseFields(){
+    var legacyView=!!state.caseFormLegacyView;
+    return state.data.caseForm.fields.filter(function(f){ return String(f.sectionId)===String(state.selected.caseSectionId) && (!!f.legacy===legacyView); }).sort(byOrderName);
+  }
+  function currentCaseField(){ return findById(currentCaseFields(),state.selected.caseFieldId); }
+  function selectCaseSection(id){ state.selected.caseSectionId=id;state.selected.caseFieldId='';ensureCaseSelection();renderActiveSection(false); }
+  function selectCaseField(id){ state.selected.caseFieldId=id;renderActiveSection(false); }
+  function setCaseFormLegacyView(enabled){ state.caseFormLegacyView=!!enabled;state.selected.caseSectionId='';state.selected.caseFieldId='';ensureCaseSelection();renderActiveSection(false); }
   function fieldTypeLabel(type){
-    var map = {text:'نص',textarea:'نص طويل',number:'رقم',select:'قائمة اختيار',yes_no:'نعم/لا',region:'منطقة',date:'تاريخ',nationalId:'رقم قومي',computed:'محسوب',phone:'هاتف'};
+    var map={text:'نص',textarea:'نص طويل',number:'رقم',select:'قائمة اختيار',yes_no:'نعم/لا',region:'منطقة',date:'تاريخ',nationalId:'رقم قومي',computed:'محسوب',phone:'هاتف'};
     return map[type] || type || 'نص';
   }
+  function storageModeLabel(mode){
+    var map={fixed:'ثابت',dynamic:'ديناميكي',computed:'محسوب',computed_fixed:'محسوب مرتبط بعمود ثابت',legacy:'قديم محفوظ'};
+    return map[String(mode || '').toLowerCase()] || mode || 'غير محدد';
+  }
   function renderCaseForm(){
-    var d = state.data.caseForm; ensureCaseSelection();
-    var section = currentCaseSection();
-    var fields = currentCaseFields();
-    var field = currentCaseField();
-    var actions = button('استكمال الحقول الافتراضية','success','SOC.seedCaseDefaults()') + button('تحديث','light','SOC.reload()') + button('إضافة قسم','primary','SOC.openCaseSectionModal()') + button('إضافة حقل','primary','SOC.openCaseFieldModal()');
+    var d=state.data.caseForm;ensureCaseSelection();
+    var sections=caseFormVisibleSections();
+    var section=currentCaseSection();
+    var fields=currentCaseFields();
+    var field=currentCaseField();
+    var legacyView=!!state.caseFormLegacyView;
+    var tabs=button('الاستمارة الحالية',legacyView?'light':'primary','SOC.setCaseFormLegacyView(false)')+button('حقول قديمة محفوظة',legacyView?'primary':'light','SOC.setCaseFormLegacyView(true)');
+    var actions=tabs+button('تحديث','light','SOC.reload()');
+    if(!legacyView) actions+=button('إضافة قسم','primary','SOC.openCaseSectionModal()')+button('إضافة حقل','primary','SOC.openCaseFieldModal()');
     return '<div class="soc2-section">'+
-      sectionHead('', 'تهيئة استمارة الحالة', 'إدارة أقسام وحقول استمارة الحالة.', actions)+
+      sectionHead('',legacyView?'الحقول القديمة المحفوظة':'تهيئة استمارة الحالة',legacyView?'عرض سجلات التوافق القديمة للقراءة فقط دون حذف بياناتها.':'مصدر موحد لشكل الحقول الثابتة والديناميكية والمحسوبة في الإضافة والتعديل والعرض والطباعة.',actions)+
       '<div class="soc2-builder-grid three">'+
-        '<aside class="soc2-panel"><div class="soc2-panel-head"><b>أقسام الاستمارة</b><span>'+d.sections.length+'</span></div><div class="soc2-list">'+
-          (d.sections.length ? d.sections.map(function(s, i){ return '<button type="button" class="soc2-list-row '+(s.id===state.selected.caseSectionId?'active':'')+'" onclick="SOC.selectCaseSection(\''+esc(s.id)+'\')"><div><strong>'+esc(s.name || s.id)+'</strong><small>'+(s.system?'قسم نظامي':'قابل للتعديل')+'</small></div><span>'+(i+1)+'</span>'+ (s.active?badge('مفعل','ok'):badge('معطل','muted'))+'</button>'; }).join('') : empty('لا توجد أقسام'))+
-        '</div><div class="soc2-mini-actions">'+button('↑','light','SOC.moveCaseSection(-1)')+button('↓','light','SOC.moveCaseSection(1)')+'</div></aside>'+ 
+        '<aside class="soc2-panel"><div class="soc2-panel-head"><b>'+(legacyView?'الأقسام القديمة':'أقسام الاستمارة')+'</b><span>'+sections.length+'</span></div><div class="soc2-list">'+
+          (sections.length?sections.map(function(sec,i){return '<button type="button" class="soc2-list-row '+(sec.id===state.selected.caseSectionId?'active':'')+'" onclick="SOC.selectCaseSection(\''+esc(sec.id)+'\')"><div><strong>'+esc(sec.name || sec.id)+'</strong><small>'+(legacyView?'محفوظ للتوافق':(sec.system?'قسم نظامي محمي':'قسم ديناميكي'))+'</small></div><span>'+(i+1)+'</span>'+(sec.active?badge('مفعل','ok'):badge('معطل','muted'))+'</button>';}).join(''):empty('لا توجد أقسام'))+
+        '</div>'+(!legacyView?'<div class="soc2-mini-actions">'+button('↑','light','SOC.moveCaseSection(-1)')+button('↓','light','SOC.moveCaseSection(1)')+'</div>':'')+'</aside>'+ 
         '<section class="soc2-panel"><div class="soc2-panel-head"><b>حقول القسم الحالي</b><span>'+fields.length+'</span></div><div class="soc2-list">'+
-          (fields.length ? fields.map(function(f){ var locked = f.protected || String(f.key || '').toLowerCase() === 'name'; return '<article class="soc2-item '+(f.id===state.selected.caseFieldId?'active':'')+' '+(locked?'protected':'')+'" onclick="SOC.selectCaseField(\''+esc(f.id)+'\')"><div><strong>'+esc(f.label || f.id)+'</strong><small>'+esc(fieldTypeLabel(f.type))+' · '+(f.required?'مطلوب':'اختياري')+'</small></div><div class="soc2-row-actions" onclick="event.stopPropagation()">'+(locked?badge('محمي','warn'):(f.active?badge('مفعل','ok'):badge('معطل','muted')))+button('تعديل','tiny','SOC.openCaseFieldModal(\''+esc(f.id)+'\')')+(locked?'':button(f.active?'تعطيل':'تفعيل','tiny '+(f.active?'danger':'success'),'SOC.toggleCaseField(\''+esc(f.id)+'\','+(!f.active)+')'))+'</div></article>'; }).join('') : empty('لا توجد حقول في هذا القسم'))+
-        '</div><div class="soc2-mini-actions">'+button('↑ ترتيب','light','SOC.moveCaseField(-1)')+button('↓ ترتيب','light','SOC.moveCaseField(1)')+'</div></section>'+ 
-        '<section class="soc2-panel"><div class="soc2-panel-head"><b>خصائص الحقل</b></div>'+renderCaseFieldProps(field, section)+'</section>'+ 
+          (fields.length?fields.map(function(item){var locked=item.protected || legacyView;return '<article class="soc2-item '+(item.id===state.selected.caseFieldId?'active':'')+' '+(locked?'protected':'')+'" onclick="SOC.selectCaseField(\''+esc(item.id)+'\')"><div><strong>'+esc(item.label || item.id)+'</strong><small>'+esc(fieldTypeLabel(item.type))+' · '+esc(storageModeLabel(item.storageMode))+' · '+(item.required?'مطلوب':'اختياري')+'</small></div><div class="soc2-row-actions" onclick="event.stopPropagation()">'+(legacyView?badge('قراءة فقط','muted'):(item.protected?badge('نظامي محمي','warn'):(item.active?badge('مفعل','ok'):badge('معطل','muted'))))+button(legacyView?'عرض':'تعديل','tiny','SOC.openCaseFieldModal(\''+esc(item.id)+'\')')+(!locked?button(item.active?'تعطيل':'تفعيل','tiny '+(item.active?'danger':'success'),'SOC.toggleCaseField(\''+esc(item.id)+'\','+(!item.active)+')'):'')+'</div></article>';}).join(''):empty('لا توجد حقول في هذا القسم'))+
+        '</div>'+(!legacyView?'<div class="soc2-mini-actions">'+button('↑ ترتيب','light','SOC.moveCaseField(-1)')+button('↓ ترتيب','light','SOC.moveCaseField(1)')+'</div>':'')+'</section>'+ 
+        '<section class="soc2-panel"><div class="soc2-panel-head"><b>خصائص الحقل</b></div>'+renderCaseFieldProps(field,section)+'</section>'+ 
       '</div>'+ 
     '</div>';
   }
-  function renderCaseFieldProps(f, section){
+  function renderCaseFieldProps(f,section){
     if(!f) return empty('اختر حقلًا لعرض خصائصه');
-    var flags = [
-      ['يظهر في الإضافة', f.showAdd], ['يظهر في التعديل', f.showEdit], ['يظهر في العرض', f.showView], ['يظهر في الطباعة', f.showPrint], ['مطلوب', f.required], ['محسوب', f.computed], ['محمي', f.protected]
-    ];
-    return '<div class="soc2-props"><div class="soc2-prop"><span>اسم الحقل</span><b>'+esc(f.label)+'</b></div><div class="soc2-prop"><span>نوع الحقل</span><b>'+esc(fieldTypeLabel(f.type))+'</b></div><div class="soc2-prop"><span>القسم</span><b>'+esc(section ? section.name : '')+'</b></div><div class="soc2-prop"><span>مرجع الحفظ</span><b>'+esc(f.sheetColumn || 'غير محدد')+'</b></div></div><div class="soc2-flag-grid">'+flags.map(function(x){ return '<span class="'+(x[1]?'on':'off')+'">'+esc(x[0])+' <b>'+(x[1]?'ON':'OFF')+'</b></span>'; }).join('')+'</div><div class="soc2-card-actions">'+button('تعديل الحقل','primary','SOC.openCaseFieldModal(\''+esc(f.id)+'\')')+'</div>';
+    var flags=[['يظهر في الإضافة',f.showAdd],['يظهر في التعديل',f.showEdit],['يظهر في العرض',f.showView],['يظهر في الطباعة',f.showPrint],['مطلوب',f.required],['محسوب',f.computed],['محمي',f.protected]];
+    var condition=f.conditionalKey ? (f.conditionalKey+' = '+(f.conditionalValue || 'yes')) : 'بدون شرط';
+    return '<div class="soc2-props">'+
+      '<div class="soc2-prop"><span>اسم الحقل</span><b>'+esc(f.label)+'</b></div><div class="soc2-prop"><span>المفتاح المعتمد</span><b>'+esc(f.canonicalKey || f.key)+'</b></div>'+ 
+      '<div class="soc2-prop"><span>نوع الحقل</span><b>'+esc(fieldTypeLabel(f.type))+'</b></div><div class="soc2-prop"><span>نوع التخزين</span><b>'+esc(storageModeLabel(f.storageMode))+'</b></div>'+ 
+      '<div class="soc2-prop"><span>القسم</span><b>'+esc(section ? section.name : '')+'</b></div><div class="soc2-prop"><span>عمود التخزين</span><b>'+esc(f.storageColumn || 'لا يوجد / ديناميكي')+'</b></div>'+ 
+      '<div class="soc2-prop"><span>شرط الظهور</span><b>'+esc(condition)+'</b></div></div>'+ 
+      '<div class="soc2-flag-grid">'+flags.map(function(x){return '<span class="'+(x[1]?'on':'off')+'">'+esc(x[0])+' <b>'+(x[1]?'ON':'OFF')+'</b></span>';}).join('')+'</div>'+ 
+      '<div class="soc2-card-actions">'+button(state.caseFormLegacyView?'عرض التعريف':'تعديل الحقل','primary','SOC.openCaseFieldModal(\''+esc(f.id)+'\')')+'</div>';
   }
 
-  function setupCaseSchema(){ return apps({action:'setupCaseFormSchema'}, 120000).then(function(res){ toast(res.message || 'تم تجهيز بنية الاستمارة', 'success'); reload('caseForm'); }).catch(function(err){ toast(err.message, 'error'); }); }
-  function seedCaseDefaults(){ confirmAction('استكمال الحقول الافتراضية؟', 'سيتم إضافة الحقول الافتراضية الناقصة فقط بدون حذف بيانات الحالات.', function(){ return apps({action:'seedDefaultCaseFields'}, 120000).then(function(res){ toast(res.message || 'تم الاستكمال', 'success'); reload('caseForm'); }); }); }
+  function setupCaseSchema(){ return apps({action:'setupCaseFormSchema'},120000).then(function(res){toast(res.message || 'تم تجهيز بنية الاستمارة','success');reload('caseForm');}).catch(function(err){toast(err.message,'error');}); }
+  function seedCaseDefaults(){ toast('الحقول الافتراضية تُدار من Migration الإصدار v6.1.8 ولا تُنشأ من الواجهة.', 'info'); }
   function openCaseSectionModal(id){
-    var s = id ? findById(state.data.caseForm.sections, id) : null;
-    openModal(s?'تعديل قسم':'إضافة قسم', ''+
+    if(state.caseFormLegacyView){toast('الأقسام القديمة محفوظة للقراءة فقط.','info');return;}
+    var section=id?findById(state.data.caseForm.sections,id):null;
+    var system=!!(section && section.system);
+    openModal(section?'تعديل قسم':'إضافة قسم',''+
       '<form id="soc2ModalForm" class="soc2-form">'+
-        '<input type="hidden" name="sectionId" value="'+esc(s && s.id)+'">'+
-        '<label>اسم القسم بالعربي<input name="name" required value="'+esc(s && s.name)+'"></label>'+ 
-        '<label>اسم القسم بالإنجليزي<input name="nameEn" value="'+esc(s && s.nameEn)+'"></label>'+ 
-        '<label class="soc2-check"><input type="checkbox" name="isActive" '+(!s || s.active?'checked':'')+'> <span>القسم مفعل</span></label>'+ 
-        '<label>ملاحظات<textarea name="notes">'+esc(s && s.notes)+'</textarea></label>'+ 
-      '</form>', [
-      {label:'إلغاء', cls:'light', action:closeModal},
-      {label:'حفظ', cls:'primary', action:function(){ var v=formValues(); return apps({action:'saveCaseFormSection', section:{sectionId:v.sectionId, name:v.name, sectionNameEn:v.nameEn, isActive:!!v.isActive, notes:v.notes}}).then(function(res){ toast(res.message||'تم الحفظ','success'); closeModal(); reload('caseForm'); }); }}
+        '<input type="hidden" name="sectionId" value="'+esc(section && section.id)+'">'+
+        '<label>اسم القسم بالعربي<input name="name" required value="'+esc(section && section.name)+'"></label>'+ 
+        '<label>اسم القسم بالإنجليزي<input name="nameEn" value="'+esc(section && section.nameEn)+'"></label>'+ 
+        '<label class="soc2-check"><input type="checkbox" name="isActive" '+(!section || section.active?'checked':'')+' '+(system?'disabled':'')+'> <span>القسم مفعل'+(system?' (نظامي محمي)':'')+'</span></label>'+ 
+      '</form>',[
+      {label:'إلغاء',cls:'light',action:closeModal},
+      {label:'حفظ',cls:'primary',action:function(){var v=formValues();return apps({action:'saveCaseFormSection',section:{sectionId:v.sectionId,name:v.name,sectionNameEn:v.nameEn,isActive:system?true:!!v.isActive}}).then(function(res){toast(res.message||'تم الحفظ','success');closeModal();reload('caseForm');});}}
     ]);
   }
   function openCaseFieldModal(id){
-    var f = id ? findById(state.data.caseForm.fields, id) : null;
-    var sections = state.data.caseForm.sections;
-    var lookups = state.data.caseForm.lookupLists;
-    var types = ['text','textarea','number','select','yes_no','region','date','nationalId','computed'];
-    openModal(f?'تعديل حقل':'إضافة حقل', ''+
+    var f=id?findById(state.data.caseForm.fields,id):null;
+    var readOnly=!!state.caseFormLegacyView || !!(f && f.legacy);
+    var protectedField=!!(f && f.protected);
+    var sections=caseFormVisibleSections().filter(function(s){return !s.legacy;});
+    var lookups=state.data.caseForm.lookupLists;
+    var types=['text','textarea','number','select','yes_no','region','date','nationalId','computed','phone'];
+    var conditionFields=state.data.caseForm.fields.filter(function(item){return !item.legacy && (!f || item.id!==f.id);}).sort(byOrderName);
+    var disabled=readOnly?' disabled':'';
+    var identityLocked=(readOnly || protectedField)?' disabled':'';
+    var keyValue=f ? (f.canonicalKey || f.key) : '';
+    openModal(readOnly?'عرض حقل قديم':(f?'تعديل حقل':'إضافة حقل'),''+
       '<form id="soc2ModalForm" class="soc2-form two">'+
         '<input type="hidden" name="fieldId" value="'+esc(f && f.id)+'">'+
-        '<label>اسم الحقل بالعربي<input name="label" required value="'+esc(f && f.label)+'"></label>'+ 
-        '<label>اسم الحقل بالإنجليزي<input name="labelEn" value="'+esc(f && f.labelEn)+'"></label>'+ 
-        '<label>نوع الحقل<select name="type">'+types.map(function(t){return '<option value="'+t+'" '+(f&&f.type===t?'selected':'')+'>'+fieldTypeLabel(t)+'</option>';}).join('')+'</select></label>'+ 
-        '<label>القسم<select name="sectionId">'+sections.map(function(s){return '<option value="'+esc(s.id)+'" '+((f?f.sectionId:state.selected.caseSectionId)===s.id?'selected':'')+'>'+esc(s.name)+'</option>';}).join('')+'</select></label>'+ 
-        '<label>عمود الحفظ المرجعي<input name="sheetColumn" value="'+esc(f && f.sheetColumn)+'" placeholder="اسم العمود المستخدم للحفظ"></label>'+ 
-        '<label>القائمة المرتبطة<select name="lookupListId"><option value="">بدون</option>'+lookups.map(function(l){return '<option value="'+esc(l.id)+'" '+(f&&f.lookupListId===l.id?'selected':'')+'>'+esc(l.title || l.code || l.id)+'</option>';}).join('')+'</select></label>'+ 
-        '<label class="soc2-check"><input type="checkbox" name="isRequired" '+(f&&f.required?'checked':'')+'> <span>مطلوب</span></label>'+ 
-        '<label class="soc2-check"><input type="checkbox" name="showInAdd" '+(!f||f.showAdd?'checked':'')+'> <span>يظهر في الإضافة</span></label>'+ 
-        '<label class="soc2-check"><input type="checkbox" name="showInEdit" '+(!f||f.showEdit?'checked':'')+'> <span>يظهر في التعديل</span></label>'+ 
-        '<label class="soc2-check"><input type="checkbox" name="showInView" '+(!f||f.showView?'checked':'')+'> <span>يظهر في العرض</span></label>'+ 
-        '<label class="soc2-check"><input type="checkbox" name="showInPrint" '+(!f||f.showPrint?'checked':'')+'> <span>يظهر في الطباعة</span></label>'+ 
-        '<label class="soc2-check"><input type="checkbox" name="isActive" '+(!f||f.active?'checked':'')+' '+(f&&f.protected?'disabled':'')+'> <span>مفعل</span></label>'+ 
-        '<label class="soc2-full">ملاحظات<textarea name="notes">'+esc(f && f.notes)+'</textarea></label>'+ 
-      '</form>', [
-      {label:'إلغاء', cls:'light', action:closeModal},
-      {label:'حفظ', cls:'primary', action:function(){ var v=formValues(); var type = v.type || 'text'; return apps({action:'saveCaseField', field:{fieldId:v.fieldId, sectionId:v.sectionId, fieldLabelAr:v.label, fieldLabelEn:v.labelEn, fieldType:type, sheetColumn:v.sheetColumn || v.label, lookupListId:v.lookupListId, isRequired:!!v.isRequired, showInAdd:!!v.showInAdd, showInEdit:!!v.showInEdit, showInView:!!v.showInView, showInPrint:!!v.showInPrint, isActive:!!v.isActive || (f&&f.protected), isComputed:type==='computed', notes:v.notes}}).then(function(res){ toast(res.message||'تم الحفظ','success'); closeModal(); reload('caseForm'); }); }}
+        '<label>اسم الحقل بالعربي<input name="label" required value="'+esc(f && f.label)+'"'+disabled+'></label>'+ 
+        '<label>اسم الحقل بالإنجليزي<input name="labelEn" value="'+esc(f && f.labelEn)+'"'+disabled+'></label>'+ 
+        '<label>المفتاح المعتمد<input name="fieldKey" value="'+esc(keyValue)+'" placeholder="example_field"'+identityLocked+'></label>'+ 
+        '<label>نوع الحقل<select name="type"'+identityLocked+'>'+types.map(function(t){return '<option value="'+t+'" '+(f&&f.type===t?'selected':'')+'>'+fieldTypeLabel(t)+'</option>';}).join('')+'</select></label>'+ 
+        '<label>القسم<select name="sectionId"'+disabled+'>'+sections.map(function(sec){return '<option value="'+esc(sec.id)+'" '+((f?f.sectionId:state.selected.caseSectionId)===sec.id?'selected':'')+'>'+esc(sec.name)+'</option>';}).join('')+'</select></label>'+ 
+        '<label>نوع التخزين<input value="'+esc(storageModeLabel(f ? f.storageMode : 'dynamic'))+'" disabled></label>'+ 
+        '<label>عمود التخزين<input value="'+esc(f && f.storageColumn || (f ? 'لا يوجد' : 'يُحفظ ديناميكيًا'))+'" disabled></label>'+ 
+        '<label>القائمة المرتبطة<select name="lookupListId"'+(readOnly||protectedField?' disabled':'')+'><option value="">بدون</option>'+lookups.map(function(l){return '<option value="'+esc(l.id)+'" '+(f&&f.lookupListId===l.id?'selected':'')+'>'+esc(l.title || l.code || l.id)+'</option>';}).join('')+'</select></label>'+ 
+        '<label>شرط الظهور من حقل<select name="conditionalKey"'+(readOnly||protectedField?' disabled':'')+'><option value="">بدون شرط</option>'+conditionFields.map(function(item){var key=item.canonicalKey || item.key;return '<option value="'+esc(key)+'" '+(f&&f.conditionalKey===key?'selected':'')+'>'+esc(item.label)+' ('+esc(key)+')</option>';}).join('')+'</select></label>'+ 
+        '<label>قيمة الشرط<input name="conditionalValue" value="'+esc(f && f.conditionalValue)+'" placeholder="yes أو married"'+(readOnly||protectedField?' disabled':'')+'></label>'+ 
+        '<label class="soc2-check"><input type="checkbox" name="isRequired" '+(f&&f.required?'checked':'')+disabled+'> <span>مطلوب</span></label>'+ 
+        '<label class="soc2-check"><input type="checkbox" name="showInAdd" '+(!f||f.showAdd?'checked':'')+disabled+'> <span>يظهر في الإضافة</span></label>'+ 
+        '<label class="soc2-check"><input type="checkbox" name="showInEdit" '+(!f||f.showEdit?'checked':'')+disabled+'> <span>يظهر في التعديل</span></label>'+ 
+        '<label class="soc2-check"><input type="checkbox" name="showInView" '+(!f||f.showView?'checked':'')+disabled+'> <span>يظهر في العرض</span></label>'+ 
+        '<label class="soc2-check"><input type="checkbox" name="showInPrint" '+(!f||f.showPrint?'checked':'')+disabled+'> <span>يظهر في الطباعة</span></label>'+ 
+        '<label class="soc2-check"><input type="checkbox" name="isActive" '+(!f||f.active?'checked':'')+' '+((readOnly||protectedField)?'disabled':'')+'> <span>مفعل'+(protectedField?' (نظامي محمي)':'')+'</span></label>'+ 
+        '<label class="soc2-full">ملاحظات<textarea name="notes"'+disabled+'>'+esc(f && f.notes)+'</textarea></label>'+ 
+      '</form>',readOnly?[{label:'إغلاق',cls:'light',action:closeModal}]:[
+      {label:'إلغاء',cls:'light',action:closeModal},
+      {label:'حفظ',cls:'primary',action:function(){var v=formValues();var type=protectedField?(f.type || 'text'):(v.type || 'text');return apps({action:'saveCaseField',field:{fieldId:v.fieldId,fieldKey:protectedField?(f.canonicalKey || f.key):v.fieldKey,sectionId:v.sectionId,fieldLabelAr:v.label,fieldLabelEn:v.labelEn,fieldType:type,sheetColumn:protectedField?f.sheetColumn:(v.fieldKey || v.label),lookupListId:v.lookupListId,isRequired:!!v.isRequired,showInAdd:!!v.showInAdd,showInEdit:!!v.showInEdit,showInView:!!v.showInView,showInPrint:!!v.showInPrint,isActive:protectedField?true:!!v.isActive,isComputed:protectedField?f.computed:type==='computed',conditionalKey:v.conditionalKey,conditionalValue:v.conditionalValue,conditionalMatch:f&&f.conditionalMatch,notes:v.notes}}).then(function(res){toast(res.message||'تم الحفظ','success');closeModal();reload('caseForm');});}}
     ]);
   }
-  function toggleCaseField(id, active){
-    var f = findById(state.data.caseForm.fields, id);
-    if(f && !active && (f.protected || String(f.key || '').toLowerCase() === 'name')){
-      toast('لا يمكن تعطيل الحقول النظامية أو حقل الاسم.', 'error');
-      return Promise.resolve();
-    }
-    return apps({action:'toggleCaseField', fieldId:id, isActive:!!active}).then(function(res){ toast(res.message || 'تم تحديث الحقل', 'success'); reload('caseForm'); }).catch(function(err){ toast(err.message, 'error'); });
+  function toggleCaseField(id,active){
+    var f=findById(state.data.caseForm.fields,id);
+    if(state.caseFormLegacyView || (f && f.legacy)){toast('الحقول القديمة محفوظة للقراءة فقط.','error');return Promise.resolve();}
+    if(f && !active && (f.protected || String(f.key || '').toLowerCase()==='name')){toast('لا يمكن تعطيل الحقول النظامية أو حقل الاسم.','error');return Promise.resolve();}
+    return apps({action:'toggleCaseField',fieldId:id,isActive:!!active}).then(function(res){toast(res.message || 'تم تحديث الحقل','success');reload('caseForm');}).catch(function(err){toast(err.message,'error');});
   }
-  function moveInList(list, currentId, delta){ var i=list.findIndex(function(x){return x.id===currentId;}); if(i<0) return null; var j=i+delta; if(j<0 || j>=list.length) return null; var copy=list.slice(); var t=copy[i]; copy[i]=copy[j]; copy[j]=t; return copy; }
-  function moveCaseSection(delta){ var list = moveInList(state.data.caseForm.sections, state.selected.caseSectionId, delta); if(!list) return; return apps({action:'reorderCaseFormSections', orderedSectionIds:list.map(function(x){return x.id;})}).then(function(){ reload('caseForm'); }); }
-  function moveCaseField(delta){ var list = moveInList(currentCaseFields(), state.selected.caseFieldId, delta); if(!list) return; return apps({action:'reorderCaseFields', sectionId:state.selected.caseSectionId, orderedFieldIds:list.map(function(x){return x.id;})}).then(function(){ reload('caseForm'); }); }
+  function moveInList(list,currentId,delta){var i=list.findIndex(function(x){return x.id===currentId;});if(i<0)return null;var j=i+delta;if(j<0||j>=list.length)return null;var copy=list.slice();var t=copy[i];copy[i]=copy[j];copy[j]=t;return copy;}
+  function moveCaseSection(delta){if(state.caseFormLegacyView)return;var list=moveInList(caseFormVisibleSections(),state.selected.caseSectionId,delta);if(!list)return;return apps({action:'reorderCaseFormSections',orderedSectionIds:list.map(function(x){return x.id;})}).then(function(){reload('caseForm');});}
+  function moveCaseField(delta){if(state.caseFormLegacyView)return;var list=moveInList(currentCaseFields(),state.selected.caseFieldId,delta);if(!list)return;return apps({action:'reorderCaseFields',sectionId:state.selected.caseSectionId,orderedFieldIds:list.map(function(x){return x.id;})}).then(function(){reload('caseForm');});}
 
   /* Lookups */
   function ensureLookupSelection(){ var lists=state.data.lookups.lists; if(!state.selected.lookupListId && lists[0]) state.selected.lookupListId=lists[0].id; if(!findById(lists,state.selected.lookupListId)&&lists[0]) state.selected.lookupListId=lists[0].id; var list=currentLookupList(); var opts=asArray(list&&list.options).sort(byOrderName); if(!state.selected.lookupOptionId && opts[0]) state.selected.lookupOptionId=opts[0].id; if(!opts.find(function(o){return o.id===state.selected.lookupOptionId;}) && opts[0]) state.selected.lookupOptionId=opts[0].id; }
@@ -1360,6 +1492,7 @@
     switchSection: switchSection,
     selectCaseSection: selectCaseSection,
     selectCaseField: selectCaseField,
+    setCaseFormLegacyView: setCaseFormLegacyView,
     setupCaseSchema: setupCaseSchema,
     seedCaseDefaults: seedCaseDefaults,
     openCaseSectionModal: openCaseSectionModal,

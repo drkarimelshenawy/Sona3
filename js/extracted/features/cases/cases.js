@@ -523,7 +523,7 @@ function isTechnicalCaseDetail(value){
 function humanCaseDetailLabel(key, label){
     const labels = {
         case_id:"رقم الحالة",name:"الاسم",national_id:"الرقم القومي",birth_date:"تاريخ الميلاد",age:"السن",phone:"رقم الهاتف",
-        region:"المنطقة",address:"العنوان التفصيلي",social_status:"الحالة الاجتماعية",family_count:"عدد أفراد الأسرة",
+        region:"المنطقة",address:"العنوان التفصيلي",social_status:"الحالة الاجتماعية",spouse_name:"اسم الزوج أو الزوجة",family_count:"عدد أفراد الأسرة",
         house_type:"نوع المنزل",roof_type:"نوع السقف",income_source:"مصدر الدخل",income_value:"قيمة الدخل",
         assets:"أملاك؟",has_debt:"هل يوجد ديون؟",debt_value:"قيمة الديون",
         has_sick_member:"أحد أفراد الأسرة مريض؟",disease_details:"تفاصيل المرض",volunteer:"المتطوع المسؤول",notes:"الملاحظات"
@@ -540,12 +540,20 @@ function localizedCaseDisplayValue(value){
     return Object.prototype.hasOwnProperty.call(map,key) ? map[key] : raw;
 }
 
-function normalizedCaseDetailValues(row){
+function normalizedCaseDetailValues(row, mode){
+    mode = mode === "print" ? "print" : "view";
     const canonicalizer = window.SONA3_CASE_FIELD_CANONICALIZER;
     const rawValues = Array.isArray(row && row.__dynamicValues) ? row.__dynamicValues : [];
     const seen = new Set();
     const values = rawValues
-        .filter(item => item && String(item.value == null ? "" : item.value).trim() !== "")
+        .filter(item => {
+            if(!item) return false;
+            const options = item.options || {};
+            const visible = mode === "print"
+                ? item.showPrint !== false && options.showInPrint !== false
+                : item.showView !== false && options.showInView !== false;
+            return visible && (String(item.value == null ? "" : item.value).trim() !== "" || item.schemaPlaceholder === true);
+        })
         .map(item => {
             const rawKey = item.key || item.fieldId || item.label || "";
             const key = canonicalizer && typeof canonicalizer.canonicalKey === "function"
@@ -554,29 +562,31 @@ function normalizedCaseDetailValues(row){
             const label = humanCaseDetailLabel(key,item.label);
             return Object.assign({},item,{__canonicalKey:key,__displayLabel:label,value:localizedCaseDisplayValue(item.value)});
         })
-        .filter(item => item.__canonicalKey && item.__canonicalKey !== "age" && item.__displayLabel && !seen.has(item.__canonicalKey) && (seen.add(item.__canonicalKey) || true))
+        .filter(item => item.__canonicalKey && item.__displayLabel && !seen.has(item.__canonicalKey) && (seen.add(item.__canonicalKey) || true))
         .sort((a,b) => (Number(a.sectionSortOrder)||999)-(Number(b.sectionSortOrder)||999) || (Number(a.sortOrder)||0)-(Number(b.sortOrder)||0));
 
     const nationalItem = values.find(item => item.__canonicalKey === "national_id");
     const birthDateItem = values.find(item => item.__canonicalKey === "birth_date");
+    const ageItem = values.find(item => item.__canonicalKey === "age");
     if((nationalItem || birthDateItem) && canonicalizer){
         const age = (birthDateItem && typeof canonicalizer.calculateAgeFromBirthDate === "function" && canonicalizer.calculateAgeFromBirthDate(birthDateItem.value)) || (nationalItem && typeof canonicalizer.calculateAgeFromNationalId === "function" && canonicalizer.calculateAgeFromNationalId(nationalItem.value));
-        if(age){
+        if(age && ageItem){ ageItem.value = age; ageItem.schemaPlaceholder = false; }
+        else if(age){
             const origin = birthDateItem || nationalItem;
             values.push({
                 key:"age",__canonicalKey:"age",label:"السن",__displayLabel:"السن",value:age,
                 sectionKey:origin.sectionKey,sectionTitle:origin.sectionTitle,
                 sectionSortOrder:origin.sectionSortOrder,sortOrder:(Number(origin.sortOrder)||0)+0.1
             });
-            values.sort((a,b) => (Number(a.sectionSortOrder)||999)-(Number(b.sectionSortOrder)||999) || (Number(a.sortOrder)||0)-(Number(b.sortOrder)||0));
         }
+        values.sort((a,b) => (Number(a.sectionSortOrder)||999)-(Number(b.sectionSortOrder)||999) || (Number(a.sortOrder)||0)-(Number(b.sortOrder)||0));
     }
     return values;
 }
 
 function caseDynamicDetailsHtml(row, options){
     options = options || {};
-    const values = normalizedCaseDetailValues(row);
+    const values = normalizedCaseDetailValues(row, options.mode || "view");
 
     const grouped = new Map();
     values.forEach(item => {
@@ -618,9 +628,10 @@ function caseDynamicDetailsHtml(row, options){
     return sectionsHtml || imagesHtml ? `<div class="case-dynamic-details v604-dynamic-only-details">${sectionsHtml}${imagesHtml}</div>` : "";
 }
 window.sona3CaseDynamicDetailsHtml = caseDynamicDetailsHtml;
+window.sona3CasePrintDetailsHtml = function(row){ return caseDynamicDetailsHtml(row,{mode:"print"}); };
 
 function recentCaseDetailsHtml(row){
-    const values = normalizedCaseDetailValues(row);
+    const values = normalizedCaseDetailValues(row, "view");
     const grouped = new Map();
     values.forEach(item => {
         const key = String(item.sectionKey || item.sectionTitle || "other");
