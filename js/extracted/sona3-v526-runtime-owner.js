@@ -93,18 +93,25 @@
   }
 
   function showLoader(message){
+    if(window.SONA3_LEGACY_UI && typeof window.SONA3_LEGACY_UI.showLoader === "function"){
+      return window.SONA3_LEGACY_UI.showLoader(message || "جاري التحميل...");
+    }
     var loader = $("globalLoader");
     var text = $("globalLoaderText");
     if(text) text.textContent = message || "جاري التحميل...";
     if(loader) loader.style.display = "flex";
+    return null;
   }
 
   function hideLoader(){
-    if(window.SONA3_LEGACY_UI && typeof window.SONA3_LEGACY_UI.hideLoader === "function" && arguments.length){
+    if(window.SONA3_LEGACY_UI && typeof window.SONA3_LEGACY_UI.hideLoader === "function"){
       return window.SONA3_LEGACY_UI.hideLoader.apply(null, arguments);
     }
     var loader = $("globalLoader");
     if(loader) loader.style.display = "none";
+    var soft = $("softLoadingBar");
+    if(soft) soft.classList.remove("open");
+    return true;
   }
 
   function showPermissionDenied(message){
@@ -354,10 +361,33 @@
     applyVersionLabels();
     document.documentElement.classList.remove("sona3-prehide-add-form");
     window.switchTabs && window.switchTabs();
-    if(window.SONA3_V068_SUPABASE_AUTH_BRIDGE && typeof window.SONA3_V068_SUPABASE_AUTH_BRIDGE.initApp === "function"){
-      window.SONA3_V068_SUPABASE_AUTH_BRIDGE.initApp();
-    }else if(window.SONA3_BOOTSTRAP && typeof window.SONA3_BOOTSTRAP.initApp === "function"){
-      window.SONA3_BOOTSTRAP.initApp();
+    var initPromise = null;
+    try{
+      if(window.SONA3_LOADING_DEBUG) window.SONA3_LOADING_DEBUG.log("runtime.boot.start", {readyState:document.readyState});
+      if(window.SONA3_V068_SUPABASE_AUTH_BRIDGE && typeof window.SONA3_V068_SUPABASE_AUTH_BRIDGE.initApp === "function"){
+        initPromise = window.SONA3_V068_SUPABASE_AUTH_BRIDGE.initApp();
+      }else if(window.SONA3_BOOTSTRAP && typeof window.SONA3_BOOTSTRAP.initApp === "function"){
+        initPromise = window.SONA3_BOOTSTRAP.initApp();
+      }
+      Promise.resolve(initPromise).then(function(){
+        if(window.SONA3_LOADING_DEBUG) window.SONA3_LOADING_DEBUG.log("runtime.boot.resolved", {});
+      }).catch(function(error){
+        if(window.SONA3_LOADING_DEBUG) window.SONA3_LOADING_DEBUG.log("runtime.boot.rejected", error, "error");
+        console.error("Application initialization failed", error);
+        if(window.SONA3_LEGACY_UI && typeof window.SONA3_LEGACY_UI.releaseStartupLoaders === "function"){
+          window.SONA3_LEGACY_UI.releaseStartupLoaders("runtime.boot.catch");
+        }else hideLoader();
+        var mainVisible = $("mainApp") && $("mainApp").style.display !== "none";
+        if(!mainVisible && typeof window.showLogin === "function") window.showLogin();
+        if(typeof window.showToast === "function") window.showToast("تعذر استكمال تهيئة التطبيق. أعد المحاولة.", "error", 6000);
+      }).finally(function(){
+        if(window.SONA3_LOADING_DEBUG) window.SONA3_LOADING_DEBUG.log("runtime.boot.settled", {});
+      });
+    }catch(error){
+      if(window.SONA3_LOADING_DEBUG) window.SONA3_LOADING_DEBUG.log("runtime.boot.sync-error", error, "error");
+      if(window.SONA3_LEGACY_UI && typeof window.SONA3_LEGACY_UI.releaseStartupLoaders === "function") window.SONA3_LEGACY_UI.releaseStartupLoaders("runtime.boot.sync-error");
+      else hideLoader();
+      if(typeof window.showLogin === "function") window.showLogin();
     }
   }
 

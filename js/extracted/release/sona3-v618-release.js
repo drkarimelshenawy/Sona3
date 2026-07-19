@@ -3,7 +3,7 @@
   "use strict";
   if(window.__SONA3_V618_RELEASE__) return;
   window.__SONA3_V618_RELEASE__=true;
-  var VERSION="v6.1.8",BUILD="v618-20260719";
+  var VERSION="v6.1.8",BUILD="v618-20260719-loader-hf1";
   function safe(fn){try{return fn();}catch(_){return undefined;}}
   function applyVersion(){
     window.__SONA3_APP_VERSION__=VERSION;window.__SONA3_RUNTIME_VERSION__=VERSION;window.__SONA3_APP_VERSION_LABEL__="الإصدار "+VERSION;window.__SONA3_BUILD_TAG__=BUILD;

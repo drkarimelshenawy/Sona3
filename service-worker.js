@@ -1,8 +1,8 @@
 /* Sona3 V6.1.8 — verified app-shell service worker. */
 const SONA3_APP_VERSION = "v6.1.8";
-const SONA3_SW_VERSION = "sona3-v618-20260719";
+const SONA3_SW_VERSION = "sona3-v618-20260719-loader-hf1";
 const SONA3_STATIC_CACHE = `${SONA3_SW_VERSION}-static`;
-const CACHE_READY_PATH = "/__sona3_v618_cache_ready__";
+const CACHE_READY_PATH = "/__sona3_v618_loader_hf1_cache_ready__";
 
 // لا يُفعّل البناء إذا غاب أي ملف من هذه القائمة. وهي كل الملفات التي يعتمد
 // عليها index.html لتشغيل واجهة سليمة، وليس مجرد HTML منفردًا.

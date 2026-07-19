@@ -89,108 +89,194 @@ function hideSoftLoading(){
     }
 }
 
+const SONA3_LOADING_DEBUG = window.SONA3_LOADING_DEBUG || (function(){
+    const entries = [];
+    const MAX_ENTRIES = 400;
+    function normalizeDetail(detail){
+        if(detail == null) return {};
+        if(detail instanceof Error){
+            return {name:detail.name || "Error",message:detail.message || String(detail),code:detail.code || "",stack:detail.stack || ""};
+        }
+        if(typeof detail === "object"){
+            try{ return JSON.parse(JSON.stringify(detail)); }catch(_){ return {value:String(detail)}; }
+        }
+        return {value:String(detail)};
+    }
+    function log(stage, detail, level){
+        const entry = {at:new Date().toISOString(),ms:Date.now(),stage:String(stage || "unknown"),detail:normalizeDetail(detail)};
+        entries.push(entry);
+        if(entries.length > MAX_ENTRIES) entries.splice(0, entries.length - MAX_ENTRIES);
+        const method = level === "error" ? "error" : level === "warn" ? "warn" : "info";
+        try{ console[method]("[SONA3:LOADING]", entry.stage, entry.detail); }catch(_){ }
+        try{ document.dispatchEvent(new CustomEvent("sona3:loading-debug", {detail:entry})); }catch(_){ }
+        return entry;
+    }
+    function getEntries(){ return entries.slice(); }
+    function clear(){ entries.length = 0; }
+    function exportText(){ return entries.map(function(entry){ return entry.at + " | " + entry.stage + " | " + JSON.stringify(entry.detail); }).join("\n"); }
+    function timeoutError(label, ms){
+        const error = new Error("انتهت مهلة " + (label || "العملية") + " بعد " + Math.round(ms / 1000) + " ثانية");
+        error.name = "TimeoutError";
+        error.code = "SONA3_TIMEOUT";
+        error.stage = label || "operation";
+        error.timeoutMs = ms;
+        return error;
+    }
+    function withTimeout(promise, ms, label, onTimeout){
+        const timeoutMs = Math.max(1000, Number(ms) || 20000);
+        let timer = null;
+        return Promise.race([
+            Promise.resolve(promise),
+            new Promise(function(_, reject){
+                timer = window.setTimeout(function(){
+                    const error = timeoutError(label, timeoutMs);
+                    log("timeout", {label:label || "operation",timeoutMs:timeoutMs}, "warn");
+                    try{ if(typeof onTimeout === "function") onTimeout(error); }catch(_){ }
+                    reject(error);
+                }, timeoutMs);
+            })
+        ]).finally(function(){ if(timer) window.clearTimeout(timer); });
+    }
+    return {log:log,getEntries:getEntries,clear:clear,exportText:exportText,withTimeout:withTimeout,timeoutError:timeoutError};
+})();
+window.SONA3_LOADING_DEBUG = SONA3_LOADING_DEBUG;
+window.sona3GetLoadingDebug = function(){ return SONA3_LOADING_DEBUG.getEntries(); };
+window.sona3ExportLoadingDebug = function(){ return SONA3_LOADING_DEBUG.exportText(); };
+
 const SONA3_LOADER_MANAGER = window.SONA3_LOADER_MANAGER || {
     seq: 0,
     active: new Map(),
-    current: null
+    current: null,
+    watchdogs: new Map()
 };
+if(!(SONA3_LOADER_MANAGER.active instanceof Map)) SONA3_LOADER_MANAGER.active = new Map();
+if(!(SONA3_LOADER_MANAGER.watchdogs instanceof Map)) SONA3_LOADER_MANAGER.watchdogs = new Map();
 window.SONA3_LOADER_MANAGER = SONA3_LOADER_MANAGER;
 
-function legacyShowLoader(message){
-    const msg = message || "⏳ جاري التحميل...";
-    const token = "sona3-loader-" + (++SONA3_LOADER_MANAGER.seq);
-    SONA3_LOADER_MANAGER.active.set(token, { message: msg, at: Date.now() });
-    SONA3_LOADER_MANAGER.current = token;
-    const loader = document.getElementById("globalLoader");
-    const text = document.getElementById("globalLoaderText");
-    const subText = document.getElementById("globalLoaderSubText");
-    const isLogin = /تسجيل الدخول/.test(msg);
-
-    if(shouldUseBlockingLoader(msg)){
-        hideSoftLoading();
-        if(text){
-            text.textContent = isLogin ? "جاري تسجيل الدخول..." : msg;
-        }
-        if(subText){
-            subText.textContent = isLogin ? "جاري مراجعة بيانات وصلاحيات المستخدم." : "يرجى الانتظار لحظات.";
-        }
-        if(loader){
-            loader.setAttribute("data-loader-token", token);
-            loader.classList.toggle("login-auth-loading", isLogin);
-            loader.style.display = "flex";
-        }
-        return token;
-    }
-
-    if(loader){
-        loader.style.display = "none";
-        loader.classList.remove("login-auth-loading");
-    }
-    showSoftLoading(msg);
-    return token;
+function isStartupLoaderMessage(message){
+    return /تسجيل الدخول|استعادة الجلسة|تحميل الحالات|بيانات النظام|أول صفحة|تهيئة التطبيق|تشغيل التطبيق/i.test(String(message || ""));
 }
 
-function legacyHideLoader(token){
-    if(token && SONA3_LOADER_MANAGER.active.has(token)){
-        SONA3_LOADER_MANAGER.active.delete(token);
-    }else if(!token){
-        SONA3_LOADER_MANAGER.active.clear();
-    }else{
-        return;
-    }
-
-    const last = Array.from(SONA3_LOADER_MANAGER.active.entries()).pop();
-    if(last){
-        SONA3_LOADER_MANAGER.current = last[0];
-        const state = last[1] || {};
-        const loader = document.getElementById("globalLoader");
-        const text = document.getElementById("globalLoaderText");
-        const subText = document.getElementById("globalLoaderSubText");
-        if(loader && loader.style.display !== "none"){
-            loader.setAttribute("data-loader-token", last[0]);
-            if(text) text.textContent = state.message || "جاري التحميل...";
-            if(subText) subText.textContent = "يرجى الانتظار لحظات.";
-            return;
-        }
-        if(state.message) showSoftLoading(state.message);
-        return;
-    }
-    SONA3_LOADER_MANAGER.current = null;
+function resetLoaderDom(){
     const loader = document.getElementById("globalLoader");
     const text = document.getElementById("globalLoaderText");
     const subText = document.getElementById("globalLoaderSubText");
-
     if(loader){
         loader.removeAttribute("data-loader-token");
         loader.style.display = "none";
         loader.classList.remove("login-auth-loading");
     }
-
-    if(text){
-        text.textContent = "جاري التحميل...";
-    }
-    if(subText){
-        subText.textContent = "يرجى الانتظار لحظات.";
-    }
-
+    if(text) text.textContent = "جاري التحميل...";
+    if(subText) subText.textContent = "يرجى الانتظار لحظات.";
     hideSoftLoading();
+}
+
+function clearLoaderWatchdog(token){
+    const timer = SONA3_LOADER_MANAGER.watchdogs.get(token);
+    if(timer) window.clearTimeout(timer);
+    SONA3_LOADER_MANAGER.watchdogs.delete(token);
+}
+
+function renderLoaderState(){
+    const entries = Array.from(SONA3_LOADER_MANAGER.active.entries());
+    const last = entries.length ? entries[entries.length - 1] : null;
+    if(!last){
+        SONA3_LOADER_MANAGER.current = null;
+        resetLoaderDom();
+        return;
+    }
+    const token = last[0];
+    const state = last[1] || {};
+    const msg = state.message || "جاري التحميل...";
+    const blocking = state.blocking !== false;
+    SONA3_LOADER_MANAGER.current = token;
+    const loader = document.getElementById("globalLoader");
+    const text = document.getElementById("globalLoaderText");
+    const subText = document.getElementById("globalLoaderSubText");
+    if(blocking){
+        hideSoftLoading();
+        if(text) text.textContent = /تسجيل الدخول/.test(msg) ? "جاري تسجيل الدخول..." : msg;
+        if(subText) subText.textContent = /تسجيل الدخول/.test(msg) ? "جاري مراجعة بيانات وصلاحيات المستخدم." : "يرجى الانتظار لحظات.";
+        if(loader){
+            loader.setAttribute("data-loader-token", token);
+            loader.classList.toggle("login-auth-loading", /تسجيل الدخول/.test(msg));
+            loader.style.display = "flex";
+        }
+    }else{
+        if(loader){ loader.style.display = "none"; loader.classList.remove("login-auth-loading"); }
+        showSoftLoading(msg);
+    }
+}
+
+function forceHideLoaders(reason, startupOnly){
+    const removed = [];
+    Array.from(SONA3_LOADER_MANAGER.active.entries()).forEach(function(entry){
+        const token = entry[0], state = entry[1] || {};
+        if(startupOnly && !isStartupLoaderMessage(state.message)) return;
+        removed.push(token);
+        clearLoaderWatchdog(token);
+        SONA3_LOADER_MANAGER.active.delete(token);
+    });
+    renderLoaderState();
+    SONA3_LOADING_DEBUG.log("loader.force-hide", {reason:reason || "unspecified",startupOnly:!!startupOnly,removed:removed});
+    return removed.length;
+}
+
+function legacyShowLoader(message){
+    const msg = message || "⏳ جاري التحميل...";
+    const token = "sona3-loader-" + (++SONA3_LOADER_MANAGER.seq);
+    const blocking = shouldUseBlockingLoader(msg) || isStartupLoaderMessage(msg);
+    const state = {message:msg,at:Date.now(),blocking:blocking,startup:isStartupLoaderMessage(msg)};
+    SONA3_LOADER_MANAGER.active.set(token, state);
+    renderLoaderState();
+    SONA3_LOADING_DEBUG.log("loader.show", {token:token,message:msg,blocking:blocking,activeCount:SONA3_LOADER_MANAGER.active.size});
+
+    if(state.startup){
+        const watchdogMs = Math.max(15000, Number((window.SONA3_CONFIG || {}).startupLoaderWatchdogMs) || 45000);
+        const timer = window.setTimeout(function(){
+            if(!SONA3_LOADER_MANAGER.active.has(token)) return;
+            SONA3_LOADING_DEBUG.log("loader.watchdog-expired", {token:token,message:msg,watchdogMs:watchdogMs}, "warn");
+            SONA3_LOADER_MANAGER.active.delete(token);
+            clearLoaderWatchdog(token);
+            renderLoaderState();
+            try{ document.dispatchEvent(new CustomEvent("sona3:startup-loader-timeout", {detail:{token:token,message:msg,watchdogMs:watchdogMs}})); }catch(_){ }
+            if(typeof window.showToast === "function") window.showToast("استغرق تحميل البيانات وقتًا أطول من المتوقع. تم فتح النظام ويمكن إعادة المحاولة.", "warning", 6000);
+        }, watchdogMs);
+        SONA3_LOADER_MANAGER.watchdogs.set(token, timer);
+    }
+    return token;
+}
+
+function legacyHideLoader(token, reason){
+    if(token){
+        if(!SONA3_LOADER_MANAGER.active.has(token)){
+            SONA3_LOADING_DEBUG.log("loader.hide-miss", {token:token,reason:reason || "",activeCount:SONA3_LOADER_MANAGER.active.size}, "warn");
+            return false;
+        }
+        clearLoaderWatchdog(token);
+        SONA3_LOADER_MANAGER.active.delete(token);
+    }else{
+        Array.from(SONA3_LOADER_MANAGER.active.keys()).forEach(clearLoaderWatchdog);
+        SONA3_LOADER_MANAGER.active.clear();
+    }
+    renderLoaderState();
+    SONA3_LOADING_DEBUG.log("loader.hide", {token:token || "all",reason:reason || "",activeCount:SONA3_LOADER_MANAGER.active.size});
+    return true;
 }
 
 function runWithLoader(message, task, delay){
     const token = legacyShowLoader(message || "⏳ جاري تنفيذ العملية...");
-
-    setTimeout(function(){
-        try{
-            if(typeof task === "function"){
-                task();
-            }
-        }catch(err){
-            console.warn("تعذر تنفيذ العملية");
-            legacyShowToast((err && err.message) ? err.message : "حدث خطأ أثناء تنفيذ العملية", "error", 4500);
-        }finally{
-            legacyHideLoader(token);
-        }
-    }, typeof delay === "number" ? delay : 80);
+    return new Promise(function(resolve){
+        window.setTimeout(resolve, typeof delay === "number" ? delay : 80);
+    }).then(function(){
+        return typeof task === "function" ? task() : undefined;
+    }).catch(function(err){
+        console.warn("تعذر تنفيذ العملية", err);
+        legacyShowToast((err && err.message) ? err.message : "حدث خطأ أثناء تنفيذ العملية", "error", 4500);
+        throw err;
+    }).finally(function(){
+        legacyHideLoader(token, "runWithLoader.finally");
+    });
 }
 
 function legacyShowToast(message,type="success",duration=3000){
@@ -216,6 +302,8 @@ function legacyShowToast(message,type="success",duration=3000){
 window.SONA3_LEGACY_UI = Object.assign(window.SONA3_LEGACY_UI || {}, {
     showLoader: legacyShowLoader,
     hideLoader: legacyHideLoader,
+    forceHide: function(reason){ return forceHideLoaders(reason, false); },
+    releaseStartupLoaders: function(reason){ return forceHideLoaders(reason, true); },
     showToast: legacyShowToast
 });
 

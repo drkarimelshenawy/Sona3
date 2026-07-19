@@ -91,29 +91,45 @@ async function legacyLogin(){
 }
 
 async function initApp(){
-    await loadSettings();
+    const debug = window.SONA3_LOADING_DEBUG;
+    const withTimeout = debug && typeof debug.withTimeout === "function"
+        ? function(promise,ms,label){ return debug.withTimeout(promise,ms,"legacy-auth."+label); }
+        : function(promise){ return Promise.resolve(promise); };
+    try{
+        if(debug) debug.log("legacy-auth.init.start",{});
+        await withTimeout(loadSettings(),20000,"settings");
 
-    const loginEnabled = toBool(getSetting("loginEnabled","TRUE"));
+        const loginEnabled = toBool(getSetting("loginEnabled","TRUE"));
 
-    if(!loginEnabled){
-        console.warn("Unsafe guest super-admin mode was blocked in v540.");
-        if(typeof showToast === "function"){
-            showToast("تم منع فتح النظام بدون تسجيل دخول. فعّل Supabase Auth أو أعد إعداد loginEnabled.", "error", 8000);
+        if(!loginEnabled){
+            console.warn("Unsafe guest super-admin mode was blocked in v540.");
+            if(typeof showToast === "function"){
+                showToast("تم منع فتح النظام بدون تسجيل دخول. فعّل Supabase Auth أو أعد إعداد loginEnabled.", "error", 8000);
+            }
+            showLogin();
+            return;
         }
-        showLogin();
-        return;
-    }
 
-    const savedUser = getSavedUser();
+        const savedUser = getSavedUser();
 
-    if(savedUser && savedUser.username){
-        currentUser = savedUser;
-        try{ window.currentUser = currentUser; }catch(_){}
-        legacyShowApp();
-        await loadCSV(true);
-        await loadRegions();
-    }else{
+        if(savedUser && savedUser.username){
+            currentUser = savedUser;
+            try{ window.currentUser = currentUser; }catch(_){}
+            legacyShowApp();
+            await withTimeout(loadCSV(true),35000,"cases");
+            await withTimeout(loadRegions(),20000,"regions");
+        }else{
+            showLogin();
+        }
+    }catch(error){
+        if(debug) debug.log("legacy-auth.init.failure",error,"error");
+        console.error("Legacy application initialization failed",error);
+        if(typeof showToast === "function") showToast("تعذر استكمال تهيئة التطبيق. أعد المحاولة.","error",6000);
         showLogin();
+    }finally{
+        if(window.SONA3_LEGACY_UI && typeof window.SONA3_LEGACY_UI.releaseStartupLoaders === "function") window.SONA3_LEGACY_UI.releaseStartupLoaders("legacy-auth.init.finally");
+        else if(typeof hideLoader === "function") hideLoader();
+        if(debug) debug.log("legacy-auth.init.finally",{});
     }
 }
 

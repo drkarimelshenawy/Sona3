@@ -16,6 +16,9 @@
   let refreshInFlight = null;
   let profileRefreshTimer = null;
   let profileRefreshRetryDelay = 30000;
+  const NETWORK_TIMEOUT_MS = Math.max(5000, Number(CONFIG.networkTimeoutMs) || 20000);
+  const SESSION_STAGE_TIMEOUT_MS = Math.max(10000, Number(CONFIG.sessionStageTimeoutMs) || 30000);
+  const CASES_STAGE_TIMEOUT_MS = Math.max(15000, Number(CONFIG.startupStageTimeoutMs) || 35000);
 
   const PERMISSIONS = [
     "canView","canDetailedSearch","canAdd","canEdit","canDelete","canExport","canSettings",
@@ -28,6 +31,41 @@
 
   function safe(fn, fallback){
     try{ return fn(); }catch(_){ return fallback; }
+  }
+
+  function debug(stage, detail, level){
+    if(window.SONA3_LOADING_DEBUG && typeof window.SONA3_LOADING_DEBUG.log === "function"){
+      return window.SONA3_LOADING_DEBUG.log("auth." + stage, detail || {}, level);
+    }
+    try{ console[level === "error" ? "error" : level === "warn" ? "warn" : "info"]("[SONA3:AUTH]", stage, detail || {}); }catch(_){ }
+  }
+
+  function timeoutError(label, ms){
+    if(window.SONA3_LOADING_DEBUG && typeof window.SONA3_LOADING_DEBUG.timeoutError === "function") return window.SONA3_LOADING_DEBUG.timeoutError(label, ms);
+    const error = new Error("انتهت مهلة " + label);
+    error.name = "TimeoutError";
+    error.code = "SONA3_TIMEOUT";
+    error.timeoutMs = ms;
+    return error;
+  }
+
+  function withTimeout(promise, ms, label){
+    if(window.SONA3_LOADING_DEBUG && typeof window.SONA3_LOADING_DEBUG.withTimeout === "function"){
+      return window.SONA3_LOADING_DEBUG.withTimeout(promise, ms, "auth." + label);
+    }
+    let timer = null;
+    return Promise.race([
+      Promise.resolve(promise),
+      new Promise(function(_, reject){ timer = setTimeout(function(){ reject(timeoutError(label, ms)); }, ms); })
+    ]).finally(function(){ if(timer) clearTimeout(timer); });
+  }
+
+  function releaseStartupLoaders(reason){
+    try{
+      if(window.SONA3_LEGACY_UI && typeof window.SONA3_LEGACY_UI.releaseStartupLoaders === "function"){
+        window.SONA3_LEGACY_UI.releaseStartupLoaders(reason || "auth.finally");
+      }
+    }catch(error){ debug("loader-release.failure", error, "warn"); }
   }
 
   function headers(authenticated){
@@ -79,6 +117,9 @@
   function isNetworkError(error){
     const msg = String(error && error.message || error || "").toLowerCase();
     return error instanceof TypeError ||
+      error && error.name === "AbortError" ||
+      error && error.name === "TimeoutError" ||
+      error && error.code === "SONA3_TIMEOUT" ||
       msg.includes("failed to fetch") ||
       msg.includes("network") ||
       msg.includes("load failed") ||
@@ -100,13 +141,19 @@
   async function request(path, options){
     let lastError = null;
     let refreshedAfterAuthError = false;
+    const endpoint = String(path || "").split("?")[0];
     for(let attempt = 0; attempt < 3; attempt++){
+      const controller = typeof AbortController === "function" ? new AbortController() : null;
+      const timeoutId = controller ? setTimeout(function(){ controller.abort(); }, NETWORK_TIMEOUT_MS) : null;
       try{
         if(isAuthenticatedRequest(options)){
           await ensureFreshSession();
           options = withFreshAuthorization(options);
         }
-        const res = await fetch(SUPABASE_URL + path, options || {});
+        const requestOptions = Object.assign({}, options || {});
+        if(controller) requestOptions.signal = controller.signal;
+        debug("request.start", {endpoint:endpoint,attempt:attempt + 1,timeoutMs:NETWORK_TIMEOUT_MS});
+        const res = await fetch(SUPABASE_URL + path, requestOptions);
         const text = await res.text();
         let data = null;
         if(text){
@@ -118,9 +165,12 @@
           err.status = res.status;
           throw err;
         }
+        debug("request.success", {endpoint:endpoint,status:res.status,attempt:attempt + 1});
         return data;
       }catch(error){
+        if(error && error.name === "AbortError") error = timeoutError(endpoint, NETWORK_TIMEOUT_MS);
         lastError = error;
+        debug("request.failure", {endpoint:endpoint,attempt:attempt + 1,message:error && error.message || String(error)}, attempt === 2 ? "error" : "warn");
         if(isAuthenticatedRequest(options) && !refreshedAfterAuthError && isAuthExpiredError(error)){
           refreshedAfterAuthError = true;
           await refreshSession();
@@ -129,10 +179,13 @@
         }
         if(!isNetworkError(error) || attempt === 2) throw error;
         await sleep(450 + attempt * 750);
+      }finally{
+        if(timeoutId) clearTimeout(timeoutId);
       }
     }
     throw lastError || new Error("تعذر الاتصال بالنظام");
   }
+
 
   function savedSession(){
     return safe(function(){ return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); }, null);
@@ -276,8 +329,12 @@
       const strictLoader = window.SONA3_SESSION_MANAGER.refreshContextStrict;
       if(typeof strictLoader === "function"){
         try{
-          const contextUser = await strictLoader();
-          if(contextUser && contextUser.id && contextUser.username && contextUser.roleCode && contextUser.isActive !== false) return contextUser;
+          debug("profile.context.start", {timeoutMs:SESSION_STAGE_TIMEOUT_MS});
+          const contextUser = await withTimeout(strictLoader(), SESSION_STAGE_TIMEOUT_MS, "profile-context");
+          if(contextUser && contextUser.id && contextUser.username && contextUser.roleCode && contextUser.isActive !== false){
+            debug("profile.context.success", {userId:contextUser.id,roleCode:contextUser.roleCode});
+            return contextUser;
+          }
           throw new Error("ملف المستخدم المستعاد غير مكتمل");
         }catch(contextError){
           console.warn("current_app_context unavailable; using compatibility profile loader", contextError && contextError.message || contextError);
@@ -391,53 +448,67 @@
   }
 
   async function supabaseLogin(){
-    const username = document.getElementById("loginUsername").value.trim();
-    const password = document.getElementById("loginPassword").value.trim();
+    const usernameInput = document.getElementById("loginUsername");
+    const passwordInputNode = document.getElementById("loginPassword");
+    const username = usernameInput ? usernameInput.value.trim() : "";
+    const password = passwordInputNode ? passwordInputNode.value.trim() : "";
     const remember = !!(document.getElementById("loginRememberMe") && document.getElementById("loginRememberMe").checked);
     const loginError = document.getElementById("loginError");
+    let authLoaderToken = null;
 
-    loginError.style.display = "none";
-    loginError.textContent = "";
-
+    if(loginError){ loginError.style.display = "none"; loginError.textContent = ""; }
     if(!username || !password){
-      loginError.textContent = "من فضلك أدخل اسم المستخدم وكلمة المرور";
-      loginError.style.display = "block";
+      if(loginError){ loginError.textContent = "من فضلك أدخل اسم المستخدم وكلمة المرور"; loginError.style.display = "block"; }
       return;
     }
 
     try{
+      debug("login.start", {remember:remember});
       if(window.SONA3_AUTH_STORAGE) window.SONA3_AUTH_STORAGE.setRemember(remember, username);
-      if(typeof showLoader === "function") showLoader("جاري تسجيل الدخول...");
-      const session = await request("/auth/v1/token?grant_type=password", {
+      if(typeof showLoader === "function") authLoaderToken = showLoader("جاري تسجيل الدخول...");
+      const session = await withTimeout(request("/auth/v1/token?grant_type=password", {
         method: "POST",
         headers: headers(false),
         body: JSON.stringify({email: emailFor(username), password})
-      });
+      }), SESSION_STAGE_TIMEOUT_MS, "login-token");
       saveSession(session);
-      const user = await loadSupabaseProfile();
+      debug("login.token-ready", {hasAccessToken:!!(session && session.access_token)});
+      const user = await withTimeout(loadSupabaseProfile(), SESSION_STAGE_TIMEOUT_MS, "login-profile");
       setCurrentUser(user);
-      const passwordInput = document.getElementById("loginPassword");
-      if(passwordInput) passwordInput.value = "";
-      if(typeof hideLoader === "function") hideLoader();
+      if(passwordInputNode) passwordInputNode.value = "";
       if(typeof showApp === "function") showApp();
       if(window.SONA3_NAVIGATION_MANAGER && window.SONA3_NAVIGATION_MANAGER.resetToHome) window.SONA3_NAVIGATION_MANAGER.resetToHome();
       if(typeof loadActiveNotifications === "function") setTimeout(function(){ loadActiveNotifications("afterLogin"); }, 250);
+
+      // Authentication loader ends here. Case loading owns a separate correlated loader token.
+      if(authLoaderToken && typeof hideLoader === "function"){
+        hideLoader(authLoaderToken, "auth.login.auth-ready");
+        authLoaderToken = null;
+      }
+
       try{
-        await loadCSV(true);
+        debug("login.cases.start", {timeoutMs:CASES_STAGE_TIMEOUT_MS});
+        await withTimeout(loadCSV(true), CASES_STAGE_TIMEOUT_MS, "login-cases");
+        debug("login.cases.success", {});
       }catch(loadError){
+        debug("login.cases.delayed", loadError, "warn");
         console.warn("Supabase data load after login delayed", loadError);
         if(typeof showToast === "function") showToast("تم تسجيل الدخول. يتم استكمال تحميل البيانات الآن.", "warning", 4500);
-        setTimeout(function(){ try{ loadCSV(true); }catch(_){} }, 1000);
+        setTimeout(function(){ Promise.resolve().then(function(){ return loadCSV(true); }).catch(function(error){ debug("login.cases.retry-failure", error, "warn"); }); }, 1000);
       }
-      try{ await loadRegions(); }catch(_){}
+      try{ await withTimeout(loadRegions(), NETWORK_TIMEOUT_MS, "login-regions"); }catch(error){ debug("login.regions.skipped", error, "warn"); }
+      debug("login.success", {profileReady:!!(user && user.id)});
     }catch(e){
+      debug("login.failure", e, "error");
       clearSession();
       clearCurrentUser();
-      if(typeof hideLoader === "function") hideLoader();
-      loginError.textContent = loginMessage(e);
-      loginError.style.display = "block";
+      if(loginError){ loginError.textContent = loginMessage(e); loginError.style.display = "block"; }
+    }finally{
+      if(authLoaderToken && typeof hideLoader === "function") hideLoader(authLoaderToken, "auth.login.finally");
+      debug("login.finally", {});
     }
   }
+
 
   function scheduleProfileRefresh(delay){
     if(profileRefreshTimer) clearTimeout(profileRefreshTimer);
@@ -462,69 +533,90 @@
   }
 
   async function supabaseInitApp(){
-    if(window.SONA3_AUTH_STORAGE) window.SONA3_AUTH_STORAGE.prepareStartup();
-    safe(function(){ appSettings = appSettings || {}; });
-    if(typeof loadSettings === "function"){
-      try{ await loadSettings(); }catch(_){}
-    }
-    safe(function(){ if(typeof applyDesignSettings === "function") applyDesignSettings(); });
+    const startedAt = Date.now();
+    debug("init.start", {hasStoredSession:!!savedSession()});
+    try{
+      if(window.SONA3_AUTH_STORAGE) window.SONA3_AUTH_STORAGE.prepareStartup();
+      safe(function(){ appSettings = appSettings || {}; });
+      if(typeof loadSettings === "function"){
+        try{ await withTimeout(loadSettings(), NETWORK_TIMEOUT_MS, "settings"); }
+        catch(error){ debug("init.settings.skipped", error, "warn"); }
+      }
+      safe(function(){ if(typeof applyDesignSettings === "function") applyDesignSettings(); });
 
-    const session = savedSession();
-    if(session && session.access_token){
-      try{
-        if(typeof showToast === "function") showToast("جاري استعادة الجلسة في الخلفية…", "info", 2200);
-        await ensureFreshSession();
-        const user = await loadSupabaseProfile();
-        setCurrentUser(user);
-        if(typeof showApp === "function") showApp();
-        if(typeof loadActiveNotifications === "function") setTimeout(function(){ loadActiveNotifications("afterLogin"); }, 250);
+      const session = savedSession();
+      if(session && session.access_token){
         try{
-          await loadCSV(true);
-        }catch(loadError){
-          console.warn("Supabase data load after session restore delayed", loadError);
-          if(typeof showToast === "function") showToast("تم فتح النظام. يتم استكمال تحميل البيانات الآن.", "warning", 4500);
-          setTimeout(function(){ try{ loadCSV(true); }catch(_){} }, 1000);
-        }
-        try{ await loadRegions(); }catch(_){}
-        return;
-      }catch(e){
-        const currentSession = savedSession();
-        const cachedUser = cachedUserForSession(currentSession);
-        if(isNetworkError(e) && cachedUser){
-          setCurrentUser(cachedUser);
+          if(typeof showToast === "function") showToast("جاري استعادة الجلسة في الخلفية…", "info", 2200);
+          debug("init.session-refresh.start", {});
+          await withTimeout(ensureFreshSession(), SESSION_STAGE_TIMEOUT_MS, "session-refresh");
+          const user = await withTimeout(loadSupabaseProfile(), SESSION_STAGE_TIMEOUT_MS, "session-profile");
+          setCurrentUser(user);
           if(typeof showApp === "function") showApp();
-          if(typeof showToast === "function") showToast("الاتصال ضعيف؛ سيتم تحديث الجلسة والبيانات تلقائيًا.","warning",4500);
-          scheduleProfileRefresh(30000);
-          return;
-        }
-        if(isAuthExpiredError(e)){
+          if(typeof loadActiveNotifications === "function") setTimeout(function(){ loadActiveNotifications("afterLogin"); }, 250);
           try{
-            await refreshSession();
-            return supabaseInitApp();
-          }catch(refreshError){
-            if(isNetworkError(refreshError) && cachedUser){
-              setCurrentUser(cachedUser);
-              if(typeof showApp === "function") showApp();
-              scheduleProfileRefresh(30000);
-              return;
-            }
-            if(isTerminalSessionError(refreshError)){
-              clearSession();
-              clearCurrentUser();
-            }
+            debug("init.cases.start", {timeoutMs:CASES_STAGE_TIMEOUT_MS});
+            await withTimeout(loadCSV(true), CASES_STAGE_TIMEOUT_MS, "session-cases");
+            debug("init.cases.success", {});
+          }catch(loadError){
+            debug("init.cases.delayed", loadError, "warn");
+            console.warn("Supabase data load after session restore delayed", loadError);
+            if(typeof showToast === "function") showToast("تم فتح النظام. يتم استكمال تحميل البيانات الآن.", "warning", 4500);
+            setTimeout(function(){ Promise.resolve().then(function(){ return loadCSV(true); }).catch(function(error){ debug("init.cases.retry-failure", error, "warn"); }); }, 1000);
           }
-        }else if(cachedUser){
-          setCurrentUser(cachedUser);
-          if(typeof showApp === "function") showApp();
-          scheduleProfileRefresh(30000);
+          try{ await withTimeout(loadRegions(), NETWORK_TIMEOUT_MS, "session-regions"); }catch(error){ debug("init.regions.skipped", error, "warn"); }
+          debug("init.success", {userId:user && user.id,durationMs:Date.now()-startedAt});
           return;
+        }catch(e){
+          debug("init.session.failure", e, "warn");
+          const currentSession = savedSession();
+          const cachedUser = cachedUserForSession(currentSession);
+          if(isNetworkError(e) && cachedUser){
+            setCurrentUser(cachedUser);
+            if(typeof showApp === "function") showApp();
+            if(typeof showToast === "function") showToast("الاتصال ضعيف؛ سيتم تحديث الجلسة والبيانات تلقائيًا.","warning",4500);
+            scheduleProfileRefresh(30000);
+            return;
+          }
+          if(isAuthExpiredError(e)){
+            try{
+              await withTimeout(refreshSession(), SESSION_STAGE_TIMEOUT_MS, "refresh-after-expiry");
+              return await supabaseInitApp();
+            }catch(refreshError){
+              debug("init.refresh.failure", refreshError, "warn");
+              if(isNetworkError(refreshError) && cachedUser){
+                setCurrentUser(cachedUser);
+                if(typeof showApp === "function") showApp();
+                scheduleProfileRefresh(30000);
+                return;
+              }
+              if(isTerminalSessionError(refreshError)){
+                clearSession();
+                clearCurrentUser();
+              }
+            }
+          }else if(cachedUser){
+            setCurrentUser(cachedUser);
+            if(typeof showApp === "function") showApp();
+            scheduleProfileRefresh(30000);
+            return;
+          }
         }
       }
-    }
 
-    if(typeof showLogin === "function") showLogin();
-    if(window.SONA3_NAVIGATION_MANAGER && window.SONA3_NAVIGATION_MANAGER.setLoginRoute) window.SONA3_NAVIGATION_MANAGER.setLoginRoute();
+      if(typeof showLogin === "function") showLogin();
+      if(window.SONA3_NAVIGATION_MANAGER && window.SONA3_NAVIGATION_MANAGER.setLoginRoute) window.SONA3_NAVIGATION_MANAGER.setLoginRoute();
+      debug("init.login-shown", {durationMs:Date.now()-startedAt});
+    }catch(error){
+      debug("init.unexpected-failure", error, "error");
+      if(typeof showLogin === "function") showLogin();
+      throw error;
+    }finally{
+      releaseStartupLoaders("auth.init.finally");
+      debug("init.finally", {durationMs:Date.now()-startedAt});
+    }
   }
+
 
   function supabaseLogout(){
     clearSession();

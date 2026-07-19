@@ -6,6 +6,7 @@
   var CONFIG = window.SONA3_CONFIG || {};
   var SESSION_KEY = "sona3_v067_supabase_session";
   var USER_KEY = "currentUser";
+  var NETWORK_TIMEOUT_MS = Math.max(5000, Number(CONFIG.networkTimeoutMs) || 20000);
   var FALLBACKS = {
     // الصلاحيات الدقيقة لا ترث canExport العامة. الأسماء القديمة أدناه
     // توافقية فقط لحسابات تم حفظها قبل توحيد المفاتيح.
@@ -19,6 +20,16 @@
   };
 
   function safeParse(value){ try{return JSON.parse(value || "null");}catch(_){return null;} }
+
+  function debug(stage, detail, level){
+    if(window.SONA3_LOADING_DEBUG && typeof window.SONA3_LOADING_DEBUG.log === "function") return window.SONA3_LOADING_DEBUG.log("session."+stage,detail||{},level);
+    try{ console[level === "error" ? "error" : level === "warn" ? "warn" : "info"]("[SONA3:SESSION]",stage,detail||{}); }catch(_){ }
+  }
+  function timeoutError(label){
+    var error=new Error("انتهت مهلة "+label);
+    error.name="TimeoutError";error.code="SONA3_TIMEOUT";error.timeoutMs=NETWORK_TIMEOUT_MS;
+    return error;
+  }
   function bool(value){ return value === true || String(value || "").toLowerCase() === "true" || String(value) === "1"; }
   function roleOf(user){ return String(user && (user.roleCode || user.role) || "").trim().toLowerCase().replace(/[\s-]+/g,"_"); }
   function isSuper(user){ var role=roleOf(user); return role === "super_admin" || role === "superadmin" || role === "owner" || role === "system_owner"; }
@@ -95,24 +106,43 @@
     return user;
   }
   async function refreshContextStrict(){
+    var startedAt=Date.now();
+    debug("context.refresh.start",{});
     var session = getSession();
     if(!session || !session.access_token) throw new Error("جلسة الدخول غير صالحة");
     async function fetchContext(rpcName){
-      var response = await fetch(CONFIG.supabaseUrl + "/rest/v1/rpc/" + rpcName, {
-        method:"POST",
-        headers:{
-          apikey:CONFIG.supabaseAnonKey,
-          Authorization:"Bearer " + session.access_token,
-          "Content-Type":"application/json"
-        },
-        body:"{}",
-        cache:"no-store"
-      });
-      var text = await response.text();
-      var data = null;
-      try{ data = text ? JSON.parse(text) : null; }catch(_){ data = null; }
-      if(!response.ok || !data) throw new Error(data && (data.message || data.error) || "تعذر تحديث جلسة المستخدم");
-      return data;
+      var controller=typeof AbortController === "function" ? new AbortController() : null;
+      var timer=controller ? setTimeout(function(){controller.abort();},NETWORK_TIMEOUT_MS) : null;
+      try{
+        debug("context.request.start",{rpcName:rpcName,timeoutMs:NETWORK_TIMEOUT_MS});
+        var response = await fetch(CONFIG.supabaseUrl + "/rest/v1/rpc/" + rpcName, {
+          method:"POST",
+          headers:{
+            apikey:CONFIG.supabaseAnonKey,
+            Authorization:"Bearer " + session.access_token,
+            "Content-Type":"application/json"
+          },
+          body:"{}",
+          cache:"no-store",
+          signal:controller ? controller.signal : undefined
+        });
+        var text = await response.text();
+        var data = null;
+        try{ data = text ? JSON.parse(text) : null; }catch(_){ data = null; }
+        if(!response.ok || !data){
+          var failure=new Error(data && (data.message || data.error) || "تعذر تحديث جلسة المستخدم");
+          failure.status=response.status;
+          throw failure;
+        }
+        debug("context.request.success",{rpcName:rpcName,status:response.status});
+        return data;
+      }catch(error){
+        if(error && error.name === "AbortError") error=timeoutError("تحديث جلسة المستخدم");
+        debug("context.request.failure",{rpcName:rpcName,message:error && error.message || String(error)},"warn");
+        throw error;
+      }finally{
+        if(timer) clearTimeout(timer);
+      }
     }
     var data;
     try{ data = await fetchContext("current_app_context_v612"); }
@@ -135,6 +165,7 @@
       String(previous.allowedRegions || "") !== String(user.allowedRegions || "");
     saveUser(user, !changed);
     if(changed) document.dispatchEvent(new CustomEvent("sona3:session-ready", {detail:{user:user, context:data}}));
+    debug("context.refresh.success",{userId:user.id,roleCode:user.roleCode,changed:changed,durationMs:Date.now()-startedAt});
     return user;
   }
 

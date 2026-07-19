@@ -5,7 +5,7 @@
   window.__SONA3_V616_RELEASE__ = true;
 
   var VERSION = "v6.1.8";
-  var BUILD = "v618-20260719";
+  var BUILD = "v618-20260719-loader-hf1";
   var STORE_KEY = "sona3.medicalServices.v083";
   var MEDICAL_LOAD_KEY = "sona3.medical.v616.lastLoaded";
   var PRELOAD_PREFIX = "sona3.fullLoad.v616.";

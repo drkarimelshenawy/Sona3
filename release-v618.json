@@ -1,13 +1,16 @@
 {
   "version": "v6.1.8",
   "release": "v6.1.8",
-  "build": "v618-20260719",
-  "cache_build_key": "sona3-v618-20260719",
+  "build": "v618-20260719-loader-hf1",
+  "cache_build_key": "sona3-v618-20260719-loader-hf1",
   "worker_url": "https://sona3-images-worker-test.dr-karimelshenawy.workers.dev",
   "notes": [
     "Canonical case form across add, edit, view and print",
     "Protected fixed/computed fields and controlled dynamic fields in Developer Mode",
     "Scoped mobile duplex-print overflow fix with unchanged print ordering and PDF dimensions",
-    "Existing case_images and R2 image workflow unchanged"
+    "Loading/session lifecycle debug logging with correlated loader tokens",
+    "Abortable timeouts for Supabase reads, session context and private image signing",
+    "R2 sign-batch timeout falls back to placeholders; image upload/delete and case_images remain unchanged",
+    "Startup loader always released through finally/watchdog without changing permissions or data logic"
   ]
 }

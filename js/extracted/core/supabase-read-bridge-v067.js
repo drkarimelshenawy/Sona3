@@ -20,13 +20,46 @@
   let cacheTime = 0;
   let loadingPromise = null;
   let loadingStartedAt = 0;
+  let loadingSequence = 0;
+  let activeLoadingId = 0;
+  let sessionScopeEpoch = 0;
   let regionsById = {};
+  const NETWORK_TIMEOUT_MS = Math.max(5000, Number(CONFIG.networkTimeoutMs) || 20000);
+  const STARTUP_STAGE_TIMEOUT_MS = Math.max(10000, Number(CONFIG.startupStageTimeoutMs) || 35000);
+  const IMAGE_SIGN_TIMEOUT_MS = Math.max(3000, Number(CONFIG.imageSignTimeoutMs) || 8000);
   let caseFieldsById = null;
   let caseFieldsByKey = null;
   let caseSectionsById = null;
 
   function safe(fn, fallback){
     try{ return fn(); }catch(_){ return fallback; }
+  }
+
+  function debug(stage, detail, level){
+    if(window.SONA3_LOADING_DEBUG && typeof window.SONA3_LOADING_DEBUG.log === "function"){
+      return window.SONA3_LOADING_DEBUG.log("cases." + stage, detail || {}, level);
+    }
+    try{ console[level === "error" ? "error" : level === "warn" ? "warn" : "info"]("[SONA3:CASES]", stage, detail || {}); }catch(_){ }
+  }
+
+  function timeoutError(label, ms){
+    if(window.SONA3_LOADING_DEBUG && typeof window.SONA3_LOADING_DEBUG.timeoutError === "function") return window.SONA3_LOADING_DEBUG.timeoutError(label, ms);
+    const error = new Error("انتهت مهلة " + label);
+    error.name = "TimeoutError";
+    error.code = "SONA3_TIMEOUT";
+    error.timeoutMs = ms;
+    return error;
+  }
+
+  function withTimeout(promise, ms, label){
+    if(window.SONA3_LOADING_DEBUG && typeof window.SONA3_LOADING_DEBUG.withTimeout === "function"){
+      return window.SONA3_LOADING_DEBUG.withTimeout(promise, ms, "cases." + label);
+    }
+    let timer = null;
+    return Promise.race([
+      Promise.resolve(promise),
+      new Promise(function(_, reject){ timer = setTimeout(function(){ reject(timeoutError(label, ms)); }, ms); })
+    ]).finally(function(){ if(timer) clearTimeout(timer); });
   }
 
   function toast(message, type, ms){
@@ -68,6 +101,9 @@
   function isNetworkError(error){
     const msg = String(error && error.message || error || "").toLowerCase();
     return error instanceof TypeError ||
+      error && error.name === "AbortError" ||
+      error && error.name === "TimeoutError" ||
+      error && error.code === "SONA3_TIMEOUT" ||
       msg.includes("failed to fetch") ||
       msg.includes("network") ||
       msg.includes("load failed") ||
@@ -77,9 +113,15 @@
 
 	  async function request(path, options){
 	    let lastError = null;
+        const endpoint = String(path || "").split("?")[0];
 	    for(let attempt = 0; attempt < 3; attempt++){
+          const controller = typeof AbortController === "function" ? new AbortController() : null;
+          const timeoutId = controller ? setTimeout(function(){ controller.abort(); }, NETWORK_TIMEOUT_MS) : null;
 	      try{
-	        const res = await fetch(SUPABASE_URL + path, options || {});
+            const requestOptions = Object.assign({}, options || {});
+            if(controller) requestOptions.signal = controller.signal;
+            debug("request.start", {endpoint:endpoint,attempt:attempt + 1,timeoutMs:NETWORK_TIMEOUT_MS});
+	        const res = await fetch(SUPABASE_URL + path, requestOptions);
 	        const text = await res.text();
 	        let data = null;
 	        if(text){
@@ -87,13 +129,20 @@
 	        }
 	        if(!res.ok){
 	          const msg = data && (data.message || data.error_description || data.error) || "تعذر الاتصال بالنظام";
-	          throw new Error(msg);
+              const failure = new Error(msg);
+              failure.status = res.status;
+	          throw failure;
 	        }
+            debug("request.success", {endpoint:endpoint,status:res.status,attempt:attempt + 1});
 	        return data;
 	      }catch(error){
+            if(error && error.name === "AbortError") error = timeoutError(endpoint, NETWORK_TIMEOUT_MS);
 	        lastError = error;
+            debug("request.failure", {endpoint:endpoint,attempt:attempt + 1,message:error && error.message || String(error)}, attempt === 2 ? "error" : "warn");
 	        if(!isNetworkError(error) || attempt === 2) throw error;
 	        await sleep(450 + attempt * 750);
+          }finally{
+            if(timeoutId) clearTimeout(timeoutId);
 	      }
 	    }
 	    throw lastError || new Error("تعذر الاتصال بالنظام");
@@ -101,9 +150,15 @@
 
 	  async function requestWithCount(path, options){
 	    let lastError = null;
+        const endpoint = String(path || "").split("?")[0];
 	    for(let attempt = 0; attempt < 3; attempt++){
+          const controller = typeof AbortController === "function" ? new AbortController() : null;
+          const timeoutId = controller ? setTimeout(function(){ controller.abort(); }, NETWORK_TIMEOUT_MS) : null;
 	      try{
-	        const res = await fetch(SUPABASE_URL + path, options || {});
+            const requestOptions = Object.assign({}, options || {});
+            if(controller) requestOptions.signal = controller.signal;
+            debug("request-count.start", {endpoint:endpoint,attempt:attempt + 1,timeoutMs:NETWORK_TIMEOUT_MS});
+	        const res = await fetch(SUPABASE_URL + path, requestOptions);
 	        const text = await res.text();
 	        let data = null;
 	        if(text){
@@ -111,22 +166,30 @@
 	        }
 	        if(!res.ok && res.status !== 206){
 	          const msg = data && (data.message || data.error_description || data.error) || "تعذر الاتصال بالنظام";
-	          throw new Error(msg);
+              const failure = new Error(msg);
+              failure.status = res.status;
+	          throw failure;
 	        }
 	        const range = res.headers && res.headers.get("content-range") || "";
 	        const totalMatch = range.match(/\/\s*(\d+|\*)\s*$/);
+            debug("request-count.success", {endpoint:endpoint,status:res.status,attempt:attempt + 1});
 	        return {
 	          data: Array.isArray(data) ? data : [],
 	          count: totalMatch && totalMatch[1] !== "*" ? Number(totalMatch[1]) : (Array.isArray(data) ? data.length : 0)
 	        };
 	      }catch(error){
+            if(error && error.name === "AbortError") error = timeoutError(endpoint, NETWORK_TIMEOUT_MS);
 	        lastError = error;
+            debug("request-count.failure", {endpoint:endpoint,attempt:attempt + 1,message:error && error.message || String(error)}, attempt === 2 ? "error" : "warn");
 	        if(!isNetworkError(error) || attempt === 2) throw error;
 	        await sleep(450 + attempt * 750);
+          }finally{
+            if(timeoutId) clearTimeout(timeoutId);
 	      }
 	    }
 	    throw lastError || new Error("تعذر الاتصال بالنظام");
 	  }
+
 
   function username(){
     const user = safe(function(){ return currentUser || window.currentUser || JSON.parse(localStorage.getItem("currentUser") || "null"); }, null) || {};
@@ -222,14 +285,24 @@
       });
     });
     if(r2Records.length && window.SONA3_SECURE_IMAGES){
-      const signed = await window.SONA3_SECURE_IMAGES.signBatch(r2Records.map(function(r){return r.r2_key;}));
-      r2Records.forEach(function(record){
-        record.__signedUrl = signed[record.r2_key] || "";
-        if(record.__signedUrl){
-          window.__SONA3_SIGNED_IMAGE_KEYS__=window.__SONA3_SIGNED_IMAGE_KEYS__||new Map();
-          window.__SONA3_SIGNED_IMAGE_KEYS__.set(record.__signedUrl,record.r2_key);
-        }
-      });
+      try{
+        debug("images.sign.start", {count:r2Records.length,timeoutMs:IMAGE_SIGN_TIMEOUT_MS});
+        const signed = await withTimeout(
+          window.SONA3_SECURE_IMAGES.signBatch(r2Records.map(function(r){return r.r2_key;})),
+          IMAGE_SIGN_TIMEOUT_MS,
+          "images.sign-batch"
+        );
+        r2Records.forEach(function(record){
+          record.__signedUrl = signed[record.r2_key] || "";
+          if(record.__signedUrl){
+            window.__SONA3_SIGNED_IMAGE_KEYS__=window.__SONA3_SIGNED_IMAGE_KEYS__||new Map();
+            window.__SONA3_SIGNED_IMAGE_KEYS__.set(record.__signedUrl,record.r2_key);
+          }
+        });
+        debug("images.sign.success", {count:r2Records.length,signedCount:Object.keys(signed || {}).length});
+      }catch(error){
+        debug("images.sign.skipped", {count:r2Records.length,message:error && error.message || String(error)}, "warn");
+      }
     }
     return byCase;
   }
@@ -642,9 +715,11 @@
 	    return params;
 	  }
 
-	  async function listCasesPage(options){
+		  async function listCasesPage(options){
+        const startedAt = Date.now();
+        debug("page.start", {page:options && options.page || 1,pageSize:options && options.pageSize || Number(CONFIG.caseResultsPageSize) || 50});
 	    await ensureSupabaseSession();
-	    await loadRegionsMap();
+	    await withTimeout(loadRegionsMap(), NETWORK_TIMEOUT_MS, "regions-map");
 	    options = options || {};
 	    const bounds = pageBounds(options.page, options.pageSize);
 	    const params = buildCaseQueryParams(options);
@@ -656,22 +731,21 @@
 	        "Range-Unit": "items"
 	      })
 	    });
-	    const images = await loadImagesForCases(result.data);
-	    const dynamicValues = await loadDynamicValuesForCases(result.data);
+        debug("page.cases-ready", {rows:(result.data || []).length,total:result.count});
+	    const images = await withTimeout(loadImagesForCases(result.data), IMAGE_SIGN_TIMEOUT_MS + NETWORK_TIMEOUT_MS, "page-images").catch(function(error){
+          debug("page.images-fallback", {message:error && error.message || String(error)}, "warn");
+          return {};
+        });
+	    const dynamicValues = await withTimeout(loadDynamicValuesForCases(result.data), NETWORK_TIMEOUT_MS * 2, "page-dynamic-values");
 	    const rows = (result.data || []).map((item, i) => toLegacyRow(item, bounds.from + i, images[item.id], dynamicValues[item.id]));
 	    const safeTotal = Math.max(Number(result.count) || 0, rows.length);
+        debug("page.success", {rows:rows.length,total:safeTotal,durationMs:Date.now()-startedAt});
 	    return {
-
 	      rows,
-
 	      total: safeTotal,
-
 	      page: bounds.page,
-
 	      pageSize: bounds.pageSize,
-
 	      hasMore: bounds.to + 1 < safeTotal
-
 	    };
 	  }
 
@@ -871,67 +945,90 @@
     safe(function(){ if(typeof renderRecentCasesList === "function") renderRecentCasesList("homeRecentCases"); });
   }
 
-	  async function loadCasesFromSupabase(forceRefresh){
-	    const manualForce = !!window.__SONA3_ALLOW_FORCE_CASE_REFRESH__;
+		  async function loadCasesFromSupabase(forceRefresh){
+		    const manualForce = !!window.__SONA3_ALLOW_FORCE_CASE_REFRESH__;
       if(!forceRefresh && window.__SONA3_FULL_CASES_PRELOADED__ && allRows && allRows.length > 0){
         refreshCasesUi(false);
         return allRows;
       }
-	    if(forceRefresh && allRows && allRows.length > 0 && !manualForce){
+		    if(forceRefresh && allRows && allRows.length > 0 && !manualForce){
+		      refreshCasesUi(false);
+		      return allRows;
+	    }
+	    if(!forceRefresh && allRows && allRows.length > 0 && Date.now() - cacheTime < CACHE_TTL){
 	      refreshCasesUi(false);
 	      return allRows;
-    }
-    if(!forceRefresh && allRows && allRows.length > 0 && Date.now() - cacheTime < CACHE_TTL){
-      refreshCasesUi(false);
-      return allRows;
-    }
-    if(loadingPromise){
-      if(allRows && allRows.length > 0) return allRows;
-      return loadingPromise;
-    }
+	    }
+	    if(loadingPromise){
+          debug("load.join-existing", {hasRows:!!(allRows && allRows.length),activeLoadingId:activeLoadingId});
+	      if(allRows && allRows.length > 0) return allRows;
+	      return loadingPromise;
+	    }
 
-    loadingPromise = (async function(){
-      try{
-        await ensureSupabaseSession();
-        loadingStartedAt = Date.now();
-        window.__SONA3_CASES_LOADING__ = true;
-        const shouldBlockUi = !(allRows && allRows.length);
-        window.__SONA3_CASES_BLOCKING_LOAD__ = shouldBlockUi;
-        if(shouldBlockUi && typeof showLoader === "function") showLoader("جاري تحميل الحالات المطلوبة...");
-        else updateLoadingBadge(0);
-	        const firstPage = await listCasesPage({page:1, pageSize:Number(CONFIG.caseResultsPageSize) || 50});
-	        allRows = firstPage.rows.slice();
-	        window.__SONA3_CASES_TOTAL__ = Math.max(Number(firstPage.total) || 0, allRows.length);
-	        window.__SONA3_ACCESSIBLE_CASES_COUNT__ = Math.max(Number(firstPage.total) || 0, allRows.length);
-	        window.__SONA3_CASES_LAST_PAGE__ = firstPage;
-	        try{
-	          const caseStats = await getCaseCounts();
-	          window.__SONA3_CASES_STATS__ = caseStats;
-	          window.__SONA3_ACCESSIBLE_CASES_COUNT__ = Math.max(Number(caseStats.total) || 0, allRows.length);
-	          window.__SONA3_CASES_TOTAL__ = Math.max(Number(caseStats.total) || 0, allRows.length);
-	        }catch(statsError){ console.warn("case stats skipped", statsError); }
-	        // V6.0.9: do not derive allowed regions from loaded case rows.
-	        cacheTime = Date.now();
-	        refreshCasesUi(false);
-        document.dispatchEvent(new CustomEvent("sona3:data-refresh-success",{detail:{count:window.__SONA3_ACCESSIBLE_CASES_COUNT__||allRows.length}}));
-        // Routine background reads remain silent; only user-requested refreshes show feedback.
-        if(manualForce && Date.now() - loadingStartedAt > 900) toast("تم تحديث الحالات بنجاح", "success", 1600);
-	        return allRows;
-      }catch(e){
-        console.error("v067 Supabase load failed", e);
-        toast(e.message || "تعذر تحميل الحالات", "error", 5000);
-        throw e;
-      }finally{
-        if(window.__SONA3_CASES_BLOCKING_LOAD__ && typeof hideLoader === "function") hideLoader();
-        window.__SONA3_CASES_BLOCKING_LOAD__ = false;
-        window.__SONA3_CASES_LOADING__ = false;
-        window.__SONA3_ALLOW_FORCE_CASE_REFRESH__ = false;
-        loadingPromise = null;
-      }
-    })();
+        const loadId = ++loadingSequence;
+        const scopeEpoch = sessionScopeEpoch;
+        activeLoadingId = loadId;
+        let loaderToken = null;
+        let shouldBlockUi = false;
+        let task = null;
+        task = (async function(){
+	      try{
+            debug("load.start", {loadId:loadId,forceRefresh:!!forceRefresh,manualForce:manualForce,scopeEpoch:scopeEpoch});
+	        await withTimeout(ensureSupabaseSession(), 5000, "session-present");
+	        loadingStartedAt = Date.now();
+	        window.__SONA3_CASES_LOADING__ = true;
+	        shouldBlockUi = !(allRows && allRows.length);
+	        window.__SONA3_CASES_BLOCKING_LOAD__ = shouldBlockUi;
+	        if(shouldBlockUi && typeof showLoader === "function") loaderToken = showLoader("جاري تحميل الحالات المطلوبة...");
+	        else updateLoadingBadge(0);
+		        const firstPage = await withTimeout(
+              listCasesPage({page:1, pageSize:Number(CONFIG.caseResultsPageSize) || 50}),
+              STARTUP_STAGE_TIMEOUT_MS,
+              "first-page"
+            );
+            if(scopeEpoch !== sessionScopeEpoch){
+              const staleError = new Error("تم تحديث جلسة المستخدم أثناء تحميل البيانات");
+              staleError.code = "SONA3_STALE_SESSION_LOAD";
+              throw staleError;
+            }
+		        allRows = firstPage.rows.slice();
+		        window.__SONA3_CASES_TOTAL__ = Math.max(Number(firstPage.total) || 0, allRows.length);
+		        window.__SONA3_ACCESSIBLE_CASES_COUNT__ = Math.max(Number(firstPage.total) || 0, allRows.length);
+		        window.__SONA3_CASES_LAST_PAGE__ = firstPage;
+		        try{
+		          const caseStats = await withTimeout(getCaseCounts(), Math.min(STARTUP_STAGE_TIMEOUT_MS, 20000), "case-stats");
+		          window.__SONA3_CASES_STATS__ = caseStats;
+		          window.__SONA3_ACCESSIBLE_CASES_COUNT__ = Math.max(Number(caseStats.total) || 0, allRows.length);
+		          window.__SONA3_CASES_TOTAL__ = Math.max(Number(caseStats.total) || 0, allRows.length);
+		        }catch(statsError){ debug("stats.skipped", {loadId:loadId,message:statsError && statsError.message || String(statsError)}, "warn"); }
+		        cacheTime = Date.now();
+		        refreshCasesUi(false);
+	        document.dispatchEvent(new CustomEvent("sona3:data-refresh-success",{detail:{count:window.__SONA3_ACCESSIBLE_CASES_COUNT__||allRows.length}}));
+	        if(manualForce && Date.now() - loadingStartedAt > 900) toast("تم تحديث الحالات بنجاح", "success", 1600);
+            debug("load.success", {loadId:loadId,rows:allRows.length,total:window.__SONA3_CASES_TOTAL__,durationMs:Date.now()-loadingStartedAt});
+		        return allRows;
+	      }catch(e){
+            debug("load.failure", {loadId:loadId,code:e && e.code || "",message:e && e.message || String(e)}, "error");
+	        console.error("v067 Supabase load failed", e);
+	        toast(e.message || "تعذر تحميل الحالات", "error", 5000);
+	        throw e;
+	      }finally{
+            try{
+              if(loaderToken && typeof hideLoader === "function") hideLoader(loaderToken, "cases.load.finally");
+              else if(shouldBlockUi && typeof hideLoader === "function") hideLoader();
+            }catch(loaderError){ debug("loader.finally-error", loaderError, "error"); }
+            if(activeLoadingId === loadId) activeLoadingId = 0;
+	        window.__SONA3_CASES_BLOCKING_LOAD__ = false;
+	        window.__SONA3_CASES_LOADING__ = false;
+	        window.__SONA3_ALLOW_FORCE_CASE_REFRESH__ = false;
+            if(loadingPromise === task) loadingPromise = null;
+            debug("load.finally", {loadId:loadId,loaderToken:loaderToken || "",activeLoadingId:activeLoadingId});
+	      }
+	    })();
 
-    return loadingPromise;
-  }
+        loadingPromise = task;
+	    return task;
+	  }
 
   window.SONA3_V067_SUPABASE_READ_BRIDGE = {
 	    version: VERSION,
@@ -969,8 +1066,9 @@
     var signature = [user.id || user.userId || "",user.contextVersion || "",user.contextStamp || "",user.allowedRegions || (Array.isArray(user.allowedRegionsList) ? user.allowedRegionsList.join("|") : "")].join("::");
     if(signature && signature === lastSessionScopeSignature && !(event && event.detail && event.detail.scopeChanged)) return;
     lastSessionScopeSignature = signature;
+    sessionScopeEpoch += 1;
     cacheTime = 0;
-    loadingPromise = null;
+    if(loadingPromise) debug("session-scope.changed-during-load", {activeLoadingId:activeLoadingId,scopeEpoch:sessionScopeEpoch}, "warn");
     caseFieldsById = null;
     caseFieldsByKey = null;
     caseSectionsById = null;

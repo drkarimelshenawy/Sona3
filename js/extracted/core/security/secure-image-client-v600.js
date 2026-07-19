@@ -5,6 +5,11 @@
   var CONFIG = window.SONA3_CONFIG || {};
   var BASE = String(CONFIG.r2WorkerUrl || "").replace(/\/+$/, "");
   var cache = new Map();
+  var IMAGE_SIGN_TIMEOUT_MS = Math.max(3000, Number(CONFIG.imageSignTimeoutMs) || 8000);
+  function debug(stage,detail,level){
+    if(window.SONA3_LOADING_DEBUG && typeof window.SONA3_LOADING_DEBUG.log === "function") return window.SONA3_LOADING_DEBUG.log("images."+stage,detail||{},level);
+    try{ console[level === "error" ? "error" : level === "warn" ? "warn" : "info"]("[SONA3:IMAGES]",stage,detail||{}); }catch(_){ }
+  }
   function session(){ try{return JSON.parse(localStorage.getItem("sona3_v067_supabase_session") || "null");}catch(_){return null;} }
   function token(){var s=session(); return s && s.access_token || "";}
   function epochMs(value){
@@ -28,16 +33,28 @@
     var access=token();
     // لا يوجد /image fallback؛ عند غياب الجلسة تكون النتيجة فارغة وتعرض الواجهة Placeholder.
     if(!access || !BASE) return out;
+    var controller=typeof AbortController === "function" ? new AbortController() : null;
+    var timer=controller ? setTimeout(function(){controller.abort();},IMAGE_SIGN_TIMEOUT_MS) : null;
     try{
-      var response=await fetch(BASE+"/sign-batch",{method:"POST",headers:{Authorization:"Bearer "+access,"Content-Type":"application/json"},body:JSON.stringify({keys:missing}),cache:"no-store"});
+      debug("sign-batch.start",{count:missing.length,timeoutMs:IMAGE_SIGN_TIMEOUT_MS});
+      var response=await fetch(BASE+"/sign-batch",{method:"POST",headers:{Authorization:"Bearer "+access,"Content-Type":"application/json"},body:JSON.stringify({keys:missing}),cache:"no-store",signal:controller ? controller.signal : undefined});
       var data=await response.json().catch(function(){return {};});
-      if(!response.ok || !data || data.ok===false) return out;
+      if(!response.ok || !data || data.ok===false){
+        debug("sign-batch.response-invalid",{status:response.status,count:missing.length},"warn");
+        return out;
+      }
       Object.keys(data.urls||{}).forEach(function(key){
         var entry=cleanEntry(data.urls[key],data.expires);
         if(valid(entry)){cache.set(key,entry);out[key]=entry.url;}
       });
+      debug("sign-batch.success",{requested:missing.length,signed:Object.keys(data.urls||{}).length});
       return out;
-    }catch(_){ return out; }
+    }catch(error){
+      debug("sign-batch.failure",{count:missing.length,message:error && error.name === "AbortError" ? "timeout" : error && error.message || String(error)},"warn");
+      return out;
+    }finally{
+      if(timer) clearTimeout(timer);
+    }
   }
   async function urlFor(key){var map=await signBatch([key]);return map[String(key)]||"";}
   async function refreshUrlFor(key){cache.delete(String(key));return urlFor(key);}
