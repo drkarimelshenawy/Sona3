@@ -1,36 +1,55 @@
-/* Sona3 V600 — controlled PWA update flow. */
+/* Sona3 V6.1.8 Interactivity Hotfix 4 — deterministic PWA update flow. */
 (function(){
   "use strict";
   if(window.__SONA3_V600_PWA_UPDATE__) return;
   window.__SONA3_V600_PWA_UPDATE__ = true;
   if(!("serviceWorker" in navigator) || !/^https?:$/.test(location.protocol)) return;
+
+  var BUILD = String((window.SONA3_CONFIG || {}).releaseCode || "v618-20260719-interactivity-hf4");
   var refreshing = false;
-  function notify(registration){
-    if(!registration || !registration.waiting) return;
-    var accepted = false;
-    if(typeof window.showToast === "function"){
-      window.showToast("يوجد إصدار جديد جاهز. اضغط هنا للتحديث.", "info", 12000);
-      var toast = document.querySelector(".toast:last-child,.sona3-toast:last-child,.notification-toast:last-child");
-      if(toast) toast.addEventListener("click", function(){accepted=true; registration.waiting.postMessage({type:"SKIP_WAITING"});},{once:true});
+
+  function debug(stage, detail, level){
+    if(window.SONA3_LOADING_DEBUG && typeof window.SONA3_LOADING_DEBUG.log === "function"){
+      window.SONA3_LOADING_DEBUG.log("pwa." + stage, detail || {}, level);
     }
-    setTimeout(function(){
-      if(!accepted && confirm("يوجد إصدار جديد من المنظومة. هل تريد التحديث الآن؟")) registration.waiting.postMessage({type:"SKIP_WAITING"});
-    }, 650);
   }
+
+  function activateWaiting(registration, reason){
+    if(!registration || !registration.waiting) return false;
+    debug("activate-waiting", {reason:reason || "update",build:BUILD});
+    registration.waiting.postMessage({type:"SKIP_WAITING"});
+    return true;
+  }
+
   navigator.serviceWorker.addEventListener("controllerchange", function(){
     if(refreshing) return;
     refreshing = true;
-    location.reload();
+    debug("controller-change", {build:BUILD});
+    // A controller change is the only point at which a reload is required.
+    window.location.reload();
   });
+
   window.addEventListener("load", function(){
     navigator.serviceWorker.register("/service-worker.js", {updateViaCache:"none"}).then(function(reg){
-      if(reg.waiting) notify(reg);
+      debug("registered", {scope:reg.scope,hasWaiting:!!reg.waiting});
+      activateWaiting(reg, "already-waiting");
+
       reg.addEventListener("updatefound", function(){
         var worker = reg.installing;
         if(!worker) return;
-        worker.addEventListener("statechange", function(){ if(worker.state === "installed" && navigator.serviceWorker.controller) notify(reg); });
+        debug("update-found", {build:BUILD});
+        worker.addEventListener("statechange", function(){
+          debug("worker-state", {state:worker.state});
+          if(worker.state === "installed") activateWaiting(reg, "new-installed");
+        });
       });
-      setInterval(function(){reg.update().catch(function(){});}, 30*60*1000);
-    }).catch(function(error){ console.warn("Service worker registration skipped", error); });
+
+      // Check immediately on every launch, then conservatively in the background.
+      reg.update().catch(function(error){ debug("update-check-failure", error, "warn"); });
+      window.setInterval(function(){ reg.update().catch(function(){}); }, 30 * 60 * 1000);
+    }).catch(function(error){
+      debug("registration-failure", error, "warn");
+      console.warn("Service worker registration skipped", error);
+    });
   }, {once:true});
 })();

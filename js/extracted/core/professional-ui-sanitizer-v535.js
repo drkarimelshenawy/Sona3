@@ -104,24 +104,47 @@
     }catch(_){}
   }
 
+  let sanitizerObserver = null;
+  const pendingRoots = new Set();
+  let sanitizeScheduled = false;
+
+  function scheduleSanitize(root){
+    if(root && root.nodeType === 1) pendingRoots.add(root);
+    if(sanitizeScheduled) return;
+    sanitizeScheduled = true;
+    const run = function(){
+      sanitizeScheduled = false;
+      const roots = Array.from(pendingRoots);
+      pendingRoots.clear();
+      roots.slice(0, 40).forEach(function(node){ sanitizeTree(node); });
+      roots.slice(40).forEach(function(node){ pendingRoots.add(node); });
+      if(pendingRoots.size) scheduleSanitize();
+    };
+    if(typeof window.requestIdleCallback === "function"){
+      window.requestIdleCallback(run, {timeout:300});
+    }else{
+      window.setTimeout(run, 32);
+    }
+  }
+
   function boot(){
     installToastWrapper();
     installLoaderWrapper();
+    if(sanitizerObserver) return;
     sanitizeTree(document.body);
     try{
-      const mo = new MutationObserver(function(mutations){
-        installToastWrapper();
-        installLoaderWrapper();
+      sanitizerObserver = new MutationObserver(function(mutations){
         mutations.forEach(function(m){
-          if(m.type === "characterData") sanitizeNodeText(m.target);
           (m.addedNodes || []).forEach(function(node){
             if(node.nodeType === 3) sanitizeNodeText(node);
-            else if(node.nodeType === 1) sanitizeTree(node);
+            else if(node.nodeType === 1) scheduleSanitize(node);
           });
         });
       });
-      mo.observe(document.body || document.documentElement, {childList:true, subtree:true, characterData:true});
-    }catch(_){}
+      // Deliberately do not observe characterData. Rewriting text while watching
+      // the same text node can create an expensive feedback loop on mobile.
+      sanitizerObserver.observe(document.body || document.documentElement, {childList:true, subtree:true});
+    }catch(_){ }
   }
 
   if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot, {once:true});

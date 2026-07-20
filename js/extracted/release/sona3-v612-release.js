@@ -55,9 +55,20 @@
   }
   function boot(){
     applyVersion();cleanupEmptyArtifacts();installFallbackAuthRoute();
+    var cleanupTimer=0,pendingRoots=new Set();
+    var artifactSelector=".notification-bar,.v4-sync-alert-bar,[data-update-notice],.pwa-update-banner,.update-notice,#notificationBarHost";
+    function relevantRoot(node){
+      if(!node||node.nodeType!==1)return false;
+      return !!((node.matches&&node.matches(artifactSelector))||(node.querySelector&&node.querySelector(artifactSelector)));
+    }
     var observer=new MutationObserver(function(mutations){
-      mutations.forEach(function(m){Array.from(m.addedNodes||[]).forEach(function(n){if(n&&n.nodeType===1)cleanupEmptyArtifacts(n);});});
-      cleanupEmptyArtifacts();
+      mutations.forEach(function(m){Array.from(m.addedNodes||[]).forEach(function(n){if(relevantRoot(n))pendingRoots.add(n);});});
+      if(!pendingRoots.size||cleanupTimer)return;
+      cleanupTimer=setTimeout(function(){
+        cleanupTimer=0;
+        var roots=Array.from(pendingRoots);pendingRoots.clear();
+        roots.forEach(cleanupEmptyArtifacts);cleanupEmptyArtifacts();
+      },80);
     });
     observer.observe(document.body,{childList:true,subtree:true});
   }

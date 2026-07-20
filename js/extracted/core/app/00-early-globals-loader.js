@@ -153,6 +153,30 @@ if(!(SONA3_LOADER_MANAGER.active instanceof Map)) SONA3_LOADER_MANAGER.active = 
 if(!(SONA3_LOADER_MANAGER.watchdogs instanceof Map)) SONA3_LOADER_MANAGER.watchdogs = new Map();
 window.SONA3_LOADER_MANAGER = SONA3_LOADER_MANAGER;
 
+const SONA3_STARTUP_STATE = window.SONA3_STARTUP_STATE || {
+    interactive: false,
+    cycleStartedAt: Date.now(),
+    interactiveAt: 0,
+    reason: "initial"
+};
+window.SONA3_STARTUP_STATE = SONA3_STARTUP_STATE;
+
+function mainAppIsVisible(){
+    const app = document.getElementById("mainApp");
+    if(!app) return false;
+    const inlineVisible = app.style.display !== "none";
+    if(!inlineVisible) return false;
+    try{ return window.getComputedStyle(app).display !== "none"; }catch(_){ return inlineVisible; }
+}
+
+function beginStartupCycle(reason){
+    SONA3_STARTUP_STATE.interactive = false;
+    SONA3_STARTUP_STATE.cycleStartedAt = Date.now();
+    SONA3_STARTUP_STATE.interactiveAt = 0;
+    SONA3_STARTUP_STATE.reason = reason || "startup";
+    SONA3_LOADING_DEBUG.log("startup.begin", {reason:SONA3_STARTUP_STATE.reason});
+}
+
 function isStartupLoaderMessage(message){
     return /تسجيل الدخول|استعادة الجلسة|تحميل الحالات|بيانات النظام|أول صفحة|تهيئة التطبيق|تشغيل التطبيق/i.test(String(message || ""));
 }
@@ -163,7 +187,9 @@ function resetLoaderDom(){
     const subText = document.getElementById("globalLoaderSubText");
     if(loader){
         loader.removeAttribute("data-loader-token");
-        loader.style.display = "none";
+        loader.hidden = true;
+        loader.setAttribute("aria-hidden", "true");
+        loader.style.setProperty("display", "none", "important");
         loader.classList.remove("login-auth-loading");
     }
     if(text) text.textContent = "جاري التحميل...";
@@ -178,7 +204,9 @@ function clearLoaderWatchdog(token){
 }
 
 function renderLoaderState(){
-    const entries = Array.from(SONA3_LOADER_MANAGER.active.entries());
+    const entries = Array.from(SONA3_LOADER_MANAGER.active.entries()).filter(function(entry){
+        return !entry[1] || entry[1].visible !== false;
+    });
     const last = entries.length ? entries[entries.length - 1] : null;
     if(!last){
         SONA3_LOADER_MANAGER.current = null;
@@ -198,12 +226,19 @@ function renderLoaderState(){
         if(text) text.textContent = /تسجيل الدخول/.test(msg) ? "جاري تسجيل الدخول..." : msg;
         if(subText) subText.textContent = /تسجيل الدخول/.test(msg) ? "جاري مراجعة بيانات وصلاحيات المستخدم." : "يرجى الانتظار لحظات.";
         if(loader){
+            loader.hidden = false;
+            loader.setAttribute("aria-hidden", "false");
             loader.setAttribute("data-loader-token", token);
             loader.classList.toggle("login-auth-loading", /تسجيل الدخول/.test(msg));
-            loader.style.display = "flex";
+            loader.style.setProperty("display", "flex", "important");
         }
     }else{
-        if(loader){ loader.style.display = "none"; loader.classList.remove("login-auth-loading"); }
+        if(loader){
+            loader.hidden = true;
+            loader.setAttribute("aria-hidden", "true");
+            loader.style.setProperty("display", "none", "important");
+            loader.classList.remove("login-auth-loading");
+        }
         showSoftLoading(msg);
     }
 }
@@ -222,17 +257,51 @@ function forceHideLoaders(reason, startupOnly){
     return removed.length;
 }
 
+function markAppInteractive(reason){
+    SONA3_STARTUP_STATE.interactive = true;
+    SONA3_STARTUP_STATE.interactiveAt = Date.now();
+    SONA3_STARTUP_STATE.reason = reason || "app-interactive";
+    const removed = forceHideLoaders(SONA3_STARTUP_STATE.reason, true);
+    if(SONA3_LOADER_MANAGER.active.size === 0) resetLoaderDom();
+    SONA3_LOADING_DEBUG.log("startup.interactive", {
+        reason:SONA3_STARTUP_STATE.reason,
+        removedStartupLoaders:removed,
+        elapsedMs:SONA3_STARTUP_STATE.interactiveAt - SONA3_STARTUP_STATE.cycleStartedAt
+    });
+    try{ document.dispatchEvent(new CustomEvent("sona3:app-interactive", {detail:{reason:SONA3_STARTUP_STATE.reason}})); }catch(_){ }
+    return true;
+}
+
 function legacyShowLoader(message){
     const msg = message || "⏳ جاري التحميل...";
     const token = "sona3-loader-" + (++SONA3_LOADER_MANAGER.seq);
-    const blocking = shouldUseBlockingLoader(msg) || isStartupLoaderMessage(msg);
-    const state = {message:msg,at:Date.now(),blocking:blocking,startup:isStartupLoaderMessage(msg)};
+    const startup = isStartupLoaderMessage(msg);
+    const appInteractive = SONA3_STARTUP_STATE.interactive || mainAppIsVisible();
+    const requestedBlocking = shouldUseBlockingLoader(msg) || startup;
+    // Once the authenticated shell is visible, startup/data refresh work must
+    // never cover the whole application. It continues through the local soft bar.
+    const suppressVisual = startup && appInteractive;
+    const blocking = requestedBlocking && !suppressVisual;
+    const state = {
+        message:msg,
+        at:Date.now(),
+        blocking:blocking,
+        startup:startup,
+        visible:!suppressVisual,
+        appInteractiveAtShow:appInteractive
+    };
     SONA3_LOADER_MANAGER.active.set(token, state);
     renderLoaderState();
-    SONA3_LOADING_DEBUG.log("loader.show", {token:token,message:msg,blocking:blocking,activeCount:SONA3_LOADER_MANAGER.active.size});
+    SONA3_LOADING_DEBUG.log("loader.show", {
+        token:token,
+        message:msg,
+        blocking:blocking,
+        visualSuppressed:suppressVisual,
+        activeCount:SONA3_LOADER_MANAGER.active.size
+    });
 
-    if(state.startup){
-        const watchdogMs = Math.max(15000, Number((window.SONA3_CONFIG || {}).startupLoaderWatchdogMs) || 45000);
+    if(state.startup && state.blocking){
+        const watchdogMs = Math.max(12000, Number((window.SONA3_CONFIG || {}).startupLoaderWatchdogMs) || 25000);
         const timer = window.setTimeout(function(){
             if(!SONA3_LOADER_MANAGER.active.has(token)) return;
             SONA3_LOADING_DEBUG.log("loader.watchdog-expired", {token:token,message:msg,watchdogMs:watchdogMs}, "warn");
@@ -251,6 +320,8 @@ function legacyHideLoader(token, reason){
     if(token){
         if(!SONA3_LOADER_MANAGER.active.has(token)){
             SONA3_LOADING_DEBUG.log("loader.hide-miss", {token:token,reason:reason || "",activeCount:SONA3_LOADER_MANAGER.active.size}, "warn");
+            // Reconcile the DOM even when an old/expired token is released.
+            renderLoaderState();
             return false;
         }
         clearLoaderWatchdog(token);
@@ -304,8 +375,33 @@ window.SONA3_LEGACY_UI = Object.assign(window.SONA3_LEGACY_UI || {}, {
     hideLoader: legacyHideLoader,
     forceHide: function(reason){ return forceHideLoaders(reason, false); },
     releaseStartupLoaders: function(reason){ return forceHideLoaders(reason, true); },
+    markInteractive: markAppInteractive,
+    beginStartupCycle: beginStartupCycle,
+    isInteractive: function(){ return !!(SONA3_STARTUP_STATE.interactive || mainAppIsVisible()); },
     showToast: legacyShowToast
 });
+
+// Final DOM fail-safe: an orphaned overlay can never survive without a tracked
+// blocking token, and startup tokens cannot remain blocking after the app shell
+// has become interactive. This does not cancel or alter the underlying task.
+window.setInterval(function(){
+    try{
+        const loader = document.getElementById("globalLoader");
+        const visible = !!(loader && !loader.hidden && window.getComputedStyle(loader).display !== "none");
+        const states = Array.from(SONA3_LOADER_MANAGER.active.values());
+        const hasStartup = states.some(function(state){ return state && state.startup; });
+        const hasBlocking = states.some(function(state){ return state && state.visible !== false && state.blocking !== false; });
+        if(!visible && !hasStartup) return;
+        if(hasStartup && (SONA3_STARTUP_STATE.interactive || mainAppIsVisible())){
+            const removed = forceHideLoaders("loader.reconcile.interactive", true);
+            if(removed) SONA3_LOADING_DEBUG.log("loader.reconcile.removed-startup", {removed:removed});
+        }
+        if(visible && !hasBlocking){
+            SONA3_LOADING_DEBUG.log("loader.reconcile.orphan-dom", {activeCount:SONA3_LOADER_MANAGER.active.size}, "warn");
+            resetLoaderDom();
+        }
+    }catch(error){ SONA3_LOADING_DEBUG.log("loader.reconcile.failure", error, "warn"); }
+}, 2500);
 
 
 function toBool(value){

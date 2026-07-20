@@ -16,6 +16,7 @@
   let refreshInFlight = null;
   let profileRefreshTimer = null;
   let profileRefreshRetryDelay = 30000;
+  let startupDataInFlight = null;
   const NETWORK_TIMEOUT_MS = Math.max(5000, Number(CONFIG.networkTimeoutMs) || 20000);
   const SESSION_STAGE_TIMEOUT_MS = Math.max(10000, Number(CONFIG.sessionStageTimeoutMs) || 30000);
   const CASES_STAGE_TIMEOUT_MS = Math.max(15000, Number(CONFIG.startupStageTimeoutMs) || 35000);
@@ -66,6 +67,57 @@
         window.SONA3_LEGACY_UI.releaseStartupLoaders(reason || "auth.finally");
       }
     }catch(error){ debug("loader-release.failure", error, "warn"); }
+  }
+
+  let nonCriticalStartupScheduled = false;
+  function scheduleNonCriticalStartup(trigger){
+    if(nonCriticalStartupScheduled) return;
+    nonCriticalStartupScheduled = true;
+    const run = function(){
+      const tasks = [];
+      if(typeof loadRegions === "function"){
+        tasks.push(withTimeout(loadRegions(), NETWORK_TIMEOUT_MS, "idle-regions").catch(function(error){
+          debug("noncritical.regions.skipped", error, "warn");
+        }));
+      }
+      if(typeof loadActiveNotifications === "function"){
+        tasks.push(Promise.resolve().then(function(){ return loadActiveNotifications(trigger || "startup-idle"); }).catch(function(error){
+          debug("noncritical.notifications.skipped", error, "warn");
+        }));
+      }
+      Promise.allSettled(tasks).finally(function(){
+        debug("noncritical.complete", {trigger:trigger || "startup-idle",tasks:tasks.length});
+      });
+    };
+    if(typeof window.requestIdleCallback === "function") window.requestIdleCallback(run, {timeout:1800});
+    else window.setTimeout(run, 900);
+  }
+
+  function startCasesInBackground(trigger, forceRefresh){
+    if(startupDataInFlight){
+      debug("cases.background.join", {trigger:trigger || "unknown"});
+      return startupDataInFlight;
+    }
+    debug("cases.background.start", {trigger:trigger || "unknown",forceRefresh:!!forceRefresh,timeoutMs:CASES_STAGE_TIMEOUT_MS});
+    window.__SONA3_STARTUP_CASE_LOAD_SCHEDULED__ = true;
+    window.__SONA3_BACKGROUND_CASE_LOAD_DEPTH__ = Number(window.__SONA3_BACKGROUND_CASE_LOAD_DEPTH__ || 0) + 1;
+    startupDataInFlight = Promise.resolve().then(function(){
+      return withTimeout(loadCSV(!!forceRefresh), CASES_STAGE_TIMEOUT_MS, "background-cases");
+    }).then(function(rows){
+      debug("cases.background.success", {trigger:trigger || "unknown",rows:Array.isArray(rows) ? rows.length : 0});
+      return rows;
+    }).catch(function(error){
+      debug("cases.background.failure", error, "warn");
+      console.warn("Background case load delayed", error);
+      if(typeof showToast === "function") showToast("تم فتح النظام، وتعذر تحديث الحالات الآن. يمكنك إعادة التحديث من الصفحة الرئيسية.", "warning", 5000);
+      return [];
+    }).finally(function(){
+      window.__SONA3_BACKGROUND_CASE_LOAD_DEPTH__ = Math.max(0, Number(window.__SONA3_BACKGROUND_CASE_LOAD_DEPTH__ || 1) - 1);
+      window.__SONA3_STARTUP_CASE_LOAD_SCHEDULED__ = false;
+      startupDataInFlight = null;
+      releaseStartupLoaders("auth.cases.background.finally");
+    });
+    return startupDataInFlight;
   }
 
   function headers(authenticated){
@@ -476,27 +528,20 @@
       const user = await withTimeout(loadSupabaseProfile(), SESSION_STAGE_TIMEOUT_MS, "login-profile");
       setCurrentUser(user);
       if(passwordInputNode) passwordInputNode.value = "";
-      if(typeof showApp === "function") showApp();
-      if(window.SONA3_NAVIGATION_MANAGER && window.SONA3_NAVIGATION_MANAGER.resetToHome) window.SONA3_NAVIGATION_MANAGER.resetToHome();
-      if(typeof loadActiveNotifications === "function") setTimeout(function(){ loadActiveNotifications("afterLogin"); }, 250);
 
-      // Authentication loader ends here. Case loading owns a separate correlated loader token.
+      // End authentication blocking before exposing the authenticated shell.
       if(authLoaderToken && typeof hideLoader === "function"){
         hideLoader(authLoaderToken, "auth.login.auth-ready");
         authLoaderToken = null;
       }
+      window.__SONA3_STARTUP_CASE_LOAD_SCHEDULED__ = true;
+      if(typeof showApp === "function") showApp();
+      if(window.SONA3_NAVIGATION_MANAGER && window.SONA3_NAVIGATION_MANAGER.resetToHome) window.SONA3_NAVIGATION_MANAGER.resetToHome();
+      scheduleNonCriticalStartup("after-login");
 
-      try{
-        debug("login.cases.start", {timeoutMs:CASES_STAGE_TIMEOUT_MS});
-        await withTimeout(loadCSV(true), CASES_STAGE_TIMEOUT_MS, "login-cases");
-        debug("login.cases.success", {});
-      }catch(loadError){
-        debug("login.cases.delayed", loadError, "warn");
-        console.warn("Supabase data load after login delayed", loadError);
-        if(typeof showToast === "function") showToast("تم تسجيل الدخول. يتم استكمال تحميل البيانات الآن.", "warning", 4500);
-        setTimeout(function(){ Promise.resolve().then(function(){ return loadCSV(true); }).catch(function(error){ debug("login.cases.retry-failure", error, "warn"); }); }, 1000);
-      }
-      try{ await withTimeout(loadRegions(), NETWORK_TIMEOUT_MS, "login-regions"); }catch(error){ debug("login.regions.skipped", error, "warn"); }
+      // Case data is a background refresh after the authenticated shell is ready.
+      // It must never keep the whole application behind a blocking overlay.
+      startCasesInBackground("login", true);
       debug("login.success", {profileReady:!!(user && user.id)});
     }catch(e){
       debug("login.failure", e, "error");
@@ -547,24 +592,17 @@
       const session = savedSession();
       if(session && session.access_token){
         try{
-          if(typeof showToast === "function") showToast("جاري استعادة الجلسة في الخلفية…", "info", 2200);
           debug("init.session-refresh.start", {});
           await withTimeout(ensureFreshSession(), SESSION_STAGE_TIMEOUT_MS, "session-refresh");
           const user = await withTimeout(loadSupabaseProfile(), SESSION_STAGE_TIMEOUT_MS, "session-profile");
           setCurrentUser(user);
+          window.__SONA3_STARTUP_CASE_LOAD_SCHEDULED__ = true;
           if(typeof showApp === "function") showApp();
-          if(typeof loadActiveNotifications === "function") setTimeout(function(){ loadActiveNotifications("afterLogin"); }, 250);
-          try{
-            debug("init.cases.start", {timeoutMs:CASES_STAGE_TIMEOUT_MS});
-            await withTimeout(loadCSV(true), CASES_STAGE_TIMEOUT_MS, "session-cases");
-            debug("init.cases.success", {});
-          }catch(loadError){
-            debug("init.cases.delayed", loadError, "warn");
-            console.warn("Supabase data load after session restore delayed", loadError);
-            if(typeof showToast === "function") showToast("تم فتح النظام. يتم استكمال تحميل البيانات الآن.", "warning", 4500);
-            setTimeout(function(){ Promise.resolve().then(function(){ return loadCSV(true); }).catch(function(error){ debug("init.cases.retry-failure", error, "warn"); }); }, 1000);
-          }
-          try{ await withTimeout(loadRegions(), NETWORK_TIMEOUT_MS, "session-regions"); }catch(error){ debug("init.regions.skipped", error, "warn"); }
+          scheduleNonCriticalStartup("session-restore");
+
+          // Session restoration is complete when identity and permissions are ready.
+          // Case/region refresh continues without a full-screen loader.
+          startCasesInBackground("session-restore", true);
           debug("init.success", {userId:user && user.id,durationMs:Date.now()-startedAt});
           return;
         }catch(e){
@@ -573,7 +611,9 @@
           const cachedUser = cachedUserForSession(currentSession);
           if(isNetworkError(e) && cachedUser){
             setCurrentUser(cachedUser);
+            window.__SONA3_STARTUP_CASE_LOAD_SCHEDULED__ = true;
             if(typeof showApp === "function") showApp();
+            startCasesInBackground("cached-user-network", false);
             if(typeof showToast === "function") showToast("الاتصال ضعيف؛ سيتم تحديث الجلسة والبيانات تلقائيًا.","warning",4500);
             scheduleProfileRefresh(30000);
             return;
@@ -586,7 +626,9 @@
               debug("init.refresh.failure", refreshError, "warn");
               if(isNetworkError(refreshError) && cachedUser){
                 setCurrentUser(cachedUser);
+                window.__SONA3_STARTUP_CASE_LOAD_SCHEDULED__ = true;
                 if(typeof showApp === "function") showApp();
+                startCasesInBackground("cached-user-refresh", false);
                 scheduleProfileRefresh(30000);
                 return;
               }
@@ -597,7 +639,9 @@
             }
           }else if(cachedUser){
             setCurrentUser(cachedUser);
+            window.__SONA3_STARTUP_CASE_LOAD_SCHEDULED__ = true;
             if(typeof showApp === "function") showApp();
+            startCasesInBackground("cached-user-fallback", false);
             scheduleProfileRefresh(30000);
             return;
           }

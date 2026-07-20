@@ -1,8 +1,8 @@
 /* Sona3 V6.1.8 — verified app-shell service worker. */
 const SONA3_APP_VERSION = "v6.1.8";
-const SONA3_SW_VERSION = "sona3-v618-20260719-loader-hf1";
+const SONA3_SW_VERSION = "sona3-v618-20260719-interactivity-hf4";
 const SONA3_STATIC_CACHE = `${SONA3_SW_VERSION}-static`;
-const CACHE_READY_PATH = "/__sona3_v618_loader_hf1_cache_ready__";
+const CACHE_READY_PATH = "/__sona3_v618_interactivity_hf4_cache_ready__";
 
 // لا يُفعّل البناء إذا غاب أي ملف من هذه القائمة. وهي كل الملفات التي يعتمد
 // عليها index.html لتشغيل واجهة سليمة، وليس مجرد HTML منفردًا.
@@ -41,7 +41,8 @@ const CRITICAL_APP_SHELL = [
   "/js/extracted/core/pwa-update-v600.js", "/js/extracted/release/sona3-v607-release.js",
   "/js/extracted/release/sona3-v608-release.js", "/js/extracted/release/sona3-v609-release.js",
   "/js/extracted/release/sona3-v610-plus-release.js", "/js/extracted/release/sona3-v612-release.js",
-  "/js/extracted/release/sona3-v616-release.js", "/js/extracted/release/sona3-v618-release.js"
+  "/js/extracted/release/sona3-v616-release.js", "/js/extracted/release/sona3-v618-release.js",
+  "/js/extracted/core/runtime-interactivity-guard-v618-hf4.js"
 ];
 
 // فشل هذه الملفات لا يمنع التشغيل لأن التطبيق لا يستدعيها عند فتح الصفحة الرئيسية.
@@ -82,6 +83,9 @@ self.addEventListener("install", event => {
       for(const path of OPTIONAL_ASSETS){
         try { await putVerified(cache, path); } catch (_) { /* optional: preserve verified shell */ }
       }
+      // Activate the verified hotfix immediately. The current page listens for
+      // controllerchange and performs one controlled reload.
+      await self.skipWaiting();
     } catch (error) {
       await caches.delete(SONA3_STATIC_CACHE);
       throw error;
@@ -108,6 +112,34 @@ function isSensitive(url){
   return url.origin !== self.location.origin || url.pathname.startsWith("/rest/v1") || url.pathname.startsWith("/auth/v1") || url.pathname.startsWith("/functions/v1");
 }
 
+const NETWORK_FIRST_PATHS = new Set([
+  "/index.html",
+  "/config/app-config.js",
+  "/js/extracted/core/app/00-early-globals-loader.js",
+  "/js/extracted/core/supabase-auth-bridge-v068.js",
+  "/js/extracted/core/supabase-read-bridge-v067.js",
+  "/js/extracted/sona3-v526-runtime-owner.js",
+  "/js/extracted/core/pwa-update-v600.js",
+  "/js/extracted/core/00-build-info.js",
+  "/js/extracted/features/cases/cases.js",
+  "/js/extracted/core/app/04-distribution-supabase-v534.js",
+  "/js/extracted/core/professional-ui-sanitizer-v535.js",
+  "/js/extracted/release/sona3-v616-release.js",
+  "/js/extracted/core/runtime-interactivity-guard-v618-hf4.js"
+]);
+
+async function networkFirstStatic(request){
+  const cache = await healthyCache();
+  try{
+    const response = await fetch(new Request(request, {cache:"no-store"}));
+    if(response && response.ok){
+      if(cache) await cache.put(request, response.clone()).catch(() => {});
+      return response;
+    }
+  }catch(_){ /* verified cache fallback below */ }
+  return (cache && await cache.match(request)) || new Response("Not available offline", {status:503, headers:{"Content-Type":"text/plain; charset=utf-8"}});
+}
+
 async function navigationResponse(event){
   try {
     const preload = await event.preloadResponse;
@@ -124,6 +156,7 @@ self.addEventListener("fetch", event => {
   const url = new URL(event.request.url);
   if(isSensitive(url)) return;
   if(event.request.mode === "navigate") { event.respondWith(navigationResponse(event)); return; }
+  if(NETWORK_FIRST_PATHS.has(url.pathname)) { event.respondWith(networkFirstStatic(event.request)); return; }
   event.respondWith((async () => {
     const cache = await healthyCache();
     const cached = cache && await cache.match(event.request);

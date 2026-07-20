@@ -26,9 +26,9 @@ window.__SONA3_V510_SINGLE_SOC_OWNER__ = true;
 window.__SONA3_V511_SAFE_MODE__ = true;
 window.__SONA3_APP_VERSION__ = "v6.1.8";
 window.__SONA3_APP_VERSION_LABEL__ = "الإصدار v6.1.8";
-window.__SONA3_BUILD_TAG__ = "v618-20260719-loader-hf1";
+window.__SONA3_BUILD_TAG__ = "v618-20260719-interactivity-hf4";
 </script>
-<script src="config/app-config.js"></script>
+<script src="config/app-config.js?build=v618hf4"></script>
 
 <!-- PWA Meta Tags -->
 <meta name="theme-color" content="#082b5d">
@@ -51,18 +51,18 @@ window.__SONA3_BUILD_TAG__ = "v618-20260719-loader-hf1";
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
 
-<link rel="stylesheet" href="css/extracted/sona3-v081-inline-css.css">
-<link rel="stylesheet" href="css/release/sona3-v600-release.css">
-<link rel="stylesheet" href="css/release/sona3-v603-release.css">
-<link rel="stylesheet" href="css/release/sona3-v605-release.css">
-<link rel="stylesheet" href="css/release/sona3-v606-release.css">
-<link rel="stylesheet" href="css/release/sona3-v607-release.css">
-<link rel="stylesheet" href="css/release/sona3-v608-release.css">
-<link rel="stylesheet" href="css/release/sona3-v610-plus-release.css">
-<link rel="stylesheet" href="css/release/sona3-v612-release.css">
-<link rel="stylesheet" href="css/release/sona3-v616-release.css">
-<link rel="stylesheet" href="css/release/sona3-v617-release.css">
-<link rel="stylesheet" href="css/release/sona3-v618-release.css">
+<link rel="stylesheet" href="css/extracted/sona3-v081-inline-css.css?build=v618hf4">
+<link rel="stylesheet" href="css/release/sona3-v600-release.css?build=v618hf4">
+<link rel="stylesheet" href="css/release/sona3-v603-release.css?build=v618hf4">
+<link rel="stylesheet" href="css/release/sona3-v605-release.css?build=v618hf4">
+<link rel="stylesheet" href="css/release/sona3-v606-release.css?build=v618hf4">
+<link rel="stylesheet" href="css/release/sona3-v607-release.css?build=v618hf4">
+<link rel="stylesheet" href="css/release/sona3-v608-release.css?build=v618hf4">
+<link rel="stylesheet" href="css/release/sona3-v610-plus-release.css?build=v618hf4">
+<link rel="stylesheet" href="css/release/sona3-v612-release.css?build=v618hf4">
+<link rel="stylesheet" href="css/release/sona3-v616-release.css?build=v618hf4">
+<link rel="stylesheet" href="css/release/sona3-v617-release.css?build=v618hf4">
+<link rel="stylesheet" href="css/release/sona3-v618-release.css?build=v618hf4">
 
 <!-- حماية مبكرة: لا تسمح بعرض عناصر الواجهة المخفية إذا تعذر تحميل CSS الرئيسي. -->
 <style id="sona3EarlySafetyCss">
@@ -79,7 +79,7 @@ html:not(.sona3-css-ready) .hidden,
 html:not(.sona3-css-ready) [hidden] { display:none !important; }
 </style>
 
-<script src="js/extracted/sona3-v081-no-sw-guard.js"></script>
+<script src="js/extracted/sona3-v081-no-sw-guard.js?build=v618hf4"></script>
 </head>
 <body>
 
@@ -165,7 +165,7 @@ html:not(.sona3-css-ready) [hidden] { display:none !important; }
 <!-- ============================================================
      SECTION 02 — GLOBAL LOADER
      ============================================================ -->
-<div id="globalLoader" class="global-loader-overlay" style="display:none;">
+<div id="globalLoader" class="global-loader-overlay" style="display:none;" hidden aria-hidden="true">
     <div class="global-loader-card" role="status" aria-live="polite">
         <div class="global-loader-pulse" aria-hidden="true">
             <span></span><span></span><span></span>
@@ -1889,7 +1889,7 @@ html:not(.sona3-css-ready) [hidden] { display:none !important; }
 <!-- ============================================================
      LOCAL LIBRARY — JSZip-compatible image archive fallback
      ============================================================ -->
-<script src="js/vendor/jszip-lite.js"></script>
+<script src="js/vendor/jszip-lite.js?build=v618hf4"></script>
 
 <!-- ============================================================
      SCRIPT LOADER — V455
@@ -1900,74 +1900,75 @@ html:not(.sona3-css-ready) [hidden] { display:none !important; }
      ============================================================ -->
 
 <!-- Structured source modules — exact code moved to domain folders -->
-<script src="js/extracted/core/auth-storage-v604.js"></script>
-<script src="js/extracted/core/api.js"></script>
-<script src="js/extracted/core/supabase-admin-bridge-v534.js"></script>
-<script src="js/extracted/core/auth.js"></script>
-<script src="js/extracted/features/images/images.js"></script>
-<script src="js/extracted/features/cases/cases.js"></script>
-<script src="js/extracted/features/cases/case-dynamic-fields-v535-plus.js"></script>
-<script src="js/extracted/admin/settings.js"></script>
-<script src="js/extracted/admin/users.js"></script>
-<script src="js/extracted/admin/users-v603.js"></script>
-<script src="js/extracted/admin/users-v604.js"></script>
-<script src="js/extracted/features/regions/regions.js"></script>
-<script src="js/extracted/features/reports/reports.js"></script>
-<script src="js/extracted/features/distribution/distribution-core-v534.js"></script>
-<script src="js/extracted/features/notifications/notifications.js"></script>
-<script src="js/extracted/features/detailed-research/detailed-research.js"></script>
-<script src="js/extracted/core/app/00-early-globals-loader.js"></script>
-<script src="js/extracted/core/app/01-permissions-sidebar-settings.js"></script>
-<script src="js/extracted/core/app/02-regions-loading.js"></script>
-<script src="js/extracted/core/supabase-auth-bridge-v068.js"></script>
-<script src="js/extracted/core/app/03-tabs-pwa-bootstrap.js"></script>
-<script src="js/extracted/core/app/04-distribution-supabase-v534.js"></script>
+<script src="js/extracted/core/auth-storage-v604.js?build=v618hf4"></script>
+<script src="js/extracted/core/api.js?build=v618hf4"></script>
+<script src="js/extracted/core/supabase-admin-bridge-v534.js?build=v618hf4"></script>
+<script src="js/extracted/core/auth.js?build=v618hf4"></script>
+<script src="js/extracted/features/images/images.js?build=v618hf4"></script>
+<script src="js/extracted/features/cases/cases.js?build=v618hf4"></script>
+<script src="js/extracted/features/cases/case-dynamic-fields-v535-plus.js?build=v618hf4"></script>
+<script src="js/extracted/admin/settings.js?build=v618hf4"></script>
+<script src="js/extracted/admin/users.js?build=v618hf4"></script>
+<script src="js/extracted/admin/users-v603.js?build=v618hf4"></script>
+<script src="js/extracted/admin/users-v604.js?build=v618hf4"></script>
+<script src="js/extracted/features/regions/regions.js?build=v618hf4"></script>
+<script src="js/extracted/features/reports/reports.js?build=v618hf4"></script>
+<script src="js/extracted/features/distribution/distribution-core-v534.js?build=v618hf4"></script>
+<script src="js/extracted/features/notifications/notifications.js?build=v618hf4"></script>
+<script src="js/extracted/features/detailed-research/detailed-research.js?build=v618hf4"></script>
+<script src="js/extracted/core/app/00-early-globals-loader.js?build=v618hf4"></script>
+<script src="js/extracted/core/app/01-permissions-sidebar-settings.js?build=v618hf4"></script>
+<script src="js/extracted/core/app/02-regions-loading.js?build=v618hf4"></script>
+<script src="js/extracted/core/supabase-auth-bridge-v068.js?build=v618hf4"></script>
+<script src="js/extracted/core/app/03-tabs-pwa-bootstrap.js?build=v618hf4"></script>
+<script src="js/extracted/core/app/04-distribution-supabase-v534.js?build=v618hf4"></script>
 
 <!-- Core/runtime modules -->
-<script src="js/extracted/core/00-build-info.js"></script>
-<script src="js/extracted/core/01-core-runtime.js"></script>
-<script src="js/extracted/ui/dark-mode.js"></script>
-<script src="js/extracted/core/04-user-role-preset.js"></script>
+<script src="js/extracted/core/00-build-info.js?build=v618hf4"></script>
+<script src="js/extracted/core/01-core-runtime.js?build=v618hf4"></script>
+<script src="js/extracted/ui/dark-mode.js?build=v618hf4"></script>
+<script src="js/extracted/core/04-user-role-preset.js?build=v618hf4"></script>
 
 <!-- Feature and compatibility modules -->
-<script src="js/extracted/features/print/mobile-print-preview.js"></script>
-<script src="js/extracted/features/recent-cases/recent-cases-print.js"></script>
+<script src="js/extracted/features/print/mobile-print-preview.js?build=v618hf4"></script>
+<script src="js/extracted/features/recent-cases/recent-cases-print.js?build=v618hf4"></script>
 
 <!-- Stable helpers -->
-<script src="js/extracted/ui/events.js"></script>
-<script src="js/extracted/ui/single-header-compact-v483.js"></script>
+<script src="js/extracted/ui/events.js?build=v618hf4"></script>
+<script src="js/extracted/ui/single-header-compact-v483.js?build=v618hf4"></script>
 
 <!-- Data bridges -->
-<script src="js/extracted/core/supabase-read-bridge-v067.js"></script>
-<script src="js/extracted/core/supabase-write-bridge-v069.js"></script>
+<script src="js/extracted/core/supabase-read-bridge-v067.js?build=v618hf4"></script>
+<script src="js/extracted/core/supabase-write-bridge-v069.js?build=v618hf4"></script>
 
 <!-- Operations center -->
-<script src="js/extracted/sona3-v526-operations-center.js"></script>
+<script src="js/extracted/sona3-v526-operations-center.js?build=v618hf4"></script>
 
 <!-- Medical services bridge -->
-<script src="js/extracted/sona3-v084-medical-services-polish.js"></script>
-<script src="js/extracted/sona3-v085-medical-supabase-bridge.js"></script>
+<script src="js/extracted/sona3-v084-medical-services-polish.js?build=v618hf4"></script>
+<script src="js/extracted/sona3-v085-medical-supabase-bridge.js?build=v618hf4"></script>
 
 <!-- Single explicit runtime owner -->
-<script src="js/extracted/sona3-v526-runtime-owner.js"></script>
-<script src="js/extracted/core/professional-ui-sanitizer-v535.js"></script>
+<script src="js/extracted/sona3-v526-runtime-owner.js?build=v618hf4"></script>
+<script src="js/extracted/core/professional-ui-sanitizer-v535.js?build=v618hf4"></script>
 
 <!-- Sona3 V6.0.6 stability modules -->
-<script src="js/extracted/core/error-manager-v600.js"></script>
-<script src="js/extracted/core/security/session-manager-v600.js"></script>
-<script src="js/extracted/core/security/secure-image-client-v600.js"></script>
-<script src="js/extracted/core/security/action-password-v600.js"></script>
-<script src="js/extracted/features/print/professional-pdf-v600.js"></script>
-<script src="js/extracted/core/navigation/navigation-manager-v600.js"></script>
-<script src="js/extracted/core/security/permission-guard-v600.js"></script>
-<script src="js/extracted/core/pwa-update-v600.js"></script>
-<script src="js/extracted/release/sona3-v607-release.js"></script>
-<script src="js/extracted/release/sona3-v608-release.js"></script>
-<script src="js/extracted/release/sona3-v609-release.js"></script>
-<script src="js/extracted/release/sona3-v610-plus-release.js"></script>
-<script src="js/extracted/release/sona3-v612-release.js"></script>
-<script src="js/extracted/release/sona3-v616-release.js"></script>
-<script src="js/extracted/release/sona3-v618-release.js"></script>
+<script src="js/extracted/core/error-manager-v600.js?build=v618hf4"></script>
+<script src="js/extracted/core/security/session-manager-v600.js?build=v618hf4"></script>
+<script src="js/extracted/core/security/secure-image-client-v600.js?build=v618hf4"></script>
+<script src="js/extracted/core/security/action-password-v600.js?build=v618hf4"></script>
+<script src="js/extracted/features/print/professional-pdf-v600.js?build=v618hf4"></script>
+<script src="js/extracted/core/navigation/navigation-manager-v600.js?build=v618hf4"></script>
+<script src="js/extracted/core/security/permission-guard-v600.js?build=v618hf4"></script>
+<script src="js/extracted/core/pwa-update-v600.js?build=v618hf4"></script>
+<script src="js/extracted/release/sona3-v607-release.js?build=v618hf4"></script>
+<script src="js/extracted/release/sona3-v608-release.js?build=v618hf4"></script>
+<script src="js/extracted/release/sona3-v609-release.js?build=v618hf4"></script>
+<script src="js/extracted/release/sona3-v610-plus-release.js?build=v618hf4"></script>
+<script src="js/extracted/release/sona3-v612-release.js?build=v618hf4"></script>
+<script src="js/extracted/release/sona3-v616-release.js?build=v618hf4"></script>
+<script src="js/extracted/release/sona3-v618-release.js?build=v618hf4"></script>
+<script src="js/extracted/core/runtime-interactivity-guard-v618-hf4.js?build=v618hf4"></script>
 
 </body>
 </html>

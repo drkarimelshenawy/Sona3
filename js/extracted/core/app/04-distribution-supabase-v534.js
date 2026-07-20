@@ -402,8 +402,16 @@ saveCurrentDeliverySilently = async function(){
     }
 };
 
-const previousSwitchDeliveryTabShared = switchDeliveryTab;
-switchDeliveryTab = async function(tab){
+const previousSwitchDeliveryTabShared = typeof window.switchDeliveryTab === "function"
+    ? window.switchDeliveryTab
+    : function(tab){
+        try{
+            if(window.SONA3_LEGACY_DISTRIBUTION && typeof window.SONA3_LEGACY_DISTRIBUTION.switchDeliveryTab === "function"){
+                return window.SONA3_LEGACY_DISTRIBUTION.switchDeliveryTab(tab);
+            }
+        }catch(_){ }
+    };
+window.switchDeliveryTab = async function(tab){
     previousSwitchDeliveryTabShared(tab);
     if((tab === "manage" || tab === "review" || tab === "direct") && Date.now() - dtLastServerLoadAt > 30000){
         await loadDeliveryCampaignsFromServer(false);

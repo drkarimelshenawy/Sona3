@@ -285,6 +285,9 @@
     if(loginScreen) loginScreen.style.display = "none";
     if(mainApp) mainApp.style.display = "block";
     if(topUserBar) topUserBar.style.display = "flex";
+    if(window.SONA3_LEGACY_UI && typeof window.SONA3_LEGACY_UI.markInteractive === "function"){
+      window.SONA3_LEGACY_UI.markInteractive("runtime.showApp");
+    }
     updateUserIdentity();
     applyPermissionLocks();
     safe(function(){
@@ -313,6 +316,7 @@
   }
 
   function logout(){
+    if(window.SONA3_LEGACY_UI && typeof window.SONA3_LEGACY_UI.beginStartupCycle === "function") window.SONA3_LEGACY_UI.beginStartupCycle("runtime.logout");
     if(window.SONA3_V068_SUPABASE_AUTH_BRIDGE && typeof window.SONA3_V068_SUPABASE_AUTH_BRIDGE.clearSession === "function"){
       window.SONA3_V068_SUPABASE_AUTH_BRIDGE.clearSession();
     }

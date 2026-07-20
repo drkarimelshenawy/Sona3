@@ -109,7 +109,7 @@ window.refreshAccessibleCaseCount = refreshAccessibleCaseCount;
 let sona3CaseCountRefreshPending = false;
 function updateTotalCasesBadge(){
     const count = getReliableCasesTotal();
-    if(count === 0 && !sona3CaseCountRefreshPending && (window.currentUser || (typeof currentUser !== "undefined" && currentUser))){
+    if(count === 0 && window.__SONA3_CASES_LOADING__ !== true && window.__SONA3_STARTUP_CASE_LOAD_SCHEDULED__ !== true && !sona3CaseCountRefreshPending && (window.currentUser || (typeof currentUser !== "undefined" && currentUser))){
         sona3CaseCountRefreshPending = true;
         setTimeout(function(){
             Promise.resolve(refreshAccessibleCaseCount()).finally(function(){ sona3CaseCountRefreshPending = false; });
@@ -119,89 +119,109 @@ function updateTotalCasesBadge(){
     const badgeEl = document.getElementById("totalCasesBadge");
     const target = spanEl || badgeEl;
     if(target){
-        target.textContent = `إجمالي الحالات = ${count} حالة`;
+        const nextText = `إجمالي الحالات = ${count} حالة`;
+        if(target.textContent !== nextText) target.textContent = nextText;
     }
     updateHomeDashboard();
 }
 
+let sona3HomeDashboardRendering = false;
+let sona3HomeDashboardRerun = false;
+
 function setTextIfExists(id,value){
     const el = document.getElementById(id);
-    if(el){ el.textContent = value; }
+    if(!el){ return false; }
+    const next = String(value == null ? "" : value);
+    if(el.textContent === next){ return false; }
+    el.textContent = next;
+    return true;
+}
+
+function setHtmlIfChanged(el,html){
+    if(!el){ return false; }
+    const next = String(html == null ? "" : html);
+    if(el.innerHTML === next){ return false; }
+    el.innerHTML = next;
+    return true;
 }
 
 function updateHomeDashboard(){
-    const stats = window.__SONA3_CASES_STATS__ || {};
-    const total = Math.max(Number(stats.total) || 0, getReliableCasesTotal());
-    const missingNational = Number(stats.missingNational) || allRows.filter(r=>!r[2]).length;
-    const missingPhone = Number(stats.missingPhone) || allRows.filter(r=>!r[3]).length;
-    const regions = [...new Set(allRows.map(r=>r[8]).filter(Boolean))];
-    const reliableRegions = Math.max(Number(stats.regions) || 0, regions.length);
-
-    if(reliableRegions === 0 && !window.__SONA3_HOME_REGIONS_LOADING__ && !window.__SONA3_HOME_REGIONS_CHECKED__){
-        const statsBridge = window.SONA3_V067_SUPABASE_READ_BRIDGE;
-        if(statsBridge && typeof statsBridge.getCaseCounts === "function"){
-            window.__SONA3_HOME_REGIONS_LOADING__ = true;
-            Promise.resolve(statsBridge.getCaseCounts()).then(function(fresh){
-                window.__SONA3_HOME_REGIONS_CHECKED__ = true;
-                window.__SONA3_CASES_STATS__ = Object.assign({}, window.__SONA3_CASES_STATS__ || {}, fresh || {});
-                updateHomeDashboard();
-            }).catch(function(error){ console.warn("تعذر تحديث عدد المناطق للوحة الرئيسية", error); })
-              .finally(function(){ window.__SONA3_HOME_REGIONS_LOADING__ = false; });
-        }
-    }
-
-    setTextIfExists("homeTotalCases", total);
-    setTextIfExists("homeMissingNational", missingNational);
-    setTextIfExists("homeMissingPhone", missingPhone);
-    setTextIfExists("homeRegionsCount", reliableRegions);
-
-    if(typeof window.sona3ApplyVersionLabels === "function") window.sona3ApplyVersionLabels();
-
-    const list = document.getElementById("homeRecentCases");
-    if(!list){ return; }
-
-    const cachedRecent = Array.isArray(window.__SONA3_HOME_RECENT_ROWS__) ? window.__SONA3_HOME_RECENT_ROWS__ : [];
-    const recent = sortCasesNewestFirst((Array.isArray(allRows) && allRows.length ? allRows : cachedRecent)).slice(0,3);
-    if(recent.length === 0){
-        const bridge = window.SONA3_V067_SUPABASE_READ_BRIDGE;
-        const loading = window.__SONA3_HOME_RECENT_LOADING__ === true;
-        if(loading){
-            list.innerHTML = `<div class="home-empty-note v616-recent-loading-text">جاري تحميل آخر الحالات المسجلة…</div>`;
-            return;
-        }
-        if(bridge && typeof bridge.listCasesPage === "function" && !window.__SONA3_HOME_RECENT_CHECKED__){
-            window.__SONA3_HOME_RECENT_LOADING__ = true;
-            window.__SONA3_HOME_RECENT_ERROR__ = "";
-            list.innerHTML = `<div class="home-empty-note v616-recent-loading-text">جاري تحميل آخر الحالات المسجلة…</div>`;
-            Promise.resolve(bridge.listCasesPage({page:1,pageSize:3})).then(function(page){
-                window.__SONA3_HOME_RECENT_ROWS__ = page && Array.isArray(page.rows) ? page.rows.slice(0,3) : [];
-                window.__SONA3_HOME_RECENT_CHECKED__ = true;
-            }).catch(function(error){
-                console.warn("تعذر تحميل أحدث الحالات للوحة الرئيسية", error);
-                window.__SONA3_HOME_RECENT_ERROR__ = error && error.message || "تعذر تحميل أحدث الحالات حاليًا";
-            }).finally(function(){
-                window.__SONA3_HOME_RECENT_LOADING__ = false;
-                updateHomeDashboard();
-            });
-            return;
-        }
-        if(window.__SONA3_HOME_RECENT_ERROR__){
-            list.innerHTML = `<div class="home-empty-note">تعذر تحميل أحدث الحالات حاليًا</div>`;
-        }else{
-            list.innerHTML = `<div class="home-empty-note">لا توجد حالات للعرض الآن</div>`;
-        }
+    if(sona3HomeDashboardRendering){
+        sona3HomeDashboardRerun = true;
         return;
     }
+    sona3HomeDashboardRendering = true;
+    try{
+        const stats = window.__SONA3_CASES_STATS__ || {};
+        const total = Math.max(Number(stats.total) || 0, getReliableCasesTotal());
+        const missingNational = Number(stats.missingNational) || allRows.filter(r=>!r[2]).length;
+        const missingPhone = Number(stats.missingPhone) || allRows.filter(r=>!r[3]).length;
+        const regions = [...new Set(allRows.map(r=>r[8]).filter(Boolean))];
+        const reliableRegions = Math.max(Number(stats.regions) || 0, regions.length);
+        const primaryCasesLoadInFlight = window.__SONA3_CASES_LOADING__ === true || window.__SONA3_STARTUP_CASE_LOAD_SCHEDULED__ === true;
 
-    list.innerHTML = recent.map(row=>`
-        <div class="home-activity-row">
-            <div class="home-activity-badge">＋</div>
-            <div class="home-activity-main">
-                <strong>${escapeText(row[1] || "حالة بدون اسم")}</strong>
-                <span>${escapeText(row[8] || "بدون منطقة")} — ${escapeText(row[9] || "بدون متطوع")}</span>
+        if(!primaryCasesLoadInFlight && reliableRegions === 0 && !window.__SONA3_HOME_REGIONS_LOADING__ && !window.__SONA3_HOME_REGIONS_CHECKED__){
+            const statsBridge = window.SONA3_V067_SUPABASE_READ_BRIDGE;
+            if(statsBridge && typeof statsBridge.getCaseCounts === "function"){
+                window.__SONA3_HOME_REGIONS_LOADING__ = true;
+                Promise.resolve(statsBridge.getCaseCounts()).then(function(fresh){
+                    window.__SONA3_HOME_REGIONS_CHECKED__ = true;
+                    window.__SONA3_CASES_STATS__ = Object.assign({}, window.__SONA3_CASES_STATS__ || {}, fresh || {});
+                    updateHomeDashboard();
+                }).catch(function(error){ console.warn("تعذر تحديث عدد المناطق للوحة الرئيسية", error); })
+                  .finally(function(){ window.__SONA3_HOME_REGIONS_LOADING__ = false; });
+            }
+        }
+
+        setTextIfExists("homeTotalCases", total);
+        setTextIfExists("homeMissingNational", missingNational);
+        setTextIfExists("homeMissingPhone", missingPhone);
+        setTextIfExists("homeRegionsCount", reliableRegions);
+
+        const list = document.getElementById("homeRecentCases");
+        if(!list){ return; }
+
+        const cachedRecent = Array.isArray(window.__SONA3_HOME_RECENT_ROWS__) ? window.__SONA3_HOME_RECENT_ROWS__ : [];
+        const recent = sortCasesNewestFirst((Array.isArray(allRows) && allRows.length ? allRows : cachedRecent)).slice(0,3);
+        if(recent.length === 0){
+            const bridge = window.SONA3_V067_SUPABASE_READ_BRIDGE;
+            const loading = window.__SONA3_HOME_RECENT_LOADING__ === true;
+            if(loading){
+                setHtmlIfChanged(list, `<div class="home-empty-note v616-recent-loading-text">جاري تحميل آخر الحالات المسجلة…</div>`);
+                return;
+            }
+            // The authenticated startup pipeline is the only owner of the first
+            // case page. Starting a second pageSize=3 request here caused races,
+            // duplicate enrichment work and mobile main-thread stalls.
+            if(!window.__SONA3_HOME_RECENT_CHECKED__ && (primaryCasesLoadInFlight || window.currentUser)){
+                setHtmlIfChanged(list, `<div class="home-empty-note v616-recent-loading-text">جاري تحميل آخر الحالات المسجلة…</div>`);
+                return;
+            }
+            if(window.__SONA3_HOME_RECENT_ERROR__){
+                setHtmlIfChanged(list, `<div class="home-empty-note">تعذر تحميل أحدث الحالات حاليًا</div>`);
+            }else{
+                setHtmlIfChanged(list, `<div class="home-empty-note">لا توجد حالات للعرض الآن</div>`);
+            }
+            return;
+        }
+
+        setHtmlIfChanged(list, recent.map(row=>`
+            <div class="home-activity-row">
+                <div class="home-activity-badge">＋</div>
+                <div class="home-activity-main">
+                    <strong>${escapeText(row[1] || "حالة بدون اسم")}</strong>
+                    <span>${escapeText(row[8] || "بدون منطقة")} — ${escapeText(row[9] || "بدون متطوع")}</span>
+                </div>
             </div>
-        </div>
-    `).join("");
+        `).join(""));
+    }finally{
+        sona3HomeDashboardRendering = false;
+        if(sona3HomeDashboardRerun){
+            sona3HomeDashboardRerun = false;
+            const schedule = window.requestAnimationFrame || function(callback){ return window.setTimeout(callback, 16); };
+            schedule(function(){ updateHomeDashboard(); });
+        }
+    }
 }
 
 function isCaseComplete(row){
@@ -221,19 +241,19 @@ function renderRecentCasesList(containerId){
 
     if(recent.length === 0){
         if(window.__SONA3_HOME_RECENT_LOADING__ === true){
-            list.innerHTML = `<div class="home-empty-note v616-recent-loading-text">جاري تحميل آخر الحالات المسجلة…</div>`;
+            setHtmlIfChanged(list, `<div class="home-empty-note v616-recent-loading-text">جاري تحميل آخر الحالات المسجلة…</div>`);
         }else if(window.__SONA3_HOME_RECENT_ERROR__){
-            list.innerHTML = `<div class="home-empty-note">تعذر تحميل أحدث الحالات حاليًا</div>`;
+            setHtmlIfChanged(list, `<div class="home-empty-note">تعذر تحميل أحدث الحالات حاليًا</div>`);
         }else if(window.__SONA3_HOME_RECENT_CHECKED__){
-            list.innerHTML = `<div class="home-empty-note">لا توجد حالات للعرض الآن</div>`;
+            setHtmlIfChanged(list, `<div class="home-empty-note">لا توجد حالات للعرض الآن</div>`);
         }else{
-            list.innerHTML = `<div class="home-empty-note v616-recent-loading-text">جاري تحميل آخر الحالات المسجلة…</div>`;
+            setHtmlIfChanged(list, `<div class="home-empty-note v616-recent-loading-text">جاري تحميل آخر الحالات المسجلة…</div>`);
             if(typeof updateHomeDashboard === "function") updateHomeDashboard();
         }
         return;
     }
 
-    list.innerHTML = recent.map(row=>`
+    setHtmlIfChanged(list, recent.map(row=>`
         <div class="home-activity-row">
             <div class="home-activity-badge">＋</div>
             <div class="home-activity-main">
@@ -241,7 +261,7 @@ function renderRecentCasesList(containerId){
                 <span>${escapeText(row[8] || "بدون منطقة")} · ${escapeText(row[9] || "بدون متطوع")}</span>
             </div>
         </div>
-    `).join("");
+    `).join(""));
 }
 
 function updateVolunteerFilterOptions(){
@@ -250,6 +270,9 @@ function updateVolunteerFilterOptions(){
 
     const current = select.value;
     const volunteers = [...new Set(allRows.map(r=>r[9]).filter(Boolean))].sort();
+    const signature = volunteers.join("\u001f");
+    if(select.dataset.sona3VolunteerSignature === signature){ return; }
+    select.dataset.sona3VolunteerSignature = signature;
 
     select.innerHTML = `<option value="">كل المتطوعين</option>`;
 
@@ -1006,23 +1029,23 @@ function renderStatsPanel(){
         if(typeof isCaseIncomplete === "function" ? isCaseIncomplete(row) : (missingNational || missingPhone)) incompleteCount++;
     }
 
-    statsCards.innerHTML = `
+    setHtmlIfChanged(statsCards, `
         <div class="stat-card"><h4>إجمالي الحالات المتاحة</h4><strong>${getReliableCasesTotal()}</strong></div>
         <div class="stat-card"><h4>عدد المناطق</h4><strong>${regionSet.size}</strong></div>
         <div class="stat-card"><h4>ناقص رقم قومي</h4><strong>${missingNationalCount}</strong></div>
         <div class="stat-card"><h4>ناقص موبايل</h4><strong>${missingPhoneCount}</strong></div>
         <div class="stat-card"><h4>ناقص الاثنين</h4><strong>${missingBothCount}</strong></div>
         <div class="stat-card"><h4>إجمالي ناقص البيانات</h4><strong>${incompleteCount}</strong></div>
-    `;
+    `);
 
-    regionStatsList.innerHTML = Object.keys(counts)
+    setHtmlIfChanged(regionStatsList, Object.keys(counts)
         .sort()
         .map(region=>`
             <div class="region-stat-row">
                 <span>${escapeText(region)}</span>
                 <span>${counts[region]} حالة</span>
             </div>
-        `).join("");
+        `).join(""));
 }
 
 function isMissingValue(value){

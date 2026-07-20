@@ -88,3 +88,11 @@
     white-space: normal;
   }
 }
+
+/* Loader/session hotfix 2: hidden is authoritative even if a legacy rule or
+   stale inline style attempts to keep the overlay visible. */
+#globalLoader[hidden],
+#globalLoader[aria-hidden="true"] {
+  display: none !important;
+  pointer-events: none !important;
+}

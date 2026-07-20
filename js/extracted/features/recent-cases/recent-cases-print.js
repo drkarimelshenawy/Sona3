@@ -153,6 +153,11 @@
         }
     };
 
+    function setRecentHtml(list, html){
+        const next = String(html == null ? "" : html);
+        if(list && list.innerHTML !== next) list.innerHTML = next;
+    }
+
     function renderRecentCasesWithActions(containerId){
         const list = document.getElementById(containerId);
         if(!list){ return; }
@@ -160,10 +165,10 @@
         window.v416RecentCaches[containerId] = recent;
         window.v409RecentCaches = window.v416RecentCaches;
         if(!recent.length){
-            list.innerHTML = '<div class="home-empty-note">لا توجد حالات للعرض حتى الآن</div>';
+            setRecentHtml(list, '<div class="home-empty-note">لا توجد حالات للعرض حتى الآن</div>');
             return;
         }
-        list.innerHTML = recent.map(function(row, index){
+        setRecentHtml(list, recent.map(function(row, index){
             const safeContainerId = escJs(containerId);
             return '<div class="home-activity-row v409-recent-row">'
                 + '<div class="home-activity-badge">＋</div>'
@@ -176,7 +181,7 @@
                 + '<button type="button" class="mini-btn mini-edit" onclick="v416EditRecentCase(\''+safeContainerId+'\','+index+')">تعديل</button>'
                 + '</div>'
                 + '</div>';
-        }).join('');
+        }).join(''));
     }
 
     function installRecentCasesPatch(){

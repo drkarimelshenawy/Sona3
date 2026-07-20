@@ -1,16 +1,21 @@
 {
   "version": "v6.1.8",
   "release": "v6.1.8",
-  "build": "v618-20260719-loader-hf1",
-  "cache_build_key": "sona3-v618-20260719-loader-hf1",
+  "build": "v618-20260719-interactivity-hf4",
+  "cache_build_key": "sona3-v618-20260719-interactivity-hf4",
   "worker_url": "https://sona3-images-worker-test.dr-karimelshenawy.workers.dev",
   "notes": [
     "Canonical case form across add, edit, view and print",
-    "Protected fixed/computed fields and controlled dynamic fields in Developer Mode",
     "Scoped mobile duplex-print overflow fix with unchanged print ordering and PDF dimensions",
-    "Loading/session lifecycle debug logging with correlated loader tokens",
-    "Abortable timeouts for Supabase reads, session context and private image signing",
-    "R2 sign-batch timeout falls back to placeholders; image upload/delete and case_images remain unchanged",
-    "Startup loader always released through finally/watchdog without changing permissions or data logic"
+    "One authoritative startup cases request; home recent cases reuse the same result",
+    "Case counts and regions requests are single-flight and cached briefly",
+    "Noncritical regions and notifications work is deferred until browser idle",
+    "Hidden Operations Center readiness checks and its whole-body UI observer do not run at startup",
+    "Professional message sanitizer no longer observes text nodes that it rewrites",
+    "Startup and session loading indicators are visually suppressed after the application shell is interactive",
+    "All local JavaScript and CSS references use HF4 cache-busting",
+    "Startup distribution ReferenceError is fixed",
+    "Runtime long-task, input, scroll, loader and stale-lock diagnostics are available",
+    "Service worker activates HF4 immediately and serves modified startup files network-first"
   ]
 }

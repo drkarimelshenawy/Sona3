@@ -24,6 +24,11 @@
   let activeLoadingId = 0;
   let sessionScopeEpoch = 0;
   let regionsById = {};
+  let regionsMapPromise = null;
+  let regionsMapLoadedAt = 0;
+  let caseCountsPromise = null;
+  let caseCountsCache = null;
+  let caseCountsCacheAt = 0;
   const NETWORK_TIMEOUT_MS = Math.max(5000, Number(CONFIG.networkTimeoutMs) || 20000);
   const STARTUP_STAGE_TIMEOUT_MS = Math.max(10000, Number(CONFIG.startupStageTimeoutMs) || 35000);
   const IMAGE_SIGN_TIMEOUT_MS = Math.max(3000, Number(CONFIG.imageSignTimeoutMs) || 8000);
@@ -813,7 +818,7 @@
 	    }
 	  }
 
-	  async function getCaseCounts(){
+	  async function computeCaseCounts(){
 	    await ensureSupabaseSession();
 	    try{
 	      const rows = await request("/rest/v1/rpc/get_accessible_case_stats_v603", {
@@ -845,6 +850,23 @@
 	    const regions = await getAccessibleRegionCount();
 	    return {total,missingNational,missingPhone,missingBoth,incomplete:Math.max(missingNational,missingPhone),regions};
 	  }
+
+
+      async function getCaseCounts(forceRefresh){
+        const freshForMs = 20000;
+        if(!forceRefresh && caseCountsCache && Date.now() - caseCountsCacheAt < freshForMs){
+          return Object.assign({}, caseCountsCache);
+        }
+        if(caseCountsPromise) return caseCountsPromise;
+        caseCountsPromise = computeCaseCounts().then(function(result){
+          caseCountsCache = Object.assign({}, result || {});
+          caseCountsCacheAt = Date.now();
+          return Object.assign({}, caseCountsCache);
+        }).finally(function(){
+          caseCountsPromise = null;
+        });
+        return caseCountsPromise;
+      }
 
 	  async function getCaseById(caseId){
 	    await ensureSupabaseSession();
@@ -878,9 +900,19 @@
 	    return options && options.returnPage ? page : page.rows;
 	  }
 
-  async function loadRegionsMap(){
-    const regions = await request("/rest/v1/regions?select=id,name&deleted_at=is.null&is_active=eq.true", {headers: headers(true)});
-    regionsById = Object.fromEntries((regions || []).map(r => [r.id, r.name]));
+  async function loadRegionsMap(forceRefresh){
+    if(!forceRefresh && Object.keys(regionsById).length && Date.now() - regionsMapLoadedAt < 5 * 60 * 1000){
+      return regionsById;
+    }
+    if(regionsMapPromise) return regionsMapPromise;
+    regionsMapPromise = request("/rest/v1/regions?select=id,name&deleted_at=is.null&is_active=eq.true", {headers: headers(true)})
+      .then(function(regions){
+        regionsById = Object.fromEntries((regions || []).map(function(r){ return [r.id, r.name]; }));
+        regionsMapLoadedAt = Date.now();
+        return regionsById;
+      })
+      .finally(function(){ regionsMapPromise = null; });
+    return regionsMapPromise;
   }
 
   async function authoritativeContextRegionNames(forceRefresh){
@@ -934,19 +966,30 @@
     }
   }
 
-  function refreshCasesUi(partial){
-    if(partial) return;
+  let casesUiRefreshFrame = 0;
+  function flushCasesUiRefresh(){
+    casesUiRefreshFrame = 0;
+    const startedAt = Date.now();
     safe(function(){ if(typeof applyCasesSorting === "function") applyCasesSorting(); });
     safe(function(){ if(typeof updateTotalCasesBadge === "function") updateTotalCasesBadge(); });
     safe(function(){ if(typeof updateVolunteerFilterOptions === "function") updateVolunteerFilterOptions(); });
     safe(function(){ if(typeof renderStatsPanel === "function") renderStatsPanel(); });
-    safe(function(){ if(typeof updateHomeDashboard === "function") updateHomeDashboard(); });
+    // updateTotalCasesBadge owns the home dashboard refresh. Rendering it again
+    // here previously caused repeated DOM writes and observer feedback.
     safe(function(){ if(typeof renderRecentCasesList === "function") renderRecentCasesList("searchRecentCases"); });
-    safe(function(){ if(typeof renderRecentCasesList === "function") renderRecentCasesList("homeRecentCases"); });
+    debug("ui.refresh.flush", {durationMs:Date.now()-startedAt,rows:Array.isArray(allRows)?allRows.length:0});
+  }
+  function refreshCasesUi(partial){
+    if(partial) return;
+    if(casesUiRefreshFrame) return;
+    const schedule = window.requestAnimationFrame || function(callback){ return window.setTimeout(callback, 16); };
+    casesUiRefreshFrame = schedule(flushCasesUiRefresh);
+    debug("ui.refresh.scheduled", {rows:Array.isArray(allRows)?allRows.length:0});
   }
 
-		  async function loadCasesFromSupabase(forceRefresh){
+  async function loadCasesFromSupabase(forceRefresh){
 		    const manualForce = !!window.__SONA3_ALLOW_FORCE_CASE_REFRESH__;
+      const backgroundLoad = Number(window.__SONA3_BACKGROUND_CASE_LOAD_DEPTH__ || 0) > 0;
       if(!forceRefresh && window.__SONA3_FULL_CASES_PRELOADED__ && allRows && allRows.length > 0){
         refreshCasesUi(false);
         return allRows;
@@ -977,10 +1020,20 @@
 	        await withTimeout(ensureSupabaseSession(), 5000, "session-present");
 	        loadingStartedAt = Date.now();
 	        window.__SONA3_CASES_LOADING__ = true;
-	        shouldBlockUi = !(allRows && allRows.length);
+            const hasLoadedRows = !!(allRows && allRows.length);
+            const appInteractive = !!(window.SONA3_LEGACY_UI && typeof window.SONA3_LEGACY_UI.isInteractive === "function" && window.SONA3_LEGACY_UI.isInteractive());
+	        shouldBlockUi = !hasLoadedRows && !appInteractive;
 	        window.__SONA3_CASES_BLOCKING_LOAD__ = shouldBlockUi;
-	        if(shouldBlockUi && typeof showLoader === "function") loaderToken = showLoader("جاري تحميل الحالات المطلوبة...");
-	        else updateLoadingBadge(0);
+            // The same tracked token becomes a local soft indicator once the app
+            // shell is interactive; the full-screen overlay is never reopened.
+                if(!hasLoadedRows && !appInteractive && !backgroundLoad && typeof showLoader === "function"){
+                  loaderToken = showLoader("جاري تحميل الحالات المطلوبة...");
+                }else if(manualForce && !backgroundLoad && appInteractive && typeof showLoader === "function"){
+                  loaderToken = showLoader("جاري تحديث الحالات...");
+                }else{
+                  updateLoadingBadge(0);
+                }
+            debug("load.loader-mode", {loadId:loadId,shouldBlockUi:shouldBlockUi,appInteractive:appInteractive,hasLoadedRows:hasLoadedRows,backgroundLoad:backgroundLoad,loaderToken:loaderToken || ""});
 		        const firstPage = await withTimeout(
               listCasesPage({page:1, pageSize:Number(CONFIG.caseResultsPageSize) || 50}),
               STARTUP_STAGE_TIMEOUT_MS,
@@ -992,6 +1045,9 @@
               throw staleError;
             }
 		        allRows = firstPage.rows.slice();
+            window.__SONA3_HOME_RECENT_ROWS__ = allRows.slice(0,3);
+            window.__SONA3_HOME_RECENT_CHECKED__ = true;
+            window.__SONA3_HOME_RECENT_ERROR__ = "";
 		        window.__SONA3_CASES_TOTAL__ = Math.max(Number(firstPage.total) || 0, allRows.length);
 		        window.__SONA3_ACCESSIBLE_CASES_COUNT__ = Math.max(Number(firstPage.total) || 0, allRows.length);
 		        window.__SONA3_CASES_LAST_PAGE__ = firstPage;
@@ -1004,13 +1060,17 @@
 		        cacheTime = Date.now();
 		        refreshCasesUi(false);
 	        document.dispatchEvent(new CustomEvent("sona3:data-refresh-success",{detail:{count:window.__SONA3_ACCESSIBLE_CASES_COUNT__||allRows.length}}));
-	        if(manualForce && Date.now() - loadingStartedAt > 900) toast("تم تحديث الحالات بنجاح", "success", 1600);
+	        if(manualForce && !backgroundLoad && Date.now() - loadingStartedAt > 900) toast("تم تحديث الحالات بنجاح", "success", 1600);
             debug("load.success", {loadId:loadId,rows:allRows.length,total:window.__SONA3_CASES_TOTAL__,durationMs:Date.now()-loadingStartedAt});
 		        return allRows;
 	      }catch(e){
+            if(!Array.isArray(allRows) || !allRows.length){
+              window.__SONA3_HOME_RECENT_ERROR__ = e && e.message || "تعذر تحميل أحدث الحالات حاليًا";
+              window.__SONA3_HOME_RECENT_CHECKED__ = true;
+            }
             debug("load.failure", {loadId:loadId,code:e && e.code || "",message:e && e.message || String(e)}, "error");
 	        console.error("v067 Supabase load failed", e);
-	        toast(e.message || "تعذر تحميل الحالات", "error", 5000);
+	        if(!backgroundLoad) toast(e.message || "تعذر تحميل الحالات", "error", 5000);
 	        throw e;
 	      }finally{
             try{
@@ -1072,6 +1132,12 @@
     caseFieldsById = null;
     caseFieldsByKey = null;
     caseSectionsById = null;
+    caseCountsPromise = null;
+    caseCountsCache = null;
+    caseCountsCacheAt = 0;
+    regionsMapPromise = null;
+    regionsMapLoadedAt = 0;
+    regionsById = {};
     try{ allRows = []; }catch(_){}
     window.__SONA3_CASES_TOTAL__ = 0;
     window.__SONA3_ACCESSIBLE_CASES_COUNT__ = 0;
