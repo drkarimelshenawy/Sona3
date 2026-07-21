@@ -219,6 +219,9 @@
       (map[item.medical_request_id] = map[item.medical_request_id] || []).push(item);
     });
     remoteItems = (rows || []).map(function(row){return remoteToLocal(row, map);});
+    if(window.SONA3_REGION_SCOPE_V619 && typeof window.SONA3_REGION_SCOPE_V619.filterByRegion === "function"){
+      remoteItems = window.SONA3_REGION_SCOPE_V619.filterByRegion(remoteItems);
+    }
     syncRemoteToLegacyStore(remoteItems);
     loadedOnce = true;
     document.dispatchEvent(new CustomEvent("sona3:medical-data-updated", {detail:{items:remoteItems.slice(), source:"supabase"}}));

@@ -1,0 +1,25 @@
+/* Sona3 v6.1.9 — isolated release overrides. */
+html,body{min-height:100%;min-height:100dvh}
+.sona3-app-splash{height:100vh;min-height:100vh;height:100dvh;min-height:100dvh;inset:0;transition:opacity .22s ease,visibility .22s ease}
+.sona3-app-splash.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
+#distribution .dt-hero-line h2{white-space:nowrap}
+#distribution .dt-tabbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#distribution .dt-subtab-btn{min-width:0;width:100%;white-space:normal}
+#distribution .dt-panel:not(.active){display:none!important}
+#distribution .dt-manage-stack details.dt-main-collapse:not([open])>.dt-main-collapse-body{display:none}
+.dt-exception-picker{position:relative;min-width:0}
+.dt-exception-count{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:999px;background:#e8eef8;padding:0 7px}
+.dt-exception-suggestions{position:absolute;z-index:40;inset-inline:0;top:calc(100% - 2px);max-height:260px;overflow:auto;background:#fff;border:1px solid #d8e0ec;border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.14);padding:6px}
+.dt-exception-suggestion{display:block;width:100%;text-align:right;border:0;background:transparent;border-radius:9px;padding:10px;cursor:pointer}
+.dt-exception-suggestion:hover{background:#f1f5f9}
+.dt-exception-suggestion small{display:block;color:#64748b;margin-top:3px}
+.dt-exception-chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px;min-width:0}
+.dt-exception-chip{display:inline-flex;align-items:center;gap:7px;max-width:100%;background:#eef4ff;border:1px solid #cddcf7;border-radius:999px;padding:6px 10px}
+.dt-exception-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dt-exception-chip button{border:0;background:transparent;cursor:pointer;font-size:18px;line-height:1}
+#settings-section-logs,#settings-section-logs *{max-width:100%;min-width:0;box-sizing:border-box}
+#settings-section-logs .settings-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:nowrap}
+#settings-section-logs .log-card,#settings-section-logs .log-details,#settings-section-logs details,#settings-section-logs pre{width:100%;overflow-wrap:anywhere;white-space:normal}
+#settings-section-logs .logs-pagination{display:flex;justify-content:center;align-items:center;gap:10px;margin:14px 0}
+#settings-section-logs .technical-details{margin-top:8px}
+@media(max-width:480px){#distribution .dt-page{min-width:0}#distribution .dt-hero{padding-inline:10px}#distribution .dt-hero-line h2{font-size:1.18rem}#settings-section-logs .settings-section-head h3{font-size:1rem}#settings-section-logs .clean-toolbar .btn{padding-inline:10px}}

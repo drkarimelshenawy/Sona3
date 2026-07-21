@@ -98,7 +98,7 @@ async function saveRegionFromSettings(){
     const regionName = document.getElementById("regionFormName").value.trim();
     if(!regionName){ showToast("اسم المنطقة مطلوب", "warning"); return; }
     const bridge = window.SONA3_V070_SUPABASE_ADMIN_BRIDGE;
-    if(!bridge){ showToast("إدارة المناطق تحتاج Supabase regions. لن يتم تعديل Google Sheet.", "error", 6500); return; }
+    if(!bridge){ showToast("إدارة المناطق غير متاحة حاليًا.", "error", 6500); return; }
     try{
         showLoader("جاري حفظ المنطقة في Supabase...");
         const result = originalName ? await bridge.updateRegion(originalName, regionName) : await bridge.addRegion(regionName);
@@ -116,18 +116,33 @@ async function deleteRegionFromSettings(regionName){
         alert("ليس لديك صلاحية حذف المناطق");
         return;
     }
-    if(!confirm("هل أنت متأكد من تعطيل منطقة: " + regionName + "؟\n\nلن يتم تعديل Google Sheet.")) return;
     const bridge = window.SONA3_V070_SUPABASE_ADMIN_BRIDGE;
-    if(!bridge){ showToast("حذف/تعطيل المناطق يحتاج Supabase regions. لن يتم تعديل Google Sheet.", "error", 6500); return; }
+    if(!bridge || typeof bridge.previewRegionDelete !== "function" || typeof bridge.deleteRegion !== "function"){ showToast("وظيفة التعطيل الآمن غير متاحة في هذا الإصدار.", "error", 6500); return; }
     try{
-        showLoader("جاري تعطيل المنطقة في Supabase...");
-        const result = await bridge.deleteRegion(regionName);
+        showLoader("جاري معاينة أثر تعطيل المنطقة...");
+        const preview = await bridge.previewRegionDelete(regionName);
         hideLoader();
-        showToast(result.message || "تم تعطيل المنطقة", result.success ? "success" : "error");
-        if(result.success){ await loadRegionsForSettings(); await loadRegions(); }
+        if(!preview || preview.success === false){ throw new Error(preview && preview.message || "تعذر معاينة أثر المنطقة"); }
+        const summary = [
+            "المنطقة: " + (preview.region_name || regionName),
+            "الحالات المرتبطة: " + Number(preview.cases_count || 0),
+            "الطلبات الطبية: " + Number(preview.medical_requests_count || 0),
+            "عناصر التوزيعات: " + Number(preview.distribution_items_count || 0),
+            "التوزيعات المرتبطة: " + Number(preview.distributions_count || 0),
+            "تعيينات المستخدمين: " + Number(preview.user_assignments_count || 0)
+        ].join("\n");
+        if(!confirm("سيتم تعطيل المنطقة مع الاحتفاظ بالبيانات المرتبطة.\n\n" + summary + "\n\nهل تريد المتابعة؟")) return;
+        const reason = prompt("اكتب سبب تعطيل المنطقة (بحد أقصى 500 حرف):", "تعطيل المنطقة من لوحة الإدارة");
+        if(reason === null) return;
+        if(!String(reason).trim() || String(reason).trim().length > 500){ showToast("السبب مطلوب وبحد أقصى 500 حرف", "warning", 5000); return; }
+        showLoader("جاري تعطيل المنطقة بأمان...");
+        const result = await bridge.deleteRegion(regionName, String(reason).trim());
+        hideLoader();
+        showToast(result && result.message || "تم تعطيل المنطقة", result && result.success ? "success" : "error");
+        if(result && result.success){ await loadRegionsForSettings(); await loadRegions(); }
     }catch(err){
         hideLoader();
-        showToast(err.message || "تعذر تعطيل المنطقة في Supabase. تأكد من RLS.", "error", 7500);
+        showToast(err.message || "تعذر تعطيل المنطقة بأمان.", "error", 7500);
     }
 }
 

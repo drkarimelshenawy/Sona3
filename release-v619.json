@@ -1,0 +1,27 @@
+{
+  "version": "v6.1.9",
+  "release": "v6.1.9",
+  "build": "v619-20260721-production",
+  "cache_build_key": "sona3-v619-20260721-production",
+  "base": "v6.1.8 Interactivity Hotfix 4",
+  "date": "2026-07-21",
+  "production": true,
+  "scope": [
+    "unified-version",
+    "splash-lifecycle",
+    "auto-rotate",
+    "central-region-scope",
+    "safe-region-delete",
+    "safe-distribution-delete",
+    "atomic-delivery-bulk",
+    "activity-log-ui",
+    "medical-region-security"
+  ],
+  "no_regression": [
+    "runtime-interactivity-guard-v618-hf4",
+    "R2 and secure image signing",
+    "double-sided card printing",
+    "PDF dimensions",
+    "admin-create-user"
+  ]
+}

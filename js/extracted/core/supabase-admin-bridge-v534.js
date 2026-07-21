@@ -333,10 +333,21 @@
     return {success:true, message:"تم حفظ الإعدادات بنجاح"};
   }
 
-  async function listAuditLogs(limit){
+  async function rpcV619(name, body){
+    return request("/rest/v1/rpc/" + encodeURIComponent(name), {method:"POST",headers:headers(true),body:JSON.stringify(body || {})});
+  }
+
+  async function listAuditLogs(page, pageSize){
     try{
-      const rows = await request("/rest/v1/audit_logs?select=*&order=created_at.desc&limit=" + (Number(limit) || 200), {headers:headers(true)});
-      return {success:true, logs:(rows || []).map(function(row){ return {dateTime:row.created_at, username:row.actor_username || row.actor_id || "-", action:row.action, relatedCaseId:row.target_id, details:JSON.stringify(row.details || {})}; })};
+      const legacySingleLimit = pageSize == null && Number(page) > 100;
+      const safePage = legacySingleLimit ? 1 : Math.max(Number(page) || 1, 1);
+      const safeSize = legacySingleLimit ? 100 : Math.min(Math.max(Number(pageSize) || 100, 10), 100);
+      const offset = (safePage - 1) * safeSize;
+      const rows = await request("/rest/v1/audit_logs?select=*&order=created_at.desc&limit=" + safeSize + "&offset=" + offset, {headers:headers(true)});
+      return {success:true,page:safePage,pageSize:safeSize,hasMore:(rows || []).length === safeSize,logs:(rows || []).map(function(row){
+        const details = row.details && typeof row.details === "object" ? row.details : {};
+        return {dateTime:row.created_at, username:row.actor_username || row.actor_id || "-", action:row.action, relatedCaseId:row.target_id, targetTable:row.target_table || "", details:details, raw:row};
+      })};
     }catch(err){
       return {success:false, logs:[], message:"تعذر تحميل سجل النشاطات حاليًا."};
     }
@@ -527,10 +538,11 @@
     await audit("UPDATE_REGION", "regions", oldName, {name:oldName}, {name});
     return {success:true, region:rows && rows[0], message:"تم تحديث المنطقة بنجاح"};
   }
-  async function deleteRegion(name){
-    const rows = await request("/rest/v1/regions?name=eq." + enc(name), {method:"PATCH", headers:headers(true, {Prefer:"return=representation"}), body:JSON.stringify({is_active:false, deleted_at:nowIso(), updated_at:nowIso()})});
-    await audit("DELETE_REGION", "regions", name, {name}, {deleted_at:true});
-    return {success:true, region:rows && rows[0], message:"تم تعطيل المنطقة بنجاح"};
+  async function previewRegionDelete(name){
+    return rpcV619("preview_region_delete_v619", {target_region_id:null,target_region_name:String(name || "")});
+  }
+  async function deleteRegion(name, reason){
+    return rpcV619("delete_region_v619", {target_region_id:null,target_region_name:String(name || ""),reason:String(reason || "تعطيل المنطقة من لوحة الإدارة")});
   }
 
   function normalizeNotification(row){
@@ -681,11 +693,20 @@
     await audit("SAVE_DISTRIBUTION", "distributions", saved.id, null, {name:saved.name, items:itemRows.length});
     return {success:true, campaign:normalizeDistribution(saved, savedItems || []), message:"تم حفظ التوزيع بنجاح"};
   }
-  async function deleteDistribution(id){
+  async function previewDistributionDelete(id){
     if(!id) return {success:false, message:"معرّف التوزيع غير موجود"};
-    const rows = await request("/rest/v1/distributions?id=eq." + enc(id), {method:"PATCH", headers:headers(true, {Prefer:"return=representation"}), body:JSON.stringify({distribution_status:"deleted", deleted_at:nowIso(), updated_by:currentUserId(), updated_at:nowIso()})});
-    await audit("DELETE_DISTRIBUTION", "distributions", id, null, {deleted:true});
-    return {success:true, campaign:rows && rows[0], message:"تم حذف التوزيع بنجاح"};
+    return rpcV619("preview_distribution_delete_v619", {target_distribution_id:id});
+  }
+  async function deleteDistribution(id, reason){
+    if(!id) return {success:false, message:"معرّف التوزيع غير موجود"};
+    return rpcV619("delete_distribution_v619", {target_distribution_id:id,reason:String(reason || "حذف التوزيع من لوحة الإدارة")});
+  }
+  async function bulkUpdateDelivery(id, status, visibleIds, exceptionIds){
+    return rpcV619("bulk_update_delivery_v619", {
+      target_distribution_id:id, target_status:status,
+      visible_item_ids:Array.isArray(visibleIds) ? visibleIds : null,
+      exception_item_ids:Array.isArray(exceptionIds) ? exceptionIds : []
+    });
   }
 
   function normalizeOutputTemplate(template, fieldsByTemplate){
@@ -817,6 +838,7 @@
     listRegionRecords,
     addRegion,
     updateRegion,
+    previewRegionDelete,
     deleteRegion,
     listNotifications,
     saveNotification,
@@ -824,7 +846,9 @@
     deleteNotification,
     listDistributions,
     saveDistribution,
+    previewDistributionDelete,
     deleteDistribution,
+    bulkUpdateDelivery,
     listExportTemplates,
     saveExportTemplate,
     deleteExportTemplate,

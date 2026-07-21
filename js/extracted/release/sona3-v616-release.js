@@ -4,8 +4,8 @@
   if(window.__SONA3_V616_RELEASE__) return;
   window.__SONA3_V616_RELEASE__ = true;
 
-  var VERSION = "v6.1.8";
-  var BUILD = "v618-20260719-interactivity-hf4";
+  var VERSION = "v6.1.9";
+  var BUILD = "v619-20260721-production";
   var STORE_KEY = "sona3.medicalServices.v083";
   var MEDICAL_LOAD_KEY = "sona3.medical.v616.lastLoaded";
   var PRELOAD_PREFIX = "sona3.fullLoad.v616.";

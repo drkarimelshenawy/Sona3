@@ -1,8 +1,8 @@
-/* Sona3 V6.1.8 — verified app-shell service worker. */
-const SONA3_APP_VERSION = "v6.1.8";
-const SONA3_SW_VERSION = "sona3-v618-20260719-interactivity-hf4";
+/* Sona3 V6.1.9 — verified app-shell service worker. */
+const SONA3_APP_VERSION = "v6.1.9";
+const SONA3_SW_VERSION = "sona3-v619-20260721-production";
 const SONA3_STATIC_CACHE = `${SONA3_SW_VERSION}-static`;
-const CACHE_READY_PATH = "/__sona3_v618_interactivity_hf4_cache_ready__";
+const CACHE_READY_PATH = "/__sona3_v619_production_cache_ready__";
 
 // لا يُفعّل البناء إذا غاب أي ملف من هذه القائمة. وهي كل الملفات التي يعتمد
 // عليها index.html لتشغيل واجهة سليمة، وليس مجرد HTML منفردًا.
@@ -15,7 +15,7 @@ const CRITICAL_APP_SHELL = [
   "/css/release/sona3-v605-release.css", "/css/release/sona3-v606-release.css",
   "/css/release/sona3-v607-release.css", "/css/release/sona3-v608-release.css",
   "/css/release/sona3-v610-plus-release.css", "/css/release/sona3-v612-release.css",
-  "/css/release/sona3-v616-release.css", "/css/release/sona3-v617-release.css", "/css/release/sona3-v618-release.css",
+  "/css/release/sona3-v616-release.css", "/css/release/sona3-v617-release.css", "/css/release/sona3-v618-release.css", "/css/release/sona3-v619-release.css",
   "/js/extracted/sona3-v081-no-sw-guard.js", "/js/vendor/jszip-lite.js",
   "/js/extracted/core/auth-storage-v604.js", "/js/extracted/core/api.js",
   "/js/extracted/core/supabase-admin-bridge-v534.js", "/js/extracted/core/auth.js",
@@ -42,7 +42,8 @@ const CRITICAL_APP_SHELL = [
   "/js/extracted/release/sona3-v608-release.js", "/js/extracted/release/sona3-v609-release.js",
   "/js/extracted/release/sona3-v610-plus-release.js", "/js/extracted/release/sona3-v612-release.js",
   "/js/extracted/release/sona3-v616-release.js", "/js/extracted/release/sona3-v618-release.js",
-  "/js/extracted/core/runtime-interactivity-guard-v618-hf4.js"
+  "/js/extracted/core/runtime-interactivity-guard-v618-hf4.js", "/js/extracted/release/sona3-v619-release.js",
+  "/release-v619.json"
 ];
 
 // فشل هذه الملفات لا يمنع التشغيل لأن التطبيق لا يستدعيها عند فتح الصفحة الرئيسية.
@@ -125,7 +126,12 @@ const NETWORK_FIRST_PATHS = new Set([
   "/js/extracted/core/app/04-distribution-supabase-v534.js",
   "/js/extracted/core/professional-ui-sanitizer-v535.js",
   "/js/extracted/release/sona3-v616-release.js",
-  "/js/extracted/core/runtime-interactivity-guard-v618-hf4.js"
+  "/js/extracted/core/runtime-interactivity-guard-v618-hf4.js",
+  "/js/extracted/release/sona3-v619-release.js",
+  "/js/extracted/core/supabase-admin-bridge-v534.js",
+  "/js/extracted/sona3-v085-medical-supabase-bridge.js",
+  "/css/release/sona3-v619-release.css",
+  "/manifest.json"
 ]);
 
 async function networkFirstStatic(request){

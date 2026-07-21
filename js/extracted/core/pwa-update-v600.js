@@ -5,7 +5,7 @@
   window.__SONA3_V600_PWA_UPDATE__ = true;
   if(!("serviceWorker" in navigator) || !/^https?:$/.test(location.protocol)) return;
 
-  var BUILD = String((window.SONA3_CONFIG || {}).releaseCode || "v618-20260719-interactivity-hf4");
+  var BUILD = String((window.SONA3_CONFIG || {}).releaseCode || "v619-20260721-production");
   var refreshing = false;
 
   function debug(stage, detail, level){

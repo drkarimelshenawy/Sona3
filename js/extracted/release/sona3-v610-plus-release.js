@@ -5,8 +5,8 @@
   window.__SONA3_V610_PLUS_RELEASE__ = true;
 
   // هذا الملف متوافق مع إصدارات أقدم، لكنه لا يملك حق تغيير نسخة التشغيل.
-  // V6.1.8 هو المصدر الوحيد حتى لا يعيد التخزين المحلي إصدارًا قديمًا.
-  const AUTHORITATIVE_VERSION = "v6.1.8";
+  // V6.1.9 هو المصدر الوحيد حتى لا يعيد التخزين المحلي إصدارًا قديمًا.
+  const AUTHORITATIVE_VERSION = "v6.1.9";
   function cleanVersion(){ return AUTHORITATIVE_VERSION; }
   function applyVersion(value, persist){
     const version = AUTHORITATIVE_VERSION;

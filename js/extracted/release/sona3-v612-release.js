@@ -4,7 +4,7 @@
   if(window.__SONA3_V612_RELEASE__) return;
   window.__SONA3_V612_RELEASE__=true;
   // احتفظ بإصلاحات V6.1.2 فقط؛ يمنع هذا الملف فرض رقمها على V6.1.7.
-  var VERSION="v6.1.8";
+  var VERSION="v6.1.9";
 
   function meaningful(node){
     if(!node) return false;

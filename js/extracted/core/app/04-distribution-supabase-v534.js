@@ -7,6 +7,7 @@ const DT_SHARED_STORAGE_PATCH_VERSION = "v5.3.4 distribution-supabase-storage";
 let dtServerSyncInProgress = false;
 let dtLastServerLoadAt = 0;
 let dtCandidateRegionsFromSupabase = [];
+let dtDeleteDistributionInFlight = false;
 
 function deliveryBridge(){
     return window.SONA3_V070_SUPABASE_ADMIN_BRIDGE || null;
@@ -19,7 +20,7 @@ function deliveryCurrentRole(){
 
 function deliveryIsPrivilegedUser(){
     const role = deliveryCurrentRole();
-    return role === "super_admin" || role === "superadmin" || role === "admin" || role === "owner" || role === "system_owner";
+    return role === "super_admin" || role === "superadmin" || role === "owner" || role === "system_owner";
 }
 
 function userCanManageDistribution(){
@@ -323,30 +324,56 @@ openDeliveryFromSelect = function(selectId){
 };
 
 deleteDeliveryCampaign = async function(id){
+    if(dtDeleteDistributionInFlight){
+        showToast("عملية حذف التوزيع قيد التنفيذ بالفعل", "warning", 3500);
+        return;
+    }
     if(!userCanManageDistribution()){
         showPermissionDenied();
         return;
     }
     const campaign = dtCampaigns.find(function(c){ return c.id === id; });
     if(!campaign){ return; }
-    if(!confirm("حذف التوزيع: " + (campaign.name || "بدون اسم") + "؟")){ return; }
     const bridge = deliveryBridge();
-    if(!bridge || typeof bridge.deleteDistribution !== "function"){
-        showToast("حذف التوزيعات يحتاج Supabase bridge. لن يتم تعديل Google Sheet.", "error", 6500);
+    if(!bridge || typeof bridge.previewDistributionDelete !== "function" || typeof bridge.deleteDistribution !== "function"){
+        showToast("وظيفة الحذف الآمن غير متاحة في هذا الإصدار.", "error", 6500);
         return;
     }
+    const deleteButtons = Array.from(document.querySelectorAll('[onclick^="deleteDeliveryCampaign"]'));
+    dtDeleteDistributionInFlight = true;
+    deleteButtons.forEach(function(button){ button.disabled = true; });
     try{
-        showLoader("جاري تعطيل التوزيع في Supabase...");
-        const result = await bridge.deleteDistribution(id);
+        showLoader("جاري معاينة أثر حذف التوزيع...");
+        const preview = await bridge.previewDistributionDelete(id);
+        hideLoader();
+        if(!preview || preview.success === false){ throw new Error(preview && preview.message || "تعذر معاينة أثر التوزيع"); }
+        const summary = [
+            "التوزيع: " + (preview.distribution_name || campaign.name || "بدون اسم"),
+            "إجمالي العناصر: " + Number(preview.total_items || 0),
+            "استلم: " + Number(preview.received_count || 0),
+            "مؤجل: " + Number(preview.postponed_count || 0),
+            "لم يستلم: " + Number(preview.not_received_count || 0),
+            "بلا حالة: " + Number(preview.unset_count || 0),
+            "عدد المناطق: " + Number(preview.regions_count || 0)
+        ].join("\n");
+        if(!confirm("سيتم تعطيل التوزيع مع الاحتفاظ بعناصره للمراجعة.\n\n" + summary + "\n\nهل تريد المتابعة؟")) return;
+        const reason = prompt("اكتب سبب حذف التوزيع (بحد أقصى 500 حرف):", "حذف التوزيع من لوحة الإدارة");
+        if(reason === null) return;
+        if(!String(reason).trim() || String(reason).trim().length > 500){ showToast("السبب مطلوب وبحد أقصى 500 حرف", "warning", 5000); return; }
+        showLoader("جاري حذف التوزيع بأمان...");
+        const result = await bridge.deleteDistribution(id, String(reason).trim());
         hideLoader();
         if(!result || !result.success){ throw new Error(result && result.message || "تعذر حذف التوزيع"); }
         dtCampaigns = dtCampaigns.filter(function(c){ return c.id !== id; });
         if(dtCurrentCampaign.id === id){ dtCurrentCampaign = createEmptyDeliveryCampaign(); }
         renderDeliveryAll();
-        showToast(result.message || "تم حذف التوزيع من Supabase", "success");
+        showToast(result.message || "تم حذف التوزيع بأمان", "success");
     }catch(err){
+        showToast(err.message || "تعذر حذف التوزيع بأمان", "error", 7000);
+    }finally{
         hideLoader();
-        showToast(err.message || "تعذر حذف التوزيع في Supabase", "error", 7000);
+        dtDeleteDistributionInFlight = false;
+        deleteButtons.forEach(function(button){ button.disabled = false; });
     }
 };
 
