@@ -1,8 +1,8 @@
-/* Sona3 V6.1.9 — verified app-shell service worker. */
+/* Sona3 V6.1.9 PWA Hotfix 1 — query-safe verified app-shell service worker. */
 const SONA3_APP_VERSION = "v6.1.9";
-const SONA3_SW_VERSION = "sona3-v619-20260721-production";
+const SONA3_SW_VERSION = "sona3-v619-20260721-pwa-hotfix1";
 const SONA3_STATIC_CACHE = `${SONA3_SW_VERSION}-static`;
-const CACHE_READY_PATH = "/__sona3_v619_production_cache_ready__";
+const CACHE_READY_PATH = "/__sona3_v619_pwa_hotfix1_cache_ready__";
 
 // لا يُفعّل البناء إذا غاب أي ملف من هذه القائمة. وهي كل الملفات التي يعتمد
 // عليها index.html لتشغيل واجهة سليمة، وليس مجرد HTML منفردًا.
@@ -134,16 +134,27 @@ const NETWORK_FIRST_PATHS = new Set([
   "/manifest.json"
 ]);
 
+function canonicalCacheRequest(request){
+  const url = new URL(typeof request === "string" ? request : request.url, self.location.origin);
+  return new Request(new URL(url.pathname, self.location.origin).href, {method:"GET"});
+}
+
+async function matchStatic(cache, request){
+  if(!cache) return null;
+  return (await cache.match(request, {ignoreSearch:true}))
+    || (await cache.match(canonicalCacheRequest(request)));
+}
+
 async function networkFirstStatic(request){
   const cache = await healthyCache();
   try{
     const response = await fetch(new Request(request, {cache:"no-store"}));
     if(response && response.ok){
-      if(cache) await cache.put(request, response.clone()).catch(() => {});
+      if(cache) await cache.put(canonicalCacheRequest(request), response.clone()).catch(() => {});
       return response;
     }
   }catch(_){ /* verified cache fallback below */ }
-  return (cache && await cache.match(request)) || new Response("Not available offline", {status:503, headers:{"Content-Type":"text/plain; charset=utf-8"}});
+  return (await matchStatic(cache, request)) || new Response("Not available offline", {status:503, headers:{"Content-Type":"text/plain; charset=utf-8"}});
 }
 
 async function navigationResponse(event){
@@ -165,7 +176,7 @@ self.addEventListener("fetch", event => {
   if(NETWORK_FIRST_PATHS.has(url.pathname)) { event.respondWith(networkFirstStatic(event.request)); return; }
   event.respondWith((async () => {
     const cache = await healthyCache();
-    const cached = cache && await cache.match(event.request);
+    const cached = await matchStatic(cache, event.request);
     if(cached) return cached;
     try { return await fetch(event.request); }
     catch (_) { return new Response("Not available offline", {status:503, headers:{"Content-Type":"text/plain; charset=utf-8"}}); }

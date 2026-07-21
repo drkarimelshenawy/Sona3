@@ -1096,6 +1096,6 @@ window.__SONA3_V617_BUILD__ = Object.freeze({
 
 // المصدر التشخيصي الحالي للإصدار الإنتاجي.
 window.__SONA3_V619_BUILD__ = Object.freeze({
-  build:"SONA3_V619_PRODUCTION", version:"v6.1.9", releaseCode:"v619-20260721-production",
-  serviceWorkerVersion:"sona3-v619-20260721-production", scope:"v619-security-delivery-splash-over-v618-hf4"
+  build:"SONA3_V619_PRODUCTION", version:"v6.1.9", releaseCode:"v619-20260721-pwa-hotfix1",
+  serviceWorkerVersion:"sona3-v619-20260721-pwa-hotfix1", scope:"v619-security-delivery-splash-over-v618-hf4-pwa-cache-hotfix1"
 });

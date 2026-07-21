@@ -1,8 +1,8 @@
 {
   "version": "v6.1.9",
   "release": "v6.1.9",
-  "build": "v619-20260721-production",
-  "cache_build_key": "sona3-v619-20260721-production",
+  "build": "v619-20260721-pwa-hotfix1",
+  "cache_build_key": "sona3-v619-20260721-pwa-hotfix1",
   "base": "v6.1.8 Interactivity Hotfix 4",
   "date": "2026-07-21",
   "production": true,
@@ -15,7 +15,8 @@
     "safe-distribution-delete",
     "atomic-delivery-bulk",
     "activity-log-ui",
-    "medical-region-security"
+    "medical-region-security",
+    "pwa-query-cache-hotfix"
   ],
   "no_regression": [
     "runtime-interactivity-guard-v618-hf4",
