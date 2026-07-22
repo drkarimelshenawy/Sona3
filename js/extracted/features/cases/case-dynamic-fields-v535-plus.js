@@ -681,6 +681,7 @@
       region:resolved("region"),
       volunteer:resolved("volunteer") || resolved("volunteer_name"),
       notes:resolved("notes"),
+      priority:resolved("priority"),
       dynamic:dynamic,
       valuesByKey:Object.assign({},currentEditCompatibilityValues,byKey),
       renderedKeys:Object.keys(byKey)

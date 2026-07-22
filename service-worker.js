@@ -1,8 +1,8 @@
-/* Sona3 V6.1.9 PWA Hotfix 1 — query-safe verified app-shell service worker. */
+/* Sona3 V6.1.9 Priority Hotfix 1 — query-safe verified app-shell service worker. */
 const SONA3_APP_VERSION = "v6.1.9";
-const SONA3_SW_VERSION = "sona3-v619-20260721-pwa-hotfix1";
+const SONA3_SW_VERSION = "sona3-v619-20260722-priority-hotfix1";
 const SONA3_STATIC_CACHE = `${SONA3_SW_VERSION}-static`;
-const CACHE_READY_PATH = "/__sona3_v619_pwa_hotfix1_cache_ready__";
+const CACHE_READY_PATH = "/__sona3_v619_priority_hotfix1_cache_ready__";
 
 // لا يُفعّل البناء إذا غاب أي ملف من هذه القائمة. وهي كل الملفات التي يعتمد
 // عليها index.html لتشغيل واجهة سليمة، وليس مجرد HTML منفردًا.
@@ -123,6 +123,7 @@ const NETWORK_FIRST_PATHS = new Set([
   "/js/extracted/core/pwa-update-v600.js",
   "/js/extracted/core/00-build-info.js",
   "/js/extracted/features/cases/cases.js",
+  "/js/extracted/features/cases/case-dynamic-fields-v535-plus.js",
   "/js/extracted/core/app/04-distribution-supabase-v534.js",
   "/js/extracted/core/professional-ui-sanitizer-v535.js",
   "/js/extracted/release/sona3-v616-release.js",
