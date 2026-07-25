@@ -5,8 +5,13 @@
   window.__SONA3_V619_RELEASE__ = true;
 
   var VERSION = "v6.1.9";
-  var BUILD = "v619-20260721-production";
+  var BUILD = "v619-20260725-refresh-css-hotfix1";
   var hiddenSplash = false;
+  var splashHideRequested = false;
+  var splashCssWaitStartedAt = 0;
+  var splashCssWaitTimer = 0;
+  var splashCssRecoveryShown = false;
+  var SPLASH_CSS_WAIT_LIMIT_MS = 15000;
   var exceptionIds = new Set();
   var logPage = 1;
   var logPageSize = 100;
@@ -32,16 +37,75 @@
     var input=document.getElementById("designAppVersion"); if(input&&document.activeElement!==input){input.value=VERSION;input.placeholder="مثال: "+VERSION;}
   }
 
-  function hideSplash(){
+  var REQUIRED_BOOT_CSS = [
+    "sona3-v081-inline-css.css",
+    "sona3-v618-release.css",
+    "sona3-v619-release.css"
+  ];
+
+  function criticalCssLinks(){
+    var links=Array.from(document.querySelectorAll('link[rel="stylesheet"][href]'));
+    return REQUIRED_BOOT_CSS.map(function(fileName){
+      return links.find(function(link){
+        return safe(function(){
+          return new URL(link.href,window.location.href).pathname.endsWith("/"+fileName);
+        },false);
+      }) || null;
+    }).filter(Boolean);
+  }
+
+  function criticalStylesReady(){
+    var links=criticalCssLinks();
+    if(links.length!==REQUIRED_BOOT_CSS.length) return false;
+    return links.every(function(link){ return !!link.sheet; });
+  }
+
+  function removeSplashNow(){
     if(hiddenSplash) return;
     var splash=document.getElementById("sona3AppSplash");
     if(!splash){ hiddenSplash=true; return; }
     hiddenSplash=true;
+    if(splashCssWaitTimer){ clearTimeout(splashCssWaitTimer); splashCssWaitTimer=0; }
     splash.classList.add("is-hidden");
     splash.setAttribute("aria-hidden","true");
     document.documentElement.classList.remove("splash-open","sona3-splash-open");
     document.body && document.body.classList.remove("splash-open","sona3-splash-open","no-scroll");
     setTimeout(function(){ if(splash.parentNode) splash.parentNode.removeChild(splash); },280);
+  }
+
+  function showCssRecovery(){
+    if(splashCssRecoveryShown || hiddenSplash) return;
+    splashCssRecoveryShown=true;
+    var splash=document.getElementById("sona3AppSplash");
+    if(!splash) return;
+    var box=document.createElement("div");
+    box.id="sona3CssRecoveryMessage";
+    box.setAttribute("role","alert");
+    box.style.cssText="position:absolute;left:16px;right:16px;bottom:28px;z-index:5;max-width:440px;margin:auto;padding:14px;border-radius:12px;background:rgba(255,255,255,.96);color:#082b5d;text-align:center;font:600 14px/1.6 system-ui,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.22)";
+    box.innerHTML='<div>تعذر استكمال تحميل تنسيق التطبيق.</div><button type="button" style="margin-top:10px;border:0;border-radius:9px;padding:9px 16px;background:#082b5d;color:#fff;font:inherit;cursor:pointer">إعادة المحاولة</button>';
+    var button=box.querySelector("button");
+    if(button) button.addEventListener("click",function(){ window.location.reload(); });
+    splash.appendChild(box);
+  }
+
+  function scheduleSplashRelease(){
+    if(hiddenSplash || !splashHideRequested) return;
+    if(criticalStylesReady()){ removeSplashNow(); return; }
+    if(!splashCssWaitStartedAt) splashCssWaitStartedAt=Date.now();
+    if(Date.now()-splashCssWaitStartedAt>=SPLASH_CSS_WAIT_LIMIT_MS){
+      showCssRecovery();
+      return;
+    }
+    if(splashCssWaitTimer) return;
+    splashCssWaitTimer=setTimeout(function(){
+      splashCssWaitTimer=0;
+      scheduleSplashRelease();
+    },100);
+  }
+
+  function hideSplash(){
+    splashHideRequested=true;
+    scheduleSplashRelease();
   }
 
   function wrapOutcome(name){
@@ -223,6 +287,11 @@
   }
 
   function bind(){
+    criticalCssLinks().forEach(function(link){
+      link.addEventListener("load",scheduleSplashRelease,{once:true});
+      link.addEventListener("error",scheduleSplashRelease,{once:true});
+    });
+    window.addEventListener("load",scheduleSplashRelease,{once:true});
     applyVersion(); wrapOutcome("showApp"); wrapOutcome("showLogin"); checkBootState(); installDistribution(); applyRegionSelectScope(document);
     window.loadLogsForSettings=function(){return loadLogs(1);}; window.renderLogsList=renderLogs;
     document.addEventListener("sona3:session-ready",function(){applyVersion();checkBootState();applyRegionSelectScope(document);});
@@ -234,7 +303,7 @@
       if(!e.target.closest(".dt-exception-picker")){var b=document.getElementById("dtExceptionSuggestions");if(b)b.hidden=true;}
     });
     new MutationObserver(function(mutations){mutations.forEach(function(m){m.addedNodes.forEach(function(n){if(n.nodeType!==1)return;applyRegionSelectScope(n);if(n.parentElement&&n.parentElement.matches("select"))applyRegionSelectScope(n.parentElement);});});}).observe(document.documentElement,{childList:true,subtree:true});
-    setTimeout(checkBootState,250); setTimeout(checkBootState,1200); setTimeout(hideSplash,15000);
+    setTimeout(checkBootState,250); setTimeout(checkBootState,1200); setTimeout(function(){ splashHideRequested=true; scheduleSplashRelease(); },15000);
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",bind,{once:true});else bind();
 })();

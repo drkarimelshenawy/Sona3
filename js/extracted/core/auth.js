@@ -5,6 +5,37 @@
               loadCSV, loadRegions, activateTab, applyPermissions, refreshExportButtons) */
 
 let currentUser = null;
+let beforeLoginNotificationsScheduled = false;
+let beforeLoginNotificationsToken = 0;
+
+function isLoginScreenActive(){
+    const loginScreen = document.getElementById("loginScreen");
+    const mainApp = document.getElementById("mainApp");
+    return !!loginScreen
+        && loginScreen.style.display !== "none"
+        && (!mainApp || mainApp.style.display === "none");
+}
+
+function scheduleBeforeLoginNotifications(){
+    if(beforeLoginNotificationsScheduled){ return; }
+    beforeLoginNotificationsScheduled = true;
+    const token = ++beforeLoginNotificationsToken;
+
+    window.setTimeout(async function(){
+        try{
+            if(token !== beforeLoginNotificationsToken || !isLoginScreenActive()){ return; }
+            if(typeof window.loadActiveNotifications === "function"){
+                await window.loadActiveNotifications("beforeLogin");
+            }
+        }catch(err){
+            console.warn("Before-login notifications load skipped", err && err.message || err);
+        }finally{
+            if(token === beforeLoginNotificationsToken){
+                beforeLoginNotificationsScheduled = false;
+            }
+        }
+    }, 300);
+}
 
 /* ===== B05) Login / Session / App initialization ===== */
 async function loadSettings(){
@@ -45,6 +76,7 @@ function showLogin(){
     document.getElementById("mainApp").style.display = "none";
     if(window.SONA3_NAVIGATION_MANAGER && window.SONA3_NAVIGATION_MANAGER.setLoginRoute){ window.SONA3_NAVIGATION_MANAGER.setLoginRoute(); }
     else if(window.history && window.location.pathname !== "/login"){ history.replaceState({sona3:true,auth:"login"},"","/login"); }
+    scheduleBeforeLoginNotifications();
 }
 
 function legacyUpdateUserIdentity(){
@@ -62,6 +94,8 @@ function legacyUpdateUserIdentity(){
 }
 
 function legacyShowApp(){
+    beforeLoginNotificationsToken++;
+    beforeLoginNotificationsScheduled = false;
     document.getElementById("loginScreen").style.display = "none";
     document.getElementById("mainApp").style.display = "block";
     const topUserBar = document.getElementById("topUserBar");

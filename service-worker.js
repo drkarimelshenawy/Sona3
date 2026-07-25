@@ -1,8 +1,8 @@
-/* Sona3 V6.1.9 Priority Hotfix 1 — query-safe verified app-shell service worker. */
+/* Sona3 V6.1.9 Refresh CSS Hotfix 1 — prevent unstyled UI during refresh. */
 const SONA3_APP_VERSION = "v6.1.9";
-const SONA3_SW_VERSION = "sona3-v619-20260722-priority-hotfix1";
+const SONA3_SW_VERSION = "sona3-v619-20260725-refresh-css-hotfix1";
 const SONA3_STATIC_CACHE = `${SONA3_SW_VERSION}-static`;
-const CACHE_READY_PATH = "/__sona3_v619_priority_hotfix1_cache_ready__";
+const CACHE_READY_PATH = "/__sona3_v619_refresh_css_hotfix1_cache_ready__";
 
 // لا يُفعّل البناء إذا غاب أي ملف من هذه القائمة. وهي كل الملفات التي يعتمد
 // عليها index.html لتشغيل واجهة سليمة، وليس مجرد HTML منفردًا.
@@ -129,6 +129,8 @@ const NETWORK_FIRST_PATHS = new Set([
   "/js/extracted/release/sona3-v616-release.js",
   "/js/extracted/core/runtime-interactivity-guard-v618-hf4.js",
   "/js/extracted/release/sona3-v619-release.js",
+  "/js/extracted/core/auth.js",
+  "/js/extracted/features/notifications/notifications.js",
   "/js/extracted/core/supabase-admin-bridge-v534.js",
   "/js/extracted/sona3-v085-medical-supabase-bridge.js",
   "/css/release/sona3-v619-release.css",
@@ -174,7 +176,12 @@ self.addEventListener("fetch", event => {
   const url = new URL(event.request.url);
   if(isSensitive(url)) return;
   if(event.request.mode === "navigate") { event.respondWith(navigationResponse(event)); return; }
-  if(NETWORK_FIRST_PATHS.has(url.pathname)) { event.respondWith(networkFirstStatic(event.request)); return; }
+  // جميع ملفات CSS تستخدم Network First مع رجوع إلى آخر كاش موثّق،
+  // حتى لا تظهر واجهة HTML خام أثناء دورة تحديث الـPWA.
+  if(NETWORK_FIRST_PATHS.has(url.pathname) || url.pathname.startsWith("/css/")) {
+    event.respondWith(networkFirstStatic(event.request));
+    return;
+  }
   event.respondWith((async () => {
     const cache = await healthyCache();
     const cached = await matchStatic(cache, event.request);

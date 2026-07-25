@@ -148,6 +148,20 @@ function displayNotification(n){
     }
 }
 
+function notificationPlacementIsActive(placement){
+    const loginScreen = document.getElementById('loginScreen');
+    const mainApp = document.getElementById('mainApp');
+    if(placement === 'beforeLogin'){
+        return !!loginScreen
+            && loginScreen.style.display !== 'none'
+            && (!mainApp || mainApp.style.display === 'none');
+    }
+    if(placement === 'afterLogin'){
+        return !!mainApp && mainApp.style.display !== 'none';
+    }
+    return true;
+}
+
 async function loadActiveNotifications(placement){
     try{
         const bridge = window.SONA3_V070_SUPABASE_ADMIN_BRIDGE;
@@ -157,7 +171,11 @@ async function loadActiveNotifications(placement){
         activeNotificationsCache = (result.notifications || []).map(normalizeNotification);
         activeNotificationsCache
             .filter(n => n.enabled && (!placement || n.placement === placement))
-            .forEach(n => setTimeout(()=>displayNotification(n), n.type === 'modal' ? 600 : 250));
+            .forEach(n => setTimeout(function(){
+                if(notificationPlacementIsActive(placement)){
+                    displayNotification(n);
+                }
+            }, n.type === 'modal' ? 600 : 250));
     }catch(err){
         // الإشعارات مساعدة وليست مانعة لتشغيل النظام.
     }
