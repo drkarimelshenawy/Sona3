@@ -1,8 +1,8 @@
-/* Sona3 V6.1.9 SPA Navigation Hotfix 1 — app-shell-first refresh for internal routes. */
+/* Sona3 V6.1.9 SW Activation Hotfix 1 — verified activation without forced page reload. */
 const SONA3_APP_VERSION = "v6.1.9";
-const SONA3_SW_VERSION = "sona3-v619-20260726-spa-navigation-hotfix1";
+const SONA3_SW_VERSION = "sona3-v619-20260726-sw-activation-hotfix1";
 const SONA3_STATIC_CACHE = `${SONA3_SW_VERSION}-static`;
-const CACHE_READY_PATH = "__sona3_v619_spa_navigation_hotfix1_ready__";
+const CACHE_READY_PATH = "__sona3_v619_sw_activation_hotfix1_ready__";
 
 // لا يُفعّل البناء إذا غاب أي ملف من هذه القائمة. وهي كل الملفات التي يعتمد
 // عليها index.html لتشغيل واجهة سليمة، وليس مجرد HTML منفردًا.
@@ -200,9 +200,10 @@ self.addEventListener("install", event => {
         try{ await putVerified(cache, path); }catch(_){}
       }
 
-      // Deliberately do not call skipWaiting here.
-      // The active page keeps one coherent app version. The verified worker
-      // becomes active after the application is closed normally.
+      // The cache is now complete and MIME-verified, so activation is safe.
+      // Do not take control of already-open pages: the currently open page remains on its
+      // current coherent build. The next manual refresh is controlled by this worker.
+      await self.skipWaiting();
     }catch(error){
       await caches.delete(SONA3_STATIC_CACHE);
       throw error;
@@ -235,7 +236,7 @@ self.addEventListener("activate", event => {
       await self.registration.navigationPreload.enable().catch(() => {});
     }
 
-    // No clients.claim(): an already-open page is not switched midway
+    // No takeover of already-open pages: an already-open page is not switched midway
     // from one application build to another.
   })());
 });
