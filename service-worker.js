@@ -1,8 +1,8 @@
-/* Sona3 V6.1.9 SW Activation Hotfix 1 — verified activation without forced page reload. */
+/* Sona3 V6.1.9 Refresh Final Hotfix — atomic cache, MIME validation, no forced reload. */
 const SONA3_APP_VERSION = "v6.1.9";
-const SONA3_SW_VERSION = "sona3-v619-20260726-sw-activation-hotfix1";
+const SONA3_SW_VERSION = "sona3-v619-20260726-refresh-final-hotfix";
 const SONA3_STATIC_CACHE = `${SONA3_SW_VERSION}-static`;
-const CACHE_READY_PATH = "__sona3_v619_sw_activation_hotfix1_ready__";
+const CACHE_READY_PATH = "__sona3_v619_refresh_final_hotfix_ready__";
 
 // لا يُفعّل البناء إذا غاب أي ملف من هذه القائمة. وهي كل الملفات التي يعتمد
 // عليها index.html لتشغيل واجهة سليمة، وليس مجرد HTML منفردًا.
@@ -200,10 +200,9 @@ self.addEventListener("install", event => {
         try{ await putVerified(cache, path); }catch(_){}
       }
 
-      // The cache is now complete and MIME-verified, so activation is safe.
-      // Do not take control of already-open pages: the currently open page remains on its
-      // current coherent build. The next manual refresh is controlled by this worker.
-      await self.skipWaiting();
+      // Deliberately do not call skipWaiting here.
+      // The active page keeps one coherent app version. The verified worker
+      // becomes active after the application is closed normally.
     }catch(error){
       await caches.delete(SONA3_STATIC_CACHE);
       throw error;
@@ -236,7 +235,7 @@ self.addEventListener("activate", event => {
       await self.registration.navigationPreload.enable().catch(() => {});
     }
 
-    // No takeover of already-open pages: an already-open page is not switched midway
+    // No clients.claim(): an already-open page is not switched midway
     // from one application build to another.
   })());
 });
@@ -320,59 +319,19 @@ async function networkFirstStatic(request){
   }
 }
 
-function isSpaNavigation(relativePath){
-  const path = String(relativePath || "/");
-  if(path.startsWith("/developer-center")) return false;
-  if(/\.[a-z0-9]{2,8}$/i.test(path)) return false;
-  return true;
-}
-
-async function refreshAppShellInBackground(cache){
-  if(!cache) return;
-  const indexRequest = new Request(scopedUrl("index.html"));
-  try{
-    const response = await fetchValidated(indexRequest, "no-store");
-    await cache.put(indexRequest, response.clone());
-    await cache.put(new Request(scopedUrl("")), response.clone());
-  }catch(_){
-    /* Keep the last verified app shell. */
-  }
-}
-
-async function navigationResponse(event, relativePath){
-  const cache = await healthyCache();
-  const indexRequest = new Request(scopedUrl("index.html"));
-  const rootRequest = new Request(scopedUrl(""));
-
-  if(isSpaNavigation(relativePath)){
-    const shell =
-      (await matchStatic(cache, indexRequest))
-      || (await matchStatic(cache, rootRequest));
-
-    if(shell){
-      event.waitUntil(refreshAppShellInBackground(cache));
-      return shell;
-    }
-
-    try{
-      const response = await fetchValidated(indexRequest, "no-store");
-      if(cache){
-        await cache.put(indexRequest, response.clone()).catch(() => {});
-        await cache.put(rootRequest, response.clone()).catch(() => {});
-      }
-      return response;
-    }catch(_){
-      return safeOfflinePage();
-    }
-  }
-
+async function navigationResponse(event){
   try{
     const preload = await event.preloadResponse;
     if(preload && validResponseFor(preload, event.request)){
       return preload;
     }
+
     return await fetchValidated(event.request, "no-store");
   }catch(_){
+    const cache = await healthyCache();
+    const indexRequest = new Request(scopedUrl("index.html"));
+    const rootRequest = new Request(scopedUrl(""));
+
     return (await matchStatic(cache, indexRequest))
       || (await matchStatic(cache, rootRequest))
       || safeOfflinePage();
@@ -389,7 +348,7 @@ self.addEventListener("fetch", event => {
   if(relative === null) return;
 
   if(event.request.mode === "navigate"){
-    event.respondWith(navigationResponse(event, relative));
+    event.respondWith(navigationResponse(event));
     return;
   }
 

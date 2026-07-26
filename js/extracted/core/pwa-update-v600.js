@@ -1,4 +1,4 @@
-/* Sona3 v6.1.9 SW Activation Hotfix 1 — activate verified worker, never force reload. */
+/* Sona3 v6.1.9 Refresh Final Hotfix — safe PWA update lifecycle. */
 (function(){
   "use strict";
 
@@ -14,7 +14,7 @@
 
   var BUILD = String(
     (window.SONA3_CONFIG || {}).releaseCode ||
-    "v619-20260726-sw-activation-hotfix1"
+    "v619-20260726-refresh-final-hotfix"
   );
 
   function debug(stage, detail, level){
@@ -30,18 +30,6 @@
     }
   }
 
-  function activateWaitingWorker(registration){
-    if(!registration || !registration.waiting) return false;
-    try{
-      registration.waiting.postMessage({type:"SKIP_WAITING"});
-      debug("waiting-worker-activation-requested", {build:BUILD});
-      return true;
-    }catch(error){
-      debug("waiting-worker-activation-failure", error, "warn");
-      return false;
-    }
-  }
-
   window.addEventListener("load", function(){
     navigator.serviceWorker
       .register("/service-worker.js", {updateViaCache:"none"})
@@ -52,9 +40,14 @@
           hasWaiting:!!registration.waiting
         });
 
-        // Release any worker left waiting by a previous deployment.
-        activateWaitingWorker(registration);
-
+        /*
+         * Do not call SKIP_WAITING automatically.
+         * Do not reload on controllerchange.
+         *
+         * The current page remains on one coherent HTML/CSS/JS build.
+         * A fully verified waiting worker activates after the application
+         * is closed normally, then controls the next launch.
+         */
         registration.addEventListener("updatefound", function(){
           var worker = registration.installing;
           if(!worker) return;
@@ -68,18 +61,12 @@
             });
 
             if(worker.state === "installed"){
-              activateWaitingWorker(registration);
+              debug("update-ready-next-launch", {
+                controlled:!!navigator.serviceWorker.controller,
+                build:BUILD
+              });
             }
           });
-        });
-
-        /*
-         * Deliberately no forced page reload on controllerchange.
-         * The new verified worker activates, but the user remains on the
-         * current coherent page. The next normal refresh uses the new worker.
-         */
-        navigator.serviceWorker.addEventListener("controllerchange", function(){
-          debug("controller-changed-no-forced-reload", {build:BUILD});
         });
 
         registration.update().catch(function(error){
