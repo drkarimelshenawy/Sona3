@@ -318,13 +318,138 @@ function getCurrentSearchQuery(){
     return el ? el.value.trim().toLowerCase() : "";
 }
 
+
+function normalizedNationalIdForSearch(value){
+    return String(value || "").replace(/\D+/g, "");
+}
+
+function formatDetailedMainSearchDate(value){
+    if(!value) return "-";
+    try{ return new Date(value).toLocaleDateString("ar-EG"); }
+    catch(_){ return String(value); }
+}
+
+async function searchDetailedResearchFromMain(query){
+    if(typeof userHasPermission === "function" && !userHasPermission("canDetailedSearch")){
+        return {rows:[], total:0, hidden:true, reason:"permission"};
+    }
+    if(query.length < 3){
+        return {rows:[], total:0, minQuery:true};
+    }
+    const api = window.SONA3_DETAILED_RESEARCH;
+    if(!api || typeof api.searchFromMain !== "function"){
+        return {rows:[], total:0, error:"وحدة البحث التفصيلي غير متاحة"};
+    }
+    try{
+        return await api.searchFromMain(query, {limit:50});
+    }catch(error){
+        console.warn("تعذر البحث في حالات البحث التفصيلي", error);
+        return {rows:[], total:0, error:error && error.message || "تعذر البحث في حالات البحث التفصيلي"};
+    }
+}
+
+function detailedMainSearchResultsHtml(rows, normalRows, state){
+    rows = Array.isArray(rows) ? rows : [];
+    normalRows = Array.isArray(normalRows) ? normalRows : [];
+    state = state || {};
+
+    if(state.error){
+        return `<div class="sona3-unified-search-note error">${escapeText(state.error)}</div>`;
+    }
+    if(state.minQuery){
+        return `<div class="sona3-unified-search-note">اكتب 3 أحرف أو أرقام على الأقل للبحث داخل حالات البحث التفصيلي.</div>`;
+    }
+    if(!rows.length){
+        return `<div class="sona3-unified-search-note">لا توجد حالات بحث تفصيلي مطابقة.</div>`;
+    }
+
+    const normalNationalIds = new Set(normalRows.map(row => normalizedNationalIdForSearch(row && row[2])).filter(Boolean));
+    const cards = rows.map(row => {
+        const nationalId = normalizedNationalIdForSearch(row && row.national_id);
+        const hasNormalCase = !!(nationalId && normalNationalIds.has(nationalId));
+        return `
+            <article class="sona3-detailed-search-card">
+                <div class="sona3-detailed-search-card-head">
+                    <div>
+                        <span class="sona3-record-type-badge detailed">بحث حالة تفصيلي</span>
+                        <h3>${escapeText(row && row.beneficiary_name || "بدون اسم")}</h3>
+                    </div>
+                    ${hasNormalCase ? `<span class="sona3-record-link-badge">مطابق لحالة عادية معروضة</span>` : ``}
+                </div>
+                <div class="sona3-detailed-search-meta">
+                    <span><strong>الكود:</strong> ${escapeText(row && row.research_code || "-")}</span>
+                    <span><strong>الرقم القومي:</strong> ${escapeText(row && row.national_id || "-")}</span>
+                    <span><strong>الهاتف:</strong> ${escapeText(row && row.phone || "-")}</span>
+                    <span><strong>المنطقة:</strong> ${escapeText(row && row.region_name || "-")}</span>
+                    <span class="wide"><strong>القرية / العنوان:</strong> ${escapeText(row && row.village_address || "-")}</span>
+                    <span><strong>تاريخ الإنشاء:</strong> ${escapeText(formatDetailedMainSearchDate(row && row.created_at))}</span>
+                </div>
+                <div class="sona3-detailed-search-actions">
+                    <button type="button" class="btn btn-primary" onclick="openDetailedResearchMainResult('${escapeText(row && row.id || "")}')">فتح البحث التفصيلي</button>
+                </div>
+            </article>`;
+    }).join("");
+
+    return cards + (state.limited ? `<div class="sona3-unified-search-note">تم عرض أول ${Number(state.limit) || rows.length} نتيجة من البحث التفصيلي. استخدم عبارة بحث أدق لعرض السجل المطلوب.</div>` : ``);
+}
+
+function openDetailedResearchMainResult(id){
+    const api = window.SONA3_DETAILED_RESEARCH;
+    if(!api || typeof api.openFromMainSearch !== "function"){
+        if(typeof showToast === "function") showToast("تعذر فتح البحث التفصيلي", "error", 4500);
+        return;
+    }
+    return api.openFromMainSearch(id);
+}
+window.openDetailedResearchMainResult = openDetailedResearchMainResult;
+
+function renderUnifiedMainSearch(caseRows, detailedState){
+    const host = document.getElementById("searchResults");
+    if(!host) return;
+
+    caseRows = Array.isArray(caseRows) ? caseRows : [];
+    detailedState = detailedState || {rows:[]};
+    const detailedRows = Array.isArray(detailedState.rows) ? detailedState.rows : [];
+    window.__SONA3_DETAILED_MAIN_SEARCH_RESULTS__ = detailedRows;
+
+    const caseMeta = window.__SONA3_SERVER_PAGE_META__ && window.__SONA3_SERVER_PAGE_META__.searchCasesResults;
+    const caseTotal = caseMeta ? Number(caseMeta.total) || caseRows.length : caseRows.length;
+    const canSeeDetailed = typeof userHasPermission !== "function" || userHasPermission("canDetailedSearch");
+    host.innerHTML = `
+        <div class="sona3-unified-search">
+            <div class="sona3-unified-search-overview">
+                <strong>نتائج البحث</strong>
+                <span>الحالات العادية: ${caseTotal}${canSeeDetailed ? ` · البحث التفصيلي المعروض: ${detailedRows.length}` : ``}</span>
+            </div>
+            <section class="sona3-unified-search-section normal-cases">
+                <div class="sona3-unified-search-heading">
+                    <div><span class="sona3-record-type-badge normal">حالة عادية</span><h3>الحالات العادية</h3></div>
+                    <span class="sona3-unified-search-count">${caseTotal}</span>
+                </div>
+                <div id="searchCasesResults"></div>
+            </section>
+            ${canSeeDetailed ? `
+            <section class="sona3-unified-search-section detailed-researches">
+                <div class="sona3-unified-search-heading">
+                    <div><span class="sona3-record-type-badge detailed">بحث حالة تفصيلي</span><h3>حالات البحث التفصيلي</h3></div>
+                    <span class="sona3-unified-search-count">${detailedRows.length}</span>
+                </div>
+                <div id="searchDetailedResults">${detailedMainSearchResultsHtml(detailedRows, caseRows, detailedState)}</div>
+            </section>` : ``}
+        </div>`;
+
+    renderResults(caseRows, "searchCasesResults");
+}
+
 async function performSearch(){
     if(!userHasPermission("canView")){ showPermissionDenied(); return; }
-    showLoader("جاري البحث...");
+    showLoader("جاري البحث في الحالات والبحث التفصيلي...");
 
     const query = getCurrentSearchQuery();
+    resetResultsPagination("searchCasesResults");
 
-    resetResultsPagination("searchResults");
+    const detailedPromise = searchDetailedResearchFromMain(query);
+    let casesWarning = "";
 
     try{
         const bridge = window.SONA3_V067_SUPABASE_READ_BRIDGE;
@@ -333,46 +458,40 @@ async function performSearch(){
             typeof bridge.searchCasesFromSupabase === "function";
 
         if(canSearchRemote){
-            const state = getResultsPaginationState("searchResults");
-            const page = await bridge.searchCasesFromSupabase(query, {
-                page: state.page,
-                pageSize: state.pageSize,
-                returnPage: true
-            });
-            lastSearchResults = page.rows || [];
-            setServerPagedResults("searchResults", page, function(next){
-                return performSearchPage(next.page, next.pageSize);
-            });
-            renderResults(lastSearchResults,"searchResults");
-            return;
+            const state = getResultsPaginationState("searchCasesResults");
+            try{
+                const page = await bridge.searchCasesFromSupabase(query, {
+                    page: state.page,
+                    pageSize: state.pageSize,
+                    returnPage: true
+                });
+                lastSearchResults = page.rows || [];
+                setServerPagedResults("searchCasesResults", page, function(next){
+                    return performSearchPage(next.page, next.pageSize);
+                });
+            }catch(err){
+                console.warn("Supabase server-side search failed; falling back to local search", err);
+                clearServerPagedResults("searchCasesResults");
+                lastSearchResults = allRows.filter(row => row.some(cell =>
+                    String(cell || "").toLowerCase().includes(query)
+                ));
+                casesWarning = "تعذر البحث في الحالات على الخادم، فتم استخدام البيانات المحملة.";
+            }
+        }else{
+            clearServerPagedResults("searchCasesResults");
+            lastSearchResults = allRows.filter(row => row.some(cell =>
+                String(cell || "").toLowerCase().includes(query)
+            ));
         }
 
-        clearServerPagedResults("searchResults");
-        const results = allRows.filter(row => {
-                return row.some(cell =>
-                    (cell || "")
-                    .toString()
-                    .toLowerCase()
-                    .includes(query)
-                );
-            });
+        const detailedState = await detailedPromise;
+        renderUnifiedMainSearch(lastSearchResults, detailedState);
 
-        lastSearchResults = results;
-        renderResults(results,"searchResults");
-
-    }catch(err){
-        console.warn("Supabase server-side search failed; falling back to local search", err);
-        const results = allRows.filter(row => {
-            return row.some(cell =>
-                (cell || "")
-                .toString()
-                .toLowerCase()
-                .includes(query)
-            );
-        });
-        lastSearchResults = results;
-        renderResults(results,"searchResults");
-        showToast("تعذر البحث على الخادم، تم البحث داخل البيانات المحملة", "warning", 3500);
+        if(casesWarning){
+            showToast(casesWarning, "warning", 4200);
+        }else if(detailedState && detailedState.error){
+            showToast("تم عرض نتائج الحالات العادية، وتعذر بحث الحالات التفصيلية.", "warning", 4200);
+        }
     }finally{
         hideLoader();
     }
@@ -385,13 +504,16 @@ async function performSearchPage(page,pageSize){
     const bridge = window.SONA3_V067_SUPABASE_READ_BRIDGE;
     if(!bridge || typeof bridge.searchCasesFromSupabase !== "function"){ return performSearch(); }
     try{
-        showLoader("جاري تحميل صفحة النتائج...");
-        const result = await bridge.searchCasesFromSupabase(query, {page, pageSize, returnPage:true});
+        showLoader("جاري تحميل صفحة نتائج الحالات...");
+        const [result, detailedState] = await Promise.all([
+            bridge.searchCasesFromSupabase(query, {page, pageSize, returnPage:true}),
+            searchDetailedResearchFromMain(query)
+        ]);
         lastSearchResults = result.rows || [];
-        setServerPagedResults("searchResults", result, function(next){
+        setServerPagedResults("searchCasesResults", result, function(next){
             return performSearchPage(next.page, next.pageSize);
         });
-        renderResults(lastSearchResults,"searchResults");
+        renderUnifiedMainSearch(lastSearchResults, detailedState);
     }catch(err){
         showToast(err.message || "تعذر تحميل صفحة البحث", "error", 4500);
     }finally{
@@ -787,7 +909,7 @@ async function hydrateCaseDetailsBox(box){
             if(fresh){
                 row = fresh;
                 if(renderedResultsCache && renderedResultsCache[containerId]) renderedResultsCache[containerId][index] = fresh;
-                if(containerId === "searchResults" && Array.isArray(lastSearchResults)) lastSearchResults[index] = fresh;
+                if((containerId === "searchResults" || containerId === "searchCasesResults") && Array.isArray(lastSearchResults)) lastSearchResults[index] = fresh;
                 if(containerId === "manageResults" && Array.isArray(lastManageResults)) lastManageResults[index] = fresh;
                 if(containerId === "missingDataResults" && Array.isArray(lastIncompleteResults)) lastIncompleteResults[index] = fresh;
             }
@@ -844,7 +966,7 @@ function getRowByRenderedIndex(containerId,index){
         return renderedResultsCache[containerId][index] || null;
     }
 
-    if(containerId === "searchResults"){
+    if(containerId === "searchResults" || containerId === "searchCasesResults"){
         return lastSearchResults[index] || null;
     }
 

@@ -187,11 +187,11 @@
       approvedAmount: row.approved_amount || 0,
       paidAmount: row.paid_amount || 0,
       attachments: attachments.map(function(a){
-        return [a.attachment_type || "مرفق", a.file_name || "ملف"].join(": ");
+        return [a.attachment_type || "مرفق طبي", a.file_name || "ملف"].join(": ");
       }),
       attachmentRecords: attachments.map(function(a){
         return {
-          id:a.id, type:a.attachment_type, name:a.file_name,
+          id:a.id, type:a.attachment_type || "مرفق طبي", name:a.file_name,
           url:attachmentUrl(a), r2Key:a.r2_key, signedUnavailable:!!(a.r2_key && !a.__signedUrl)
         };
       }),
@@ -386,7 +386,7 @@
       headers:headers("return=minimal"),
       body:JSON.stringify({
         medical_request_id:requestRow.id,
-        attachment_type:type || "أخرى",
+        attachment_type:type || "مرفق طبي",
         file_name:file.name || "image",
         mime_type:file.type || null,
         size_bytes:file.size || null,
@@ -396,30 +396,32 @@
       })
     });
   }
-  async function saveAttachments(requestRow, files, type){
+  async function saveAttachments(requestRow, attachments, fallbackType){
+    const normalized=(attachments||[]).map(function(item){return item&&item.file?{file:item.file,type:String(item.type||"مرفق طبي")||"مرفق طبي"}:{file:item,type:String(fallbackType||"مرفق طبي")||"مرفق طبي"};}).filter(function(item){return item.file;});
     const failed = [];
     let loaded = 0;
-    uploadProgress({loaded:0,total:files.length,retry:false,done:false});
-    for(const file of files){
+    uploadProgress({loaded:0,total:normalized.length,retry:false,done:false});
+    for(const attachment of normalized){
+      const file=attachment.file,type=attachment.type||"مرفق طبي";
       let saved = false;
       let lastError = null;
       for(let attempt=1; attempt<=3 && !saved; attempt++){
         try{
-          if(attempt>1) uploadProgress({loaded:loaded,total:files.length,retry:true,file:file.name,attempt:attempt,done:false});
+          if(attempt>1) uploadProgress({loaded:loaded,total:normalized.length,retry:true,file:file.name,attempt:attempt,done:false});
           await saveOneAttachment(requestRow, file, type);
           saved = true;
           loaded += 1;
           const fileState = window.SONA3_V616_MEDICAL_FILES || window.SONA3_V615_MEDICAL_FILES || window.SONA3_V614_MEDICAL_FILES;
           if(fileState && typeof fileState.markUploaded === "function") fileState.markUploaded(file);
-          uploadProgress({loaded:loaded,total:files.length,retry:false,file:file.name,done:false});
+          uploadProgress({loaded:loaded,total:normalized.length,retry:false,file:file.name,done:false});
         }catch(error){
           lastError = error;
           if(attempt<3) await new Promise(function(resolve){setTimeout(resolve, 450 * attempt);});
         }
       }
-      if(!saved) failed.push({file:file,error:lastError});
+      if(!saved) failed.push({file:file,type:type,error:lastError});
     }
-    uploadProgress({loaded:loaded,total:files.length,retry:false,done:true,failed:failed.length});
+    uploadProgress({loaded:loaded,total:normalized.length,retry:false,done:true,failed:failed.length});
     if(failed.length){
       throw new Error("تعذر رفع " + failed.length + " صورة بعد إعادة المحاولة. تم الاحتفاظ بها لإعادة المحاولة فقط دون إعادة رفع الصور الناجحة.");
     }
@@ -503,9 +505,11 @@
     if(!saved) throw new Error("لم يرجع الطلب الطبي بعد الحفظ");
     const input = $("medAttachmentFile");
     const fileState = window.SONA3_V616_MEDICAL_FILES || window.SONA3_V615_MEDICAL_FILES || window.SONA3_V614_MEDICAL_FILES;
-    const stableFiles = fileState && typeof fileState.getFiles === "function" ? fileState.getFiles() : [];
-    const files = stableFiles.length ? stableFiles : (input && input.files ? Array.from(input.files) : []);
-    if(files.length) await saveAttachments(saved, files, formValue("medAttachmentType"));
+    const stableAttachments = fileState && typeof fileState.getAttachments === "function" ? fileState.getAttachments() : [];
+    const stableFiles = !stableAttachments.length && fileState && typeof fileState.getFiles === "function" ? fileState.getFiles() : [];
+    const fallbackFiles = !stableAttachments.length && !stableFiles.length && input && input.files ? Array.from(input.files) : [];
+    const attachments = stableAttachments.length ? stableAttachments : (stableFiles.length ? stableFiles : fallbackFiles);
+    if(attachments.length) await saveAttachments(saved, attachments, formValue("medAttachmentType") || "مرفق طبي");
     const removedAttachments = fileState && typeof fileState.getRemovedAttachments === "function" ? fileState.getRemovedAttachments() : [];
     if(removedAttachments.length) await deleteAttachmentRecords(removedAttachments);
     await loadRemote();

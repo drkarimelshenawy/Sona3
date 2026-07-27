@@ -290,3 +290,163 @@ body.dark-mode .v616-smart-refresh{background:#111d30!important;border-color:#33
 .v616-print-summary-page .v613-print-field small{font-size:var(--v616-label-size,8px)!important}
 .v616-print-summary-page .v613-print-field strong{font-size:var(--v616-value-size,10.5px)!important;line-height:1.25!important;margin-top:var(--v616-value-margin,1mm)!important}
 
+
+
+/* ============================================================
+   Sona3 v6.1.9 — Medical services modification 4
+   Compact cards, modal details, attachment gallery and redesigned PDF.
+   ============================================================ */
+.v619-med-request-card{border-inline-start-width:4px;box-shadow:0 10px 28px rgba(20,42,64,.075)}
+.v619-med-card-grid{display:grid;grid-template-columns:minmax(150px,.72fr) minmax(0,1.6fr);gap:8px}
+.v619-med-card-grid .diagnosis b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.7em}
+.v619-med-card-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px;color:#64748b;font-size:9px;font-weight:800}
+.v619-med-card-meta span{background:#f8fafc;border:1px solid #e8eef1;border-radius:999px;padding:5px 8px}
+.v619-med-card-meta .attachments{margin-inline-start:auto;background:#effaf8;color:#0f766e;border-color:#d4ebe6}
+.v619-med-card-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+.v619-med-card-actions .view{grid-column:1/-1;height:41px!important;font-size:12px!important;background:linear-gradient(90deg,#eaf4ff,#eafaf6)!important;border-color:#cfe2ef!important;color:#155e75!important}
+
+body.v619-med-modal-open{overflow:hidden}
+.v619-med-details-modal{position:fixed;inset:0;z-index:450000;display:none;align-items:flex-end;justify-content:center;background:rgba(2,6,23,.62);backdrop-filter:blur(8px);padding:0}
+.v619-med-details-modal.open{display:flex}
+.v619-med-details-dialog{width:min(980px,100%);max-height:94dvh;background:#f6f9fb;border-radius:24px 24px 0 0;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto;box-shadow:0 -20px 70px rgba(2,6,23,.24);direction:rtl}
+.v619-med-details-dialog>header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:15px 16px;background:#fff;border-bottom:1px solid #e2e8f0}
+.v619-med-details-dialog>header small{display:block;color:#0f766e;font-size:10px;font-weight:900}.v619-med-details-dialog>header h3{margin:3px 0 0;color:#0f172a;font-size:21px}.v619-med-details-dialog>header p{margin:4px 0 0;color:#64748b;font-size:10px}
+.v619-med-details-dialog>header button{flex:none;width:38px;height:38px;border:1px solid #dbe4e8;border-radius:50%;background:#fff;color:#334155;font-size:24px;line-height:1;cursor:pointer}
+.v619-med-details-dialog>main{padding:12px;overflow:auto;overscroll-behavior:contain}
+.v619-med-detail-section{background:#fff;border:1px solid #e2e8f0;border-radius:17px;padding:12px;margin-bottom:10px;box-shadow:0 5px 15px rgba(15,23,42,.035)}
+.v619-med-detail-section h4{display:flex;align-items:center;gap:8px;margin:0 0 10px;color:#0f4f67;font-size:14px}.v619-med-detail-section h4>span{display:inline-flex;align-items:center;justify-content:center;width:25px;height:25px;border-radius:8px;background:#eaf8f5;color:#0f766e;font-size:11px}.v619-med-detail-section h4 em{margin-inline-start:auto;font-style:normal;font-size:10px;color:#64748b}
+.v619-med-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.v619-med-detail-field{min-width:0;border:1px solid #edf2f4;border-radius:12px;padding:9px;background:#f8fafc}.v619-med-detail-field.wide{grid-column:1/-1}.v619-med-detail-field small{display:block;color:#64748b;font-size:9px}.v619-med-detail-field b{display:block;margin-top:4px;color:#17232e;font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.v619-med-details-dialog>footer{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:11px 12px;background:#fff;border-top:1px solid #e2e8f0}.v619-med-details-dialog>footer button{height:43px;border:1px solid #dbe4e8;border-radius:11px;background:#fff;color:#334155;font-family:inherit;font-weight:900;cursor:pointer}.v619-med-details-dialog>footer .edit{background:#eef5ff;color:#1d4ed8}.v619-med-details-dialog>footer .pdf{background:#effaf8;color:#0f766e}
+
+.v619-med-attachment-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.v619-med-attachment-card{position:relative;margin:0;min-width:0;border:1px solid #e2e8f0;border-radius:13px;overflow:hidden;background:#fff}.v619-med-attachment-image{display:block;width:100%;padding:0;border:0;background:#f1f5f9;cursor:pointer}.v619-med-attachment-image img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}.v619-med-attachment-card figcaption{display:grid;gap:3px;padding:8px}.v619-med-attachment-card figcaption span{font-size:10px;font-weight:900;color:#0f766e}.v619-med-attachment-card figcaption small{font-size:8px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.v619-med-attachment-unavailable,.v619-med-attachments-empty{display:flex;align-items:center;justify-content:center;min-height:120px;padding:12px;text-align:center;background:#f8fafc;color:#64748b;font-size:10px}.v619-med-attachments-empty{border:1px dashed #cbd5e1;border-radius:12px;min-height:74px}
+
+.v619-med-attachments-help{margin:-2px 0 10px;color:#64748b;font-size:10px;line-height:1.6}.v619-med-upload-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}.v619-med-upload-actions button{height:43px;border:1px solid #cfe0ea;border-radius:11px;background:#fff;color:#0f5f72;font-family:inherit;font-weight:900;cursor:pointer}.v619-med-upload-actions button:last-of-type{background:linear-gradient(90deg,#edf9f6,#edf5ff)}.v619-med-upload-actions button:disabled{opacity:.55;cursor:not-allowed;filter:grayscale(.2)}
+.v619-med-pending-gallery{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;margin:9px 0!important}.v619-med-pending-card{position:relative;margin:0;border:1px solid #dbe4e8;border-radius:13px;overflow:hidden;background:#fff}.v619-med-pending-card>img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}.v619-med-pending-card figcaption{display:grid;gap:5px;padding:7px}.v619-med-pending-card select{width:100%;height:34px;border:1px solid #dbe4e8;border-radius:8px;background:#fff;font-family:inherit;font-size:9px;padding:0 5px}.v619-med-pending-card small{font-size:8px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.v619-med-edit-pending{position:absolute;top:5px;right:5px;z-index:3;border:0;border-radius:999px;background:rgba(15,118,110,.92);color:#fff;font-family:inherit;font-size:8px;font-weight:900;padding:6px 8px;cursor:pointer}.v619-med-existing-block{margin-top:10px}.v619-med-existing-block>strong{display:block;margin-bottom:7px;font-size:11px;color:#334155}.v619-med-attachment-card.existing>.v615-remove-attachment{position:absolute;top:5px;left:5px;z-index:4}
+
+body.dark-mode .v619-med-details-dialog,body.dark-mode .v619-med-details-dialog>main{background:#07111f}.dark-mode .v619-med-details-dialog>header,.dark-mode .v619-med-details-dialog>footer,.dark-mode .v619-med-detail-section,.dark-mode .v619-med-attachment-card,.dark-mode .v619-med-pending-card{background:#0f172a;border-color:#334155;color:#f8fafc}.dark-mode .v619-med-detail-field,.dark-mode .v619-med-card-meta span,.dark-mode .v619-med-attachment-unavailable{background:#111d30;border-color:#334155}.dark-mode .v619-med-detail-field b,.dark-mode .v619-med-details-dialog>header h3{color:#f8fafc}.dark-mode .v619-med-pending-card select{background:#111d30;border-color:#334155;color:#f8fafc}
+
+/* Medical PDF inspired by the approved reference layout. */
+.v619-med-print-header{display:flex;align-items:center;justify-content:space-between;gap:8mm;padding:2mm 0 5mm;border-bottom:2px solid #0f8793}.v619-med-print-header h1{margin:0;color:#173c67;font-size:23px}.v619-med-print-header .brand{display:flex;align-items:center;gap:3mm}.v619-med-print-header .mark{display:flex;align-items:center;justify-content:center;width:14mm;height:14mm;border:2px solid #0f8793;border-radius:50%;color:#0f8793;font-size:22px;font-weight:900}.v619-med-print-header .brand strong,.v619-med-print-header .brand small{display:block}.v619-med-print-header .brand strong{color:#173c67;font-size:14px}.v619-med-print-header .brand small{color:#64748b;font-size:8px;margin-top:1mm}
+.v619-med-print-identity{display:grid;grid-template-columns:1.5fr 1fr 1fr .85fr;border:1px solid #d8e2e7;border-radius:8px;margin:5mm 0 4mm;overflow:hidden}.v619-med-print-identity>div{padding:3mm;border-inline-start:1px solid #e4ebef;min-width:0}.v619-med-print-identity>div:first-child{border-inline-start:0}.v619-med-print-identity small,.v619-med-print-cell small{display:block;color:#64748b;font-size:8px}.v619-med-print-identity strong{display:block;margin-top:1.5mm;color:#173c67;font-size:11px;overflow-wrap:anywhere}
+.v619-med-print-section{border:1px solid #d8e2e7;border-radius:8px;padding:3mm;margin-bottom:3mm;break-inside:avoid}.v619-med-print-section h2{display:flex;align-items:center;gap:2mm;margin:0 0 2.5mm;color:#0f8793;font-size:14px}.v619-med-print-section h2 .number{font-size:12px}.v619-med-print-section h2 .icon{font-size:14px}.v619-med-print-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid #dfe7eb;border-radius:6px;overflow:hidden}.v619-med-print-cell{padding:3mm;border-inline-start:1px solid #e6ecef;border-bottom:1px solid #e6ecef;min-width:0}.v619-med-print-cell:nth-child(4n+1){border-inline-start:0}.v619-med-print-cell.wide{grid-column:1/-1;border-inline-start:0}.v619-med-print-cell strong{display:block;margin-top:1.4mm;color:#1f3654;font-size:10.5px;line-height:1.45;overflow-wrap:anywhere}.v619-med-print-cell.badge strong{display:inline-block;background:#e7f7f2;color:#0f766e;border-radius:999px;padding:1.5mm 3mm}
+.v619-med-print-bottom{display:grid;grid-template-columns:1fr 1fr;border:1px solid #d8e2e7;border-radius:8px;overflow:hidden;margin-top:3mm}.v619-med-print-bottom>div{padding:3mm;min-height:18mm}.v619-med-print-bottom>div+div{border-inline-start:1px solid #dfe7eb}.v619-med-print-bottom h3{margin:0 0 2mm;color:#173c67;font-size:11px}.v619-med-print-bottom p{margin:0;color:#475569;font-size:9px;line-height:1.6}.v619-med-print-footer{display:flex;justify-content:space-between;gap:8px;margin-top:4mm;padding-top:2.5mm;border-top:2px solid #0f8793;color:#64748b;font-size:8px}
+.v619-med-print-attachments-root{break-before:page;page-break-before:always}.v619-med-print-attachments-root>header{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;border-bottom:2px solid #0f8793;padding-bottom:3mm;margin-bottom:4mm}.v619-med-print-attachments-root>header h2{margin:0;color:#173c67;font-size:20px}.v619-med-print-attachments-root>header p{margin:0;color:#64748b;font-size:9px}.v619-med-print-attachments-grid{display:grid;grid-template-columns:1fr 1fr;gap:5mm}.v619-med-print-attachment{margin:0;border:1px solid #d8e2e7;border-radius:7px;padding:2.5mm;break-inside:avoid;page-break-inside:avoid;background:#fff}.v619-med-print-attachment img{display:block;width:100%;height:105mm;object-fit:contain;background:#f8fafc}.v619-med-print-attachment figcaption{display:grid;gap:1mm;margin-top:2mm;text-align:center}.v619-med-print-attachment figcaption strong{color:#0f766e;font-size:10px}.v619-med-print-attachment figcaption span{color:#64748b;font-size:8px}
+
+@media(min-width:721px){.v619-med-details-modal{align-items:center;padding:20px}.v619-med-details-dialog{border-radius:24px;max-height:90vh}}
+@media(max-width:720px){.v619-med-card-grid{grid-template-columns:1fr}.v619-med-card-meta .attachments{margin-inline-start:0}.v619-med-detail-grid{grid-template-columns:1fr}.v619-med-detail-field.wide{grid-column:auto}.v619-med-attachment-gallery,.v619-med-pending-gallery{grid-template-columns:repeat(2,minmax(0,1fr))!important}.v619-med-details-dialog{height:94dvh}.v619-med-details-dialog>header h3{font-size:19px}.v619-med-upload-actions{grid-template-columns:1fr 1fr}}
+@media(max-width:370px){.v619-med-card-actions{grid-template-columns:1fr 1fr}.v619-med-card-actions .view{grid-column:1/-1}.v619-med-card-actions .delete{grid-column:1/-1}.v619-med-upload-actions{grid-template-columns:1fr}}
+@media print{
+  @page{size:A4 portrait;margin:8mm}
+  .v619-med-print-header,.v619-med-print-identity,.v619-med-print-section,.v619-med-print-bottom,.v619-med-print-footer,.v619-med-print-attachments-root{box-sizing:border-box}
+  .v619-med-print-attachments-root{break-before:page!important;page-break-before:always!important}
+  .v619-med-print-attachment{break-inside:avoid!important;page-break-inside:avoid!important}
+}
+
+/* ============================================================
+   Sona3 v6.1.9 — Medical modification 4 refinement
+   Larger A4 typography, clear icons and isolated attachment editing.
+   ============================================================ */
+.v619-med-attachment-actions{
+  position:absolute;top:6px;left:6px;z-index:6;display:flex;align-items:center;gap:5px;direction:ltr
+}
+.v619-med-attachment-actions .v615-remove-attachment,
+.v619-med-attachment-actions .v615-remove-pending,
+.v619-med-attachment-actions .v619-med-edit-pending,
+.v619-med-attachment-actions .v619-med-edit-existing{
+  position:static!important;inset:auto!important;display:inline-flex;align-items:center;justify-content:center;
+  width:30px;height:30px;min-width:30px;padding:0;border:0;border-radius:50%;color:#fff;
+  font:900 18px/1 Arial,sans-serif;cursor:pointer;box-shadow:0 3px 9px rgba(15,23,42,.24)
+}
+.v619-med-attachment-actions .v619-med-edit-pending,
+.v619-med-attachment-actions .v619-med-edit-existing{background:rgba(15,118,110,.95);font-size:17px}
+.v619-med-attachment-actions .v615-remove-attachment,
+.v619-med-attachment-actions .v615-remove-pending{background:rgba(153,27,27,.94)}
+.v619-med-attachment-actions button:focus-visible{outline:3px solid rgba(255,255,255,.92);outline-offset:2px}
+.v619-med-pending-card>img,.v619-med-attachment-card.existing .v619-med-attachment-image img{min-height:120px}
+
+.v619-med-type-overlay{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(15,23,42,.62);direction:rtl}
+.v619-med-type-dialog{width:min(360px,100%);padding:17px;border-radius:18px;background:#fff;box-shadow:0 24px 70px rgba(0,0,0,.28)}
+.v619-med-type-dialog h3{margin:0;color:#0f4f67;font-size:18px}.v619-med-type-dialog p{margin:7px 0 12px;color:#64748b;font-size:11px;line-height:1.6}
+.v619-med-type-dialog select{width:100%;height:45px;border:1px solid #cfdde3;border-radius:11px;background:#fbfdfe;padding:0 10px;font-family:inherit;font-size:13px;color:#17232e}
+.v619-med-type-dialog>div{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:13px}.v619-med-type-dialog button{height:42px;border:1px solid #dbe4e8;border-radius:10px;background:#fff;color:#334155;font-family:inherit;font-weight:900;cursor:pointer}.v619-med-type-dialog .confirm{border:0;background:#0f766e;color:#fff}
+.dark-mode .v619-med-type-dialog{background:#0f172a;color:#f8fafc}.dark-mode .v619-med-type-dialog h3{color:#ccfbf1}.dark-mode .v619-med-type-dialog select{background:#111d30;border-color:#334155;color:#f8fafc}
+
+/* New medical PDF hierarchy — scoped only to the medical export markup. */
+.v619-med-print-header{padding:1.5mm 0 4mm;border-bottom:2.5px solid #0f8793;gap:7mm}
+.v619-med-print-header h1{font-size:29px;line-height:1.2;font-weight:900;letter-spacing:0;color:#173c67}
+.v619-med-print-header .brand{gap:3mm}.v619-med-print-header .mark{width:15mm;height:15mm;font-size:24px;border-width:2.5px}
+.v619-med-print-header .brand strong{font-size:16px;line-height:1.25}.v619-med-print-header .brand small{font-size:10px;line-height:1.35;margin-top:.7mm}
+.v619-med-print-header svg,.v619-med-print-identity svg,.v619-med-print-section svg,.v619-med-print-bottom svg,.v619-med-print-attachments-root svg{display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+.v619-med-print-identity{grid-template-columns:1.55fr 1fr 1fr .85fr;margin:4mm 0 3mm;border-radius:10px;border-color:#cfdde3;background:#fff}
+.v619-med-print-identity>div{padding:2.7mm 3mm;min-height:18mm;display:flex;flex-direction:column;justify-content:center}
+.v619-med-print-identity small,.v619-med-print-cell small{display:flex;align-items:center;gap:1.3mm;color:#667085;font-size:11px;font-weight:700;line-height:1.25}
+.v619-med-print-identity small svg{width:17px;height:17px;color:#15929b;flex:none}
+.v619-med-print-identity strong{margin-top:1.2mm;color:#173c67;font-size:14px;line-height:1.3;font-weight:900}
+.v619-med-print-identity .primary strong{font-size:16px}
+
+.v619-med-print-section{padding:2.4mm;margin-bottom:2.2mm;border-radius:10px;border-color:#cfdde3;background:#fff}
+.v619-med-print-section h2{gap:1.8mm;margin:0 0 2mm;color:#148b94;font-size:17.5px;line-height:1.2;font-weight:900}
+.v619-med-print-section h2 .number{display:inline-flex;align-items:center;justify-content:center;width:25px;height:25px;border-radius:7px;background:#e9f8f7;color:#0f766e;font-size:12px;flex:none}
+.v619-med-print-section h2 .icon{display:inline-flex;align-items:center;justify-content:center;width:25px;height:25px;flex:none}
+.v619-med-print-section h2 .icon svg{width:23px;height:23px}
+.v619-med-print-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:1.2mm;border:0;border-radius:0;overflow:visible}
+.v619-med-print-cell{box-sizing:border-box;padding:2.3mm 2.5mm;border:1px solid #dce6ea!important;border-radius:7px;background:#fff;min-height:15.5mm}
+.v619-med-print-cell.quarter{grid-column:span 1}.v619-med-print-cell.half{grid-column:span 2}.v619-med-print-cell.wide{grid-column:1/-1}
+.v619-med-print-cell small svg{width:18px;height:18px;color:#15929b;flex:none}
+.v619-med-print-cell strong{margin-top:1.25mm;color:#1d3553;font-size:14px;line-height:1.35;font-weight:800}
+.v619-med-print-cell.primary-value strong,.v619-med-print-cell.key-value strong{font-size:15.5px;font-weight:900}
+.v619-med-print-cell.long-value strong{font-size:13.5px;line-height:1.45}.v619-med-print-cell.diagnosis strong{font-size:14px}
+.v619-med-print-cell.badge strong{padding:1.3mm 2.6mm;border-radius:999px;font-size:14px}
+.v619-med-print-section.section-finance .v619-med-print-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+.v619-med-print-section.section-finance .v619-med-print-cell{grid-column:span 1;padding-inline:1.5mm;text-align:center}
+.v619-med-print-section.section-finance .v619-med-print-cell small{justify-content:center;font-size:10.5px}.v619-med-print-section.section-finance .v619-med-print-cell strong{font-size:13.5px;white-space:nowrap}
+
+.v619-med-print-bottom{margin-top:2.2mm;border-radius:10px;border-color:#cfdde3;background:#fff}
+.v619-med-print-bottom>div{padding:2.8mm;min-height:17mm}.v619-med-print-bottom h3{display:flex;align-items:center;gap:1.5mm;margin:0 0 1.5mm;color:#173c67;font-size:14px;font-weight:900}
+.v619-med-print-bottom h3 svg{width:20px;height:20px;color:#148b94;flex:none}.v619-med-print-bottom p{font-size:11.5px;line-height:1.55;color:#475569}
+.v619-med-print-footer{margin-top:2.5mm;padding-top:2mm;border-top-width:2px;font-size:9.5px;font-weight:700}
+
+/* First-page compact mode reduces wasted height before any scaling is applied. */
+.v619-med-print-compact .v619-med-print-header{padding-bottom:2.8mm}.v619-med-print-compact .v619-med-print-identity{margin:2.8mm 0 2mm}
+.v619-med-print-compact .v619-med-print-identity>div{padding-block:2mm;min-height:15.5mm}
+.v619-med-print-compact .v619-med-print-section{padding:1.8mm;margin-bottom:1.5mm}.v619-med-print-compact .v619-med-print-section h2{margin-bottom:1.3mm}
+.v619-med-print-compact .v619-med-print-cell{padding:1.7mm 2mm;min-height:13.5mm}.v619-med-print-compact .v619-med-print-bottom>div{padding:2mm;min-height:14mm}.v619-med-print-compact .v619-med-print-footer{margin-top:1.6mm}
+
+.v619-med-print-attachments-root{box-sizing:border-box;width:100%;height:281mm;overflow:hidden;display:flex;flex-direction:column;break-before:page;page-break-before:always;background:#fff}
+.v619-med-print-attachments-root>header{display:flex;justify-content:space-between;align-items:flex-end;gap:8mm;padding:1mm 0 3mm;margin:0 0 4mm;border-bottom:2.5px solid #0f8793}
+.v619-med-print-attachments-root>header>div{min-width:0}.v619-med-print-attachments-root>header h2{display:flex;align-items:center;gap:2mm;margin:0;color:#173c67;font-size:23px;font-weight:900}.v619-med-print-attachments-root>header h2 svg{width:25px;height:25px;color:#148b94}
+.v619-med-print-attachments-root>header p{margin:1.2mm 0 0;color:#64748b;font-size:11px;font-weight:700}.v619-med-print-attachments-root>header>span{color:#0f766e;font-size:11px;font-weight:900;white-space:nowrap}
+.v619-med-print-attachments-grid{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(2,minmax(0,1fr));gap:4mm;min-height:0}
+.v619-med-print-attachment{display:flex;flex-direction:column;min-height:0;margin:0;padding:2.2mm;border-radius:9px;border-color:#cfdde3;overflow:hidden}
+.v619-med-print-attachment img{flex:1;display:block;width:100%;height:auto;min-height:0;object-fit:contain;background:#f8fafc}
+.v619-med-print-attachment figcaption{flex:none;gap:.8mm;margin-top:1.6mm}.v619-med-print-attachment figcaption strong{font-size:12px}.v619-med-print-attachment figcaption span{font-size:9.5px;line-height:1.35}
+.v619-med-print-attachments-root>footer{display:flex;justify-content:space-between;gap:8px;margin-top:3mm;padding-top:2mm;border-top:2px solid #0f8793;color:#64748b;font-size:9.5px;font-weight:700}
+
+@media print{
+  @page{size:A4 portrait;margin:8mm}
+  .v613-print-root.med-print-root{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+  .v616-print-summary-page,.v619-med-print-attachments-root{height:281mm!important}
+  .v619-med-print-header h1{font-size:29px!important}.v619-med-print-section h2{font-size:17.5px!important}
+  .v619-med-print-cell small,.v619-med-print-identity small{font-size:11px!important}.v619-med-print-cell strong{font-size:14px!important}
+  .v619-med-print-cell.primary-value strong,.v619-med-print-cell.key-value strong{font-size:15.5px!important}.v619-med-print-cell.long-value strong{font-size:13.5px!important}
+  .v619-med-print-attachments-root{break-before:page!important;page-break-before:always!important;break-after:page;page-break-after:always}
+  .v619-med-print-attachments-root:last-child{break-after:auto!important;page-break-after:auto!important}
+}
+
+/* Keep the target font sizes at print scale by removing vertical waste first. */
+.v619-med-print-compact .v619-med-print-header{padding-top:.8mm;padding-bottom:2.2mm}
+.v619-med-print-compact .v619-med-print-identity{margin:2mm 0 1.4mm}
+.v619-med-print-compact .v619-med-print-identity>div{padding:1.5mm 2.4mm;min-height:13.2mm}
+.v619-med-print-compact .v619-med-print-section{padding:1.35mm;margin-bottom:1mm}
+.v619-med-print-compact .v619-med-print-section h2{margin-bottom:.8mm}
+.v619-med-print-compact .v619-med-print-grid{gap:.75mm}
+.v619-med-print-compact .v619-med-print-cell{padding:1.25mm 1.8mm;min-height:11.8mm}
+.v619-med-print-compact .v619-med-print-cell strong{margin-top:.75mm;line-height:1.28}
+.v619-med-print-compact .v619-med-print-bottom{margin-top:1mm}
+.v619-med-print-compact .v619-med-print-bottom>div{padding:1.45mm 2mm;min-height:12.5mm}
+.v619-med-print-compact .v619-med-print-bottom h3{margin-bottom:.7mm}
+.v619-med-print-compact .v619-med-print-footer{margin-top:1mm;padding-top:1.2mm}
+@media print{
+  html,body{margin:0!important;padding:0!important}
+}

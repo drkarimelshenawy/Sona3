@@ -10,11 +10,15 @@
   var ANON_KEY = CONFIG.supabaseAnonKey || "";
   var SESSION_KEY = "sona3_v067_supabase_session";
   var TABLE = "detailed_case_researches";
+  var IMAGE_TABLE = "detailed_research_images";
+  var R2_WORKER_URL = String(CONFIG.r2WorkerUrl || "").replace(/\/+$/, "");
   var MEDICAL_KEY_PREFIX = "DRSEARCH:";
   var rowsCache = [];
   var regionRecords = [];
   var currentMode = "list";
   var editingId = "";
+  var currentResearchImages = {front:null, back:null};
+  var removedResearchImageSides = new Set();
 
   var EDUCATION = ["أمي","يقرأ ويكتب","ابتدائي","إعدادي","ثانوي","جامعي","أخرى"];
   var MARITAL = ["أعزب","متزوج","مطلق","أرمل","منفصل"];
@@ -117,10 +121,29 @@
     var n = Number(text);
     return Number.isFinite(n) ? n : null;
   }
-  function yesNo(value){
+  function arabicValue(value, emptyValue){
+    var empty = emptyValue === undefined ? "-" : emptyValue;
+    if(value === null || value === undefined || value === "") return empty;
     if(value === true) return "نعم";
     if(value === false) return "لا";
-    return "-";
+    if(Array.isArray(value)){
+      var items = value.map(function(item){ return arabicValue(item, ""); }).filter(Boolean);
+      return items.length ? items.join("، ") : empty;
+    }
+    var text = String(value).trim();
+    if(!text) return empty;
+    var normalized = text.toLowerCase();
+    if(["yes","true"].indexOf(normalized) !== -1) return "نعم";
+    if(["no","false"].indexOf(normalized) !== -1) return "لا";
+    if(["unknown","undefined","null","n/a","na"].indexOf(normalized) !== -1) return "غير محدد";
+    return text;
+  }
+  function yesNo(value){ return arabicValue(value, "-"); }
+  function hasDisplayValue(value){
+    if(value === null || value === undefined || value === "") return false;
+    if(Array.isArray(value)) return value.some(hasDisplayValue);
+    if(typeof value === "object") return Object.keys(value).some(function(key){ return hasDisplayValue(value[key]); });
+    return String(value).trim() !== "";
   }
   function normalizeRegionName(value){ return String(value || "").trim(); }
   function regionNameOf(row){
@@ -181,7 +204,8 @@
       ".dr-form{background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:12px}.dr-form-section{border:1px solid #d1d5db;border-radius:8px;margin:0 0 12px;overflow:hidden}.dr-section-title{background:#111827;color:#fff;padding:8px 10px;font-weight:900}.dr-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px}.dr-field{display:grid;gap:6px;font-weight:900;color:#111827}.dr-field input,.dr-field select,.dr-field textarea{border:1px solid #cbd5e1;border-radius:7px;padding:9px;font-family:inherit;font-weight:800}.dr-field textarea{min-height:100px;resize:vertical}.dr-full{grid-column:1/-1}.dr-checks{display:flex;gap:7px;flex-wrap:wrap}.dr-check{display:flex;align-items:center;gap:5px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:999px;padding:7px 10px}",
       ".dr-subtable{width:100%;border-collapse:collapse}.dr-subtable th,.dr-subtable td{border:1px solid #d1d5db;padding:6px}.dr-subtable th{background:#f3f4f6}.dr-subtable input{width:100%;box-sizing:border-box}.dr-warning{color:#b45309;font-weight:900}.dr-status{font-weight:900;color:#64748b;margin-top:8px}",
       ".dr-view{background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:12px}.dr-view-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.dr-view-item{border:1px solid #e5e7eb;border-radius:8px;padding:8px}.dr-view-item strong{display:block;color:#475569;font-size:12px}.dr-story{white-space:pre-wrap;line-height:1.8}",
-      "@media(max-width:760px){.dr-grid,.dr-view-grid{grid-template-columns:1fr}.dr-toolbar input,.dr-btn{width:100%}}"
+      ".dr-image-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px}.dr-image-field{min-width:0}.dr-image-note{padding:0 12px 12px;color:#64748b;font-weight:800;font-size:13px}.dr-image-status{padding:0 12px 12px;font-weight:900;color:#0f766e}.dr-image-status.error{color:#b91c1c}.dr-view-images{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}.dr-view-image{border:1px solid #dbe3ea;border-radius:10px;background:#f8fafc;padding:10px;min-width:0}.dr-view-image strong{display:block;margin-bottom:8px;color:#334155}.dr-view-image img{display:block;width:100%;max-height:340px;object-fit:contain;border-radius:8px;background:#fff;cursor:zoom-in}.dr-view-image-empty{min-height:140px;display:grid;place-items:center;border:1px dashed #cbd5e1;border-radius:8px;color:#64748b;font-weight:900;background:#fff}",
+      "@media(max-width:760px){.dr-grid,.dr-view-grid,.dr-image-grid,.dr-view-images{grid-template-columns:1fr}.dr-toolbar input,.dr-btn{width:100%}}"
     ].join("\n");
     document.head.appendChild(s);
   }
@@ -229,6 +253,42 @@
     }
     return rowsCache;
   }
+  async function searchRowsForMain(query, options){
+    if(!can("canDetailedSearch")){
+      return {rows:[], total:0, hidden:true, reason:"permission"};
+    }
+
+    var q = String(query || "").trim();
+    if(q.length < 3){
+      return {rows:[], total:0, minQuery:true};
+    }
+
+    options = options || {};
+    var limit = Math.max(1, Math.min(Number(options.limit) || 50, 100));
+    var select = "id,research_code,beneficiary_name,national_id,phone,region_name,village_address,created_at";
+    var base = "/rest/v1/" + TABLE + "?select=" + encodeURIComponent(select) + "&deleted_at=is.null";
+    var like = encodeURIComponent("*" + q + "*");
+    var fields = ["research_code","beneficiary_name","national_id","phone","region_name","village_address"];
+    var path = base + "&or=(" + fields.map(function(field){return field+".ilike."+like;}).join(",") + ")&order=created_at.desc&limit=" + limit;
+    var rows;
+
+    try{
+      rows = await request(path, {headers:headers()});
+    }catch(error){
+      if(!/region_name|column/i.test(String(error && error.message || ""))) throw error;
+      fields = ["research_code","beneficiary_name","national_id","phone","village_address"];
+      path = base + "&or=(" + fields.map(function(field){return field+".ilike."+like;}).join(",") + ")&order=created_at.desc&limit=" + limit;
+      rows = await request(path, {headers:headers()});
+    }
+
+    rows = Array.isArray(rows) ? rows : [];
+    return {
+      rows:rows,
+      total:rows.length,
+      limited:rows.length >= limit,
+      limit:limit
+    };
+  }
   async function loadOne(id){
     var rows = await request("/rest/v1/" + TABLE + "?select=*&id=eq." + encodeURIComponent(id) + "&limit=1", {headers:headers()});
     return rows && rows[0] || null;
@@ -272,6 +332,7 @@
     try{
       var rows = await listRows(val("drSearch"));
       renderResults(rows);
+      status("عدد النتائج: " + rows.length, "success");
     }catch(error){
       var message = describeError(error);
       if(results) results.innerHTML = '<div class="dr-empty">'+esc(message)+'</div>';
@@ -325,6 +386,200 @@
       return '<td><input data-dr-row-field="'+esc(c.key)+'" value="'+esc(row && row[c.key] || "")+'"></td>';
     }).join("")+'<td><button type="button" class="dr-btn danger" data-dr-remove-row="'+esc(name)+'">حذف</button></td></tr>';
   }
+
+  function researchImageIds(side){
+    var suffix = side === "back" ? "Back" : "Front";
+    return {
+      baseId:"drIdCard" + suffix,
+      zoneId:"drIdCard" + suffix + "Zone",
+      previewId:"drIdCard" + suffix + "Preview",
+      placeholderId:"drIdCard" + suffix + "Placeholder",
+      wrapId:"drIdCard" + suffix + "Wrap"
+    };
+  }
+  function researchImageUploaderHtml(side, label){
+    var ids = researchImageIds(side);
+    return '<div class="dr-image-field">'+
+      '<label style="margin-bottom:8px;font-weight:900;display:block;">'+esc(label)+'</label>'+
+      '<input type="file" id="'+ids.baseId+'" accept="image/*" style="display:none!important;">'+
+      '<input type="file" id="'+ids.baseId+'Camera" accept="image/*" capture="environment" style="display:none!important;">'+
+      '<div class="img-upload-zone" id="'+ids.zoneId+'" onclick="openGalleryUpload(\''+ids.baseId+'\', event)" ondragover="handleZoneDragOver(event,\''+ids.zoneId+'\')" ondragleave="handleZoneDragLeave(\''+ids.zoneId+'\')" ondrop="handleZoneDrop(event,\''+ids.baseId+'\',\''+ids.zoneId+'\',\''+ids.previewId+'\')">'+
+        '<div class="img-upload-placeholder" id="'+ids.placeholderId+'">'+
+          '<div class="img-upload-icon">🪪</div><div class="img-upload-text">'+esc(label)+'</div>'+
+          '<div class="upload-source-actions"><button type="button" class="upload-source-btn camera" onclick="openCameraUpload(\''+ids.baseId+'\', event)">📷 تصوير بالكاميرا</button><button type="button" class="upload-source-btn" onclick="openGalleryUpload(\''+ids.baseId+'\', event)">🖼 اختيار من المعرض</button></div>'+
+          '<div class="img-upload-hint">JPG, PNG أو WebP — تعديل وضغط تلقائي</div>'+
+        '</div>'+
+        '<div class="img-preview-wrap" id="'+ids.wrapId+'" style="display:none;"><img id="'+ids.previewId+'" src="" alt="'+esc(label)+'"><button class="img-preview-clear" type="button" onclick="removeDetailedResearchImage(event,\''+side+'\')" title="إزالة الصورة">✕</button></div>'+
+      '</div></div>';
+  }
+  function selectedResearchImageFile(side){
+    var ids = researchImageIds(side);
+    return window.SONA3_IMAGE_EDITOR && typeof window.SONA3_IMAGE_EDITOR.getSelectedFile === "function"
+      ? window.SONA3_IMAGE_EDITOR.getSelectedFile(ids.baseId)
+      : (typeof getSelectedUploadFile === "function" ? getSelectedUploadFile(ids.baseId) : null);
+  }
+  function normalizeResearchImageMap(rows){
+    var map = {front:null, back:null};
+    (Array.isArray(rows) ? rows : []).forEach(function(row){
+      if(row && (row.side === "front" || row.side === "back")) map[row.side] = row;
+    });
+    return map;
+  }
+  async function loadResearchImages(researchId){
+    if(!researchId) return {front:null, back:null};
+    var rows;
+    try{
+      rows = await request("/rest/v1/" + IMAGE_TABLE + "?select=*&research_id=eq." + encodeURIComponent(researchId) + "&deleted_at=is.null&order=created_at.asc", {headers:headers()});
+    }catch(error){
+      if(error && (error.code === "42P01" || error.code === "PGRST205" || /detailed_research_images|schema cache|does not exist/i.test(error.message || ""))){
+        console.warn("detailed research images table is not ready", error && error.message || error);
+        return {front:null, back:null};
+      }
+      throw error;
+    }
+    rows = Array.isArray(rows) ? rows : [];
+    var keys = rows.map(function(row){ return row && row.r2_key; }).filter(Boolean);
+    var signed = {};
+    if(keys.length && window.SONA3_SECURE_IMAGES && typeof window.SONA3_SECURE_IMAGES.signBatch === "function"){
+      signed = await window.SONA3_SECURE_IMAGES.signBatch(keys).catch(function(){ return {}; });
+    }
+    rows.forEach(function(row){ row.__signedUrl = row.r2_key && signed[row.r2_key] || ""; });
+    return normalizeResearchImageMap(rows);
+  }
+  function showResearchImageInUploader(side, record){
+    if(!record) return;
+    var ids = researchImageIds(side);
+    var src = record.__signedUrl || record.legacy_drive_url || "";
+    if(src && typeof showExistingImageInUploadZone === "function"){
+      showExistingImageInUploadZone(src, ids.zoneId, ids.previewId, ids.placeholderId, ids.wrapId);
+    }
+  }
+  function registerResearchImageUploaders(){
+    ["front","back"].forEach(function(side){
+      var ids = researchImageIds(side);
+      if(typeof window.registerSona3ImageUploader === "function"){
+        window.registerSona3ImageUploader({
+          baseId:ids.baseId,
+          zoneId:ids.zoneId,
+          previewId:ids.previewId,
+          placeholderId:ids.placeholderId,
+          wrapId:ids.wrapId,
+          snapshotRootId:"detailedResearchPage",
+          editorTitle:side === "front" ? "تعديل صورة وجه البطاقة" : "تعديل صورة ظهر البطاقة",
+          editorAriaLabel:side === "front" ? "محرر صورة وجه البطاقة" : "محرر صورة ظهر البطاقة",
+          successMessage:side === "front" ? "تم اعتماد صورة وجه البطاقة" : "تم اعتماد صورة ظهر البطاقة",
+          onComplete:function(){ removedResearchImageSides.delete(side); }
+        });
+      }
+      showResearchImageInUploader(side, currentResearchImages[side]);
+    });
+  }
+  function clearResearchImageUploader(side){
+    var ids = researchImageIds(side);
+    if(typeof clearUploadZone === "function"){
+      clearUploadZone({stopPropagation:function(){}}, ids.baseId, ids.zoneId, ids.previewId, ids.placeholderId, ids.wrapId);
+    }
+  }
+  function removeDetailedResearchImage(event, side){
+    if(event){ event.stopPropagation(); event.preventDefault(); }
+    var selected = selectedResearchImageFile(side);
+    if(selected){
+      clearResearchImageUploader(side);
+      if(currentResearchImages[side]) showResearchImageInUploader(side, currentResearchImages[side]);
+      return;
+    }
+    if(currentResearchImages[side]){
+      removedResearchImageSides.add(side);
+      clearResearchImageUploader(side);
+      var statusEl = $("drResearchImageStatus");
+      if(statusEl){ statusEl.textContent = "تم تحديد صورة " + (side === "front" ? "وجه البطاقة" : "ظهر البطاقة") + " الحالية للحذف. يمكنك اختيار صورة بديلة أو متابعة الحفظ بعد التنبيه."; }
+    }else{
+      clearResearchImageUploader(side);
+    }
+  }
+  window.removeDetailedResearchImage = removeDetailedResearchImage;
+
+  async function uploadDetailedResearchImage(file, saved, side){
+    if(!file) return null;
+    if(!R2_WORKER_URL) throw new Error("رابط خدمة رفع الصور غير مضبوط في إعدادات النظام.");
+    var accessToken = token();
+    if(!accessToken) throw new Error("جلسة الدخول غير صالحة لرفع الصور.");
+    var form = new FormData();
+    form.append("file", file);
+    form.append("caseId", saved.research_code || saved.id);
+    form.append("kind", "detailed-research-" + side);
+    form.append("resourceId", saved.id);
+    var response = await fetch(R2_WORKER_URL + "/upload", {method:"POST", headers:{Authorization:"Bearer " + accessToken}, body:form});
+    var text = await response.text();
+    var data = null;
+    if(text){ try{ data = JSON.parse(text); }catch(_){ data = {error:text}; } }
+    if(!response.ok || !data || data.ok === false || !data.key){
+      throw new Error(data && (data.error || data.message) || "تعذر رفع صورة البطاقة.");
+    }
+    return data;
+  }
+  async function upsertDetailedResearchImage(saved, side, upload, file){
+    var payload = {
+      r2_key:upload.key,
+      mime_type:file && file.type || null,
+      size_bytes:file && file.size || null,
+      uploaded_by:userId(),
+      updated_at:new Date().toISOString(),
+      deleted_at:null,
+      metadata:{source:"detailed-research-v619", research_code:saved.research_code || "", worker_url:R2_WORKER_URL, public_url:null}
+    };
+    var filter = "research_id=eq." + encodeURIComponent(saved.id) + "&side=eq." + encodeURIComponent(side) + "&deleted_at=is.null";
+    var patched = await request("/rest/v1/" + IMAGE_TABLE + "?" + filter, {method:"PATCH", headers:headers("return=representation"), body:JSON.stringify(payload)});
+    if(Array.isArray(patched) && patched.length) return patched[0];
+    var inserted = await request("/rest/v1/" + IMAGE_TABLE, {method:"POST", headers:headers("return=representation"), body:JSON.stringify(Object.assign({}, payload, {research_id:saved.id, side:side}))});
+    return inserted && inserted[0] || null;
+  }
+  async function archiveDetailedResearchImage(saved, side){
+    if(!saved || !saved.id) return;
+    await request("/rest/v1/rpc/archive_detailed_research_image_v619", {
+      method:"POST",
+      headers:headers("return=representation"),
+      body:JSON.stringify({p_research_id:saved.id, p_side:side})
+    });
+  }
+  async function saveDetailedResearchImages(saved){
+    var changed = [];
+    for(const side of ["front","back"]){
+      var file = selectedResearchImageFile(side);
+      if(file){
+        var upload = await uploadDetailedResearchImage(file, saved, side);
+        await upsertDetailedResearchImage(saved, side, upload, file);
+        changed.push(side);
+      }else if(removedResearchImageSides.has(side)){
+        await archiveDetailedResearchImage(saved, side);
+        changed.push(side);
+      }
+    }
+    return changed;
+  }
+  function validateResearchImagesBeforeSave(){
+    var missing = [];
+    ["front","back"].forEach(function(side){
+      var selected = !!selectedResearchImageFile(side);
+      var existing = !!currentResearchImages[side] && !removedResearchImageSides.has(side);
+      if(!selected && !existing) missing.push(side === "front" ? "صورة وجه البطاقة" : "صورة ظهر البطاقة");
+    });
+    if(!missing.length) return true;
+    return confirm(
+      "صور البطاقة غير مكتملة.\n" +
+      "الصور الناقصة: " + missing.join("، ") + ".\n\n" +
+      "اضغط موافق لمتابعة الحفظ بدون الصور الناقصة، أو إلغاء للرجوع وإضافتها."
+    );
+  }
+  function researchImagesViewHtml(images){
+    images = images || {front:null,back:null};
+    return '<div class="dr-view-images">'+["front","back"].map(function(side){
+      var record = images[side];
+      var label = side === "front" ? "وجه البطاقة" : "ظهر البطاقة";
+      var src = record && (record.__signedUrl || record.legacy_drive_url) || "";
+      return '<div class="dr-view-image"><strong>'+esc(label)+'</strong>'+(src ? '<img src="'+esc(src)+'" alt="'+esc(label)+'" onclick="openLightbox(this.src)">' : '<div class="dr-view-image-empty">لا توجد صورة محفوظة</div>')+'</div>';
+    }).join("")+'</div>';
+  }
   function formHtml(row){
     row = row || {};
     var assets = Array.isArray(row.assets) ? row.assets : [];
@@ -342,6 +597,7 @@
         '<label class="dr-field"><span>التعليم</span><select id="drEducation"><option value="">اختر</option>'+optionList(EDUCATION, row.education)+'</select></label>'+
         '<div class="dr-full dr-warning" id="drNationalWarning"></div>'+
       '</div>')+
+      section("صور البطاقة الشخصية", '<div class="dr-image-grid">'+researchImageUploaderHtml("front","وجه البطاقة")+researchImageUploaderHtml("back","ظهر البطاقة")+'</div><div class="dr-image-note">الصور اختيارية. عند نقص صورة الوجه أو الظهر سيظهر تنبيه يسمح بالرجوع أو متابعة الحفظ، وكل صورة مختارة تمر على محرر القص والتدوير والتحسين.</div><div id="drResearchImageStatus" class="dr-image-status"></div>')+
       section("الحالة الاجتماعية", '<div class="dr-grid">'+
         '<label class="dr-field"><span>الحالة</span><select id="drMaritalStatus"><option value="">اختر</option>'+optionList(MARITAL, row.marital_status)+'</select></label>'+
         '<label class="dr-field"><span>اسم الزوج / الزوجة</span><input id="drSpouseName" value="'+esc(row.spouse_name || "")+'"></label>'+
@@ -400,13 +656,17 @@
     ensureStyles(); ensureSection();
     var page = $("detailedResearchPage");
     page.innerHTML = '<div class="dr-empty">جاري تجهيز الاستمارة...</div>';
-    Promise.all([id ? loadOne(id) : Promise.resolve({}), ensureRegionRecords()])
+    removedResearchImageSides.clear();
+    currentResearchImages = {front:null, back:null};
+    Promise.all([id ? loadOne(id) : Promise.resolve({}), ensureRegionRecords(), id ? loadResearchImages(id) : Promise.resolve({front:null,back:null})])
       .then(function(result){
         var row = result[0];
         row = row || {};
+        currentResearchImages = result[2] || {front:null,back:null};
         page.innerHTML = '<div class="dr-hero"><h2>'+(id ? "تعديل بحث حالة تفصيلي" : "إضافة بحث حالة تفصيلي")+'</h2><p>استمارة رسمية ثابتة الحقول للبحث الاجتماعي والتوثيق.</p></div>' + formHtml(row);
         applyFormValues(row);
         bindForm();
+        registerResearchImageUploaders();
       })
       .catch(function(error){ page.innerHTML = '<div class="dr-empty">'+esc(describeError(error))+'</div>'; });
   }
@@ -516,6 +776,7 @@
     if(!regionIdForName(val("drRegion"))){ toast("المنطقة غير مربوطة بجدول regions. حدّث المناطق من Supabase ثم أعد المحاولة.", "error", 7500); return; }
     var ageInfo = calculateAgeFromNationalId(val("drNationalId"));
     if(!ageInfo.valid && !confirm(ageInfo.message + "\nهل تريد الحفظ بدون اعتماد السن؟")) return;
+    if(!validateResearchImagesBeforeSave()) return;
     var btns = [$("drSaveBtn"), $("drSaveBtn2")].filter(Boolean);
     btns.forEach(function(btn){ btn.disabled = true; btn.textContent = "جاري الحفظ..."; });
     try{
@@ -539,9 +800,21 @@
         saved = inserted && inserted[0];
       }
       if(!saved || !saved.id) throw new Error("تم تنفيذ الحفظ لكن لم يرجع الصف من Supabase. أعد تحميل القائمة للتأكد.");
-      toast("تم حفظ بحث الحالة التفصيلي", "success");
+      var changedImages = [];
+      try{
+        changedImages = await saveDetailedResearchImages(saved);
+      }catch(imageError){
+        editingId = saved.id;
+        toast("تم حفظ بيانات البحث، لكن تعذر حفظ إحدى صور البطاقة: " + (imageError && imageError.message || "خطأ غير معروف") + ". الاستمارة ما زالت مفتوحة لإعادة المحاولة دون إنشاء بحث مكرر.", "error", 9000);
+        return;
+      }
+      toast(changedImages.length ? "تم حفظ البحث وصور البطاقة" : "تم حفظ بحث الحالة التفصيلي", "success");
       editingId = saved && saved.id || editingId;
-      await openView(editingId);
+      var savedId = editingId;
+      renderListSkeleton();
+      activateDetailedResearchTab();
+      await refreshList();
+      await openView(savedId);
     }catch(error){
       toast(describeError(error), "error", 7000);
     }finally{
@@ -549,42 +822,151 @@
     }
   }
 
-  function viewItem(label, value){
-    return '<div class="dr-view-item"><strong>'+esc(label)+'</strong><span>'+esc(value == null || value === "" ? "-" : value)+'</span></div>';
+  function viewItem(label, value, force){
+    if(!force && !hasDisplayValue(value)) return "";
+    return '<div class="dr-view-item"><strong>'+esc(label)+'</strong><span>'+esc(arabicValue(value, "-"))+'</span></div>';
+  }
+  function viewChoiceItem(label, values){
+    values = Array.isArray(values) ? values.filter(hasDisplayValue) : (hasDisplayValue(values) ? [values] : []);
+    if(!values.length) return "";
+    return '<div class="dr-view-item dr-view-choice"><strong>'+esc(label)+'</strong><span>'+values.map(function(value){ return '<b>■</b> '+esc(arabicValue(value, "")); }).join(' <span class="dr-choice-separator">•</span> ')+'</span></div>';
+  }
+  function viewSection(title, body){
+    if(!body || !String(body).trim()) return "";
+    return '<section class="dr-details-section"><h3>'+esc(title)+'</h3><div class="dr-view-grid">'+body+'</div></section>';
+  }
+  function viewTable(title, columns, rows){
+    rows = (Array.isArray(rows) ? rows : []).filter(function(row){ return hasDisplayValue(row); });
+    if(!rows.length) return "";
+    return '<section class="dr-details-section"><h3>'+esc(title)+'</h3><div class="dr-details-table-wrap"><table class="dr-details-table"><thead><tr>'+columns.map(function(column){ return '<th>'+esc(column.label)+'</th>'; }).join("")+'</tr></thead><tbody>'+rows.map(function(row){
+      return '<tr>'+columns.map(function(column){ return '<td>'+esc(arabicValue(row && row[column.key], "-"))+'</td>'; }).join("")+'</tr>';
+    }).join("")+'</tbody></table></div></section>';
+  }
+  function ensureDetailsModal(){
+    var modal = $("drDetailsModal");
+    if(modal) return modal;
+    modal = document.createElement("div");
+    modal.id = "drDetailsModal";
+    modal.className = "dr-details-modal";
+    modal.setAttribute("aria-hidden", "true");
+    modal.innerHTML = '<div class="dr-details-backdrop" data-dr-close-details></div><div class="dr-details-dialog" role="dialog" aria-modal="true" aria-labelledby="drDetailsTitle"><header class="dr-details-header"><div><span class="dr-details-kicker">بحث حالة تفصيلي</span><h2 id="drDetailsTitle">تفاصيل البحث</h2></div><button type="button" class="dr-details-close" data-dr-close-details aria-label="إغلاق">×</button></header><div id="drDetailsBody" class="dr-details-body"><div class="dr-empty">جاري تحميل التفاصيل...</div></div></div>';
+    document.body.appendChild(modal);
+    modal.querySelectorAll("[data-dr-close-details]").forEach(function(element){ element.addEventListener("click", closeDetailedResearchDetails); });
+    document.addEventListener("keydown", function(event){
+      if(event.key === "Escape" && modal.classList.contains("is-open")) closeDetailedResearchDetails();
+    });
+    return modal;
+  }
+  function closeDetailedResearchDetails(){
+    var modal = $("drDetailsModal");
+    if(!modal) return;
+    modal.classList.remove("is-open");
+    modal.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("dr-details-open");
+  }
+  window.closeDetailedResearchDetails = closeDetailedResearchDetails;
+  function openDetailsModalLoading(){
+    var modal = ensureDetailsModal();
+    var body = $("drDetailsBody");
+    if(body) body.innerHTML = '<div class="dr-empty">جاري تحميل كل تفاصيل البحث...</div>';
+    modal.classList.add("is-open");
+    modal.setAttribute("aria-hidden", "false");
+    document.body.classList.add("dr-details-open");
+    return modal;
+  }
+  function buildFullDetailsHtml(row, viewImages){
+    var basic =
+      viewItem("كود البحث", row.research_code, true)+
+      viewItem("الاسم", row.beneficiary_name, true)+
+      viewItem("الرقم القومي", row.national_id)+
+      viewItem("السن", row.calculated_age)+
+      viewItem("الموبايل", row.phone)+
+      viewItem("المنطقة", regionNameOf(row))+
+      viewItem("القرية / العنوان", row.village_address)+
+      viewItem("التعليم", row.education);
+    var social =
+      viewItem("الحالة الاجتماعية", row.marital_status)+
+      viewItem("اسم الزوج / الزوجة", row.spouse_name)+
+      viewItem("عدد الأبناء", row.children_count);
+    var economic =
+      viewItem("العمل", row.work)+
+      viewItem("الدخل من هذا العمل", row.work_income)+
+      viewItem("مصدر دخل آخر", row.other_income_source)+
+      viewItem("يوجد معاش / مرتب / نفقة", row.has_pension)+
+      viewItem("قيمة المعاش / المرتب / النفقة", row.pension_value)+
+      viewChoiceItem("الأملاك / الأصول", row.assets)+
+      viewItem("تفاصيل الأملاك / الأصول", row.assets_details)+
+      viewItem("توجد ديون", row.has_debts)+
+      viewItem("الديون مجدولة", row.debts_scheduled)+
+      viewItem("إجمالي الديون", row.debts_total)+
+      viewItem("سبب الديون", row.debts_reason)+
+      viewItem("الصلة بالدائن أو صاحب الدين", row.creditor_relation);
+    var housing =
+      viewItem("نوع السكن", row.housing_type)+
+      viewItem("قيمة الإيجار", row.rent_value)+
+      viewItem("عدد الغرف", row.rooms_count)+
+      viewItem("حالة السكن", row.housing_condition)+
+      viewItem("نوع السقف", row.roof_type)+
+      viewChoiceItem("المرافق", row.utilities)+
+      viewItem("ملاحظات السكن", row.housing_notes);
+    var health =
+      viewItem("يوجد تأمين صحي", row.has_health_insurance)+
+      viewItem("يوجد مرض مزمن", row.has_chronic_disease);
+    var story = hasDisplayValue(row.family_story)
+      ? '<section class="dr-details-section"><h3>قصة الأسرة</h3><div class="dr-view-item dr-story">'+esc(arabicValue(row.family_story, "-"))+'</div></section>'
+      : "";
+    var meta =
+      viewItem("مرتبط بحالة عادية", !!row.linked_case_id, true)+
+      viewItem("تاريخ الإنشاء", fmtDate(row.created_at), true)+
+      viewItem("آخر تعديل", fmtDate(row.updated_at), true);
+    return '<div class="dr-details-actions"><button class="dr-btn" id="drViewEdit">تعديل</button><button class="dr-btn" id="drViewPrint">طباعة PDF</button><button class="dr-btn primary" id="drViewMedical">إضافة خدمة طبية</button></div>'+
+      viewSection("البيانات الأساسية", basic)+
+      viewSection("الحالة الاجتماعية", social)+
+      viewTable("أفراد الأسرة", [
+        {key:"name",label:"الاسم"},{key:"relation",label:"الصلة"},{key:"age",label:"السن"},{key:"education",label:"التعليم"},{key:"health_note",label:"الحالة الصحية / ملاحظة"}
+      ], row.family_members)+
+      viewSection("الحالة الاقتصادية", economic)+
+      viewSection("الحالة السكنية", housing)+
+      viewSection("الحالة الصحية", health)+
+      viewTable("المرضى المزمنون", [
+        {key:"patient_name",label:"اسم المريض"},{key:"disease_details",label:"تفاصيل المرض"},{key:"treatment_cost",label:"تكلفة العلاج"}
+      ], row.chronic_patients)+
+      story+
+      '<section class="dr-details-section"><h3>صور البطاقة الشخصية</h3>'+researchImagesViewHtml(viewImages)+'</section>'+
+      viewSection("معلومات السجل", meta);
   }
   async function openView(id){
     currentMode = "view";
     ensureStyles(); ensureSection();
-    var row = await loadOne(id).catch(function(error){
-      $("detailedResearchPage").innerHTML = '<div class="dr-empty">'+esc(describeError(error))+'</div>';
+    openDetailsModalLoading();
+    var result = await Promise.all([loadOne(id), loadResearchImages(id)]).catch(function(error){
+      var body = $("drDetailsBody");
+      if(body) body.innerHTML = '<div class="dr-empty">'+esc(describeError(error))+'</div>';
       return null;
     });
+    if(!result) return;
+    var row = result[0];
+    var viewImages = result[1] || {front:null,back:null};
     if(!row) return;
-    $("detailedResearchPage").innerHTML = '<div class="dr-view">'+
-      '<div class="dr-actions"><button class="dr-btn" id="drViewBack">رجوع</button><button class="dr-btn" id="drViewEdit">تعديل</button><button class="dr-btn" id="drViewPrint">طباعة PDF</button><button class="dr-btn primary" id="drViewMedical">إضافة خدمة طبية</button></div>'+
-      '<h2>بحث حالة تفصيلي - '+esc(row.research_code)+'</h2>'+
-      '<div class="dr-view-grid">'+
-      viewItem("الاسم", row.beneficiary_name)+viewItem("الرقم القومي", row.national_id)+viewItem("السن", row.calculated_age)+
-      viewItem("الموبايل", row.phone)+viewItem("المنطقة", regionNameOf(row))+viewItem("العنوان", row.village_address)+viewItem("التعليم", row.education)+
-      viewItem("الحالة الاجتماعية", row.marital_status)+viewItem("عدد الأبناء", row.children_count)+viewItem("العمل", row.work)+
-      viewItem("الدخل", row.work_income)+viewItem("نوع السكن", row.housing_type)+viewItem("نوع السقف", row.roof_type)+
-      viewItem("مرض مزمن", row.has_chronic_disease)+viewItem("تاريخ الإنشاء", fmtDate(row.created_at))+viewItem("آخر تعديل", fmtDate(row.updated_at))+
-      '</div>'+
-      '<h3>قصة الأسرة</h3><div class="dr-view-item dr-story">'+esc(row.family_story || "-")+'</div>'+
-      '</div>';
-    $("drViewBack").addEventListener("click", openDetailedResearch);
-    $("drViewEdit").addEventListener("click", function(){ openForm(row.id); });
+    var title = $("drDetailsTitle");
+    if(title) title.textContent = (row.beneficiary_name || "تفاصيل البحث") + " — " + (row.research_code || "");
+    var body = $("drDetailsBody");
+    if(body) body.innerHTML = buildFullDetailsHtml(row, viewImages);
+    $("drViewEdit").addEventListener("click", function(){ closeDetailedResearchDetails(); openForm(row.id); });
     $("drViewPrint").addEventListener("click", function(){
       if(!can("canExportPDF")){ toast("ليس لديك صلاحية تصدير PDF", "warning"); return; }
       var printWindow = openPrintShell();
-      if(printWindow) printResearch(row, printWindow);
+      if(printWindow) printResearch(row, printWindow, viewImages);
     });
-    $("drViewMedical").addEventListener("click", function(){ openMedicalFromResearch(row); });
+    $("drViewMedical").addEventListener("click", function(){ closeDetailedResearchDetails(); openMedicalFromResearch(row); });
   }
   async function printById(id, printWindow){
     try{
-      var row = findCached(id) || await loadOne(id);
-      if(row) printResearch(row, printWindow);
+      var cached = findCached(id);
+      var result = await Promise.all([cached ? Promise.resolve(cached) : loadOne(id), loadResearchImages(id)]);
+      var row = result[0];
+      var images = result[1] || {front:null,back:null};
+      if(row) printResearch(row, printWindow, images);
       else{
         writePrintDocument(printWindow, '<div class="dr-print-page"><div class="dr-print-title">تعذر العثور على البحث</div></div>', false);
         toast("تعذر العثور على بحث الحالة التفصيلي.", "warning");
@@ -613,22 +995,35 @@
   }
 
   function printChecks(values, selected){
-    selected = Array.isArray(selected) ? selected : [];
-    return values.map(function(value){
-      return '<span><i class="dr-box '+(selected.indexOf(value) !== -1 ? "on" : "")+'"></i>'+esc(value)+'</span>';
+    selected = Array.isArray(selected) ? selected.filter(hasDisplayValue) : [];
+    var ordered = (Array.isArray(values) ? values : []).filter(function(value){ return selected.indexOf(value) !== -1; });
+    selected.forEach(function(value){ if(ordered.indexOf(value) === -1) ordered.push(value); });
+    if(!ordered.length) return '<span class="dr-print-empty">—</span>';
+    return ordered.map(function(value){
+      return '<span class="dr-print-choice"><i class="dr-box on"></i>'+esc(arabicValue(value, ""))+'</span>';
     }).join(" ");
   }
   function printField(label, value){
-    return '<div class="dr-print-field"><span class="dr-print-label">'+esc(label)+': </span><span class="dr-dot">'+esc(value == null || value === "" ? "" : value)+'</span></div>';
+    return '<div class="dr-print-field"><span class="dr-print-label">'+esc(label)+': </span><span class="dr-dot">'+esc(arabicValue(value, ""))+'</span></div>';
   }
   function printTable(columns, rows){
     rows = Array.isArray(rows) ? rows : [];
     if(!rows.length) rows = [{}];
-    return '<table class="dr-print-table"><thead><tr>'+columns.map(function(c){ return '<th>'+esc(c.label)+'</th>'; }).join("")+'</tr></thead><tbody>'+
-      rows.map(function(row){ return '<tr>'+columns.map(function(c){ return '<td>'+esc(row && row[c.key] || "")+'</td>'; }).join("")+'</tr>'; }).join("")+
-      '</tbody></table>';
+    return '<table class="dr-print-table"><thead><tr>'+columns.map(function(c){ return '<th>'+esc(c.label)+'</th>'; }).join("")+'</tr></thead><tbody>'+ rows.map(function(row){
+      return '<tr>'+columns.map(function(c){ return '<td>'+esc(arabicValue(row && row[c.key], ""))+'</td>'; }).join("")+'</tr>';
+    }).join("")+'</tbody></table>';
   }
   function printSection(title, body){ return '<section class="dr-print-section"><h3>'+esc(title)+'</h3>'+body+'</section>'; }
+  function printImagesSection(images){
+    images = images || {front:null,back:null};
+    var cards = ["front","back"].map(function(side){
+      var record = images[side];
+      var label = side === "front" ? "صورة الوجه" : "صورة الظهر";
+      var src = record && (record.__signedUrl || record.legacy_drive_url) || "";
+      return '<div class="dr-print-image-card"><strong>'+esc(label)+'</strong>'+(src ? '<img src="'+esc(src)+'" alt="'+esc(label)+'">' : '<div class="dr-print-image-empty">لا توجد صورة محفوظة</div>')+'</div>';
+    }).join("");
+    return '<section class="dr-print-section dr-print-images-section"><h3>صور البطاقة الشخصية</h3><div class="dr-print-images">'+cards+'</div></section>';
+  }
   function openPrintShell(){
     var printWindow = null;
     try{ printWindow = window.open("", "_blank"); }catch(_){ printWindow = null; }
@@ -659,20 +1054,28 @@
       ".dr-print-table{width:100%;border-collapse:collapse}",
       ".dr-print-table th,.dr-print-table td{border:1px solid #000;padding:5px;text-align:right;vertical-align:top}",
       ".dr-print-table th{background:#eee}",
-      ".dr-box{display:inline-block;width:11px;height:11px;border:1px solid #000;margin:0 4px -1px 9px}",
+      ".dr-print-choice{display:inline-block;white-space:nowrap;margin-inline-end:8px}",
+      ".dr-box{display:inline-block;width:11px;height:11px;border:1px solid #000;margin:0 4px -1px 5px}",
       ".dr-box.on{background:#111}",
+      ".dr-print-empty{color:#444}",
       ".dr-print-story{min-height:95px;white-space:pre-wrap;line-height:1.8;padding:7px}",
+      ".dr-print-images-section{break-inside:avoid;page-break-inside:avoid}",
+      ".dr-print-images{display:grid;grid-template-columns:1fr 1fr;gap:7mm;padding:7mm}",
+      ".dr-print-image-card{border:1px solid #000;padding:4mm;text-align:center;break-inside:avoid;page-break-inside:avoid}",
+      ".dr-print-image-card strong{display:block;margin-bottom:3mm}",
+      ".dr-print-image-card img{display:block;width:100%;height:65mm;object-fit:contain;background:#fff}",
+      ".dr-print-image-empty{height:65mm;display:grid;place-items:center;border:1px dashed #777;color:#555}",
       "@media print{.no-print{display:none!important}.dr-print-page{margin:0;width:210mm;min-height:297mm;box-shadow:none}}"
     ].join("\n");
   }
   function writePrintDocument(printWindow, bodyHtml, autoPrint){
     if(!printWindow || !printWindow.document) return;
-    var script = autoPrint ? '<script>(function(){function p(){setTimeout(function(){window.focus();window.print();},350)}if(document.fonts&&document.fonts.ready){document.fonts.ready.then(p).catch(p)}else{window.addEventListener("load",p)}}());<\/script>' : "";
+    var script = autoPrint ? '<script>(function(){var done=false;function printNow(){if(done)return;done=true;setTimeout(function(){window.focus();window.print();},250)}function waitImages(){var imgs=Array.prototype.slice.call(document.images||[]);if(!imgs.length){printNow();return}var pending=imgs.length;var finish=function(){pending-=1;if(pending<=0)printNow()};imgs.forEach(function(img){if(img.complete){finish();return}img.addEventListener("load",finish,{once:true});img.addEventListener("error",finish,{once:true})});setTimeout(printNow,4500)}function ready(){if(document.fonts&&document.fonts.ready){document.fonts.ready.then(waitImages).catch(waitImages)}else{waitImages()}}if(document.readyState==="complete")ready();else window.addEventListener("load",ready,{once:true})})();<\/script>' : "";
     printWindow.document.open();
-    printWindow.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>بحث حالة تفصيلي</title><style>'+printCss()+'</style></head><body><div class="no-print"><button type="button" onclick="window.print()">طباعة / حفظ PDF</button><span>اترك هذه الصفحة مفتوحة حتى انتهاء الحفظ.</span></div>'+bodyHtml+script+'</body></html>');
+    printWindow.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>بحث حالة تفصيلي</title><style>'+printCss()+'</style></head><body><div class="no-print"><button type="button" onclick="window.print()">طباعة / حفظ PDF</button><span>اترك هذه الصفحة مفتوحة حتى انتهاء تحميل الصور والحفظ.</span></div>'+bodyHtml+script+'</body></html>');
     printWindow.document.close();
   }
-  function printResearch(row, printWindow){
+  function printResearch(row, printWindow, images){
     if(!can("canExportPDF")){ toast("ليس لديك صلاحية تصدير PDF", "warning"); if(printWindow&&!printWindow.closed)printWindow.close(); return; }
     if(!printWindow){
       printWindow = openPrintShell();
@@ -680,7 +1083,7 @@
     }
     var body = '<div class="dr-print-page">'+
       '<div class="dr-print-title">بحث حالة تفصيلي</div>'+
-      '<div class="dr-print-meta"><div><strong>كود البحث:</strong> '+esc(row.research_code || "")+'</div><div><strong>تاريخ الطباعة:</strong> '+esc(new Date().toLocaleString("ar-EG"))+'</div></div>'+
+      '<div class="dr-print-meta"><div><strong>كود البحث:</strong> '+esc(arabicValue(row.research_code, ""))+'</div><div><strong>تاريخ الطباعة:</strong> '+esc(new Date().toLocaleString("ar-EG"))+'</div></div>'+
       printSection("1. البيانات الأساسية", '<div class="dr-print-grid">'+
         printField("الاسم", row.beneficiary_name)+printField("الرقم القومي", row.national_id)+printField("السن", row.calculated_age)+
         printField("الموبايل", row.phone)+printField("المنطقة", regionNameOf(row))+printField("القرية / العنوان", row.village_address)+
@@ -691,18 +1094,19 @@
         printTable([{key:"name",label:"الاسم"},{key:"relation",label:"الصلة"},{key:"age",label:"السن"},{key:"education",label:"التعليم"},{key:"health_note",label:"الحالة الصحية / ملاحظة"}], row.family_members))+
       printSection("3. الحالة الاقتصادية", '<div class="dr-print-grid">'+
         printField("العمل", row.work)+printField("الدخل من هذا العمل", row.work_income)+printField("مصدر دخل آخر", row.other_income_source)+
-        printField("معاش / مرتب / نفقة", yesNo(row.has_pension))+printField("القيمة", row.pension_value)+
+        printField("معاش / مرتب / نفقة", row.has_pension)+printField("القيمة", row.pension_value)+
         '<div class="dr-print-field"><span class="dr-print-label">أملاك / أصول: </span>'+printChecks(ASSETS, row.assets)+'</div>'+
-        printField("تفاصيل الأملاك", row.assets_details)+printField("توجد ديون", yesNo(row.has_debts))+printField("مجدولة", yesNo(row.debts_scheduled))+
+        printField("تفاصيل الأملاك", row.assets_details)+printField("توجد ديون", row.has_debts)+printField("مجدولة", row.debts_scheduled)+
         printField("إجمالي الديون", row.debts_total)+printField("سبب الديون", row.debts_reason)+printField("الصلة بالدائن", row.creditor_relation)+'</div>')+
       printSection("4. الحالة السكنية", '<div class="dr-print-grid">'+
         printField("نوع السكن", row.housing_type)+printField("قيمة الإيجار", row.rent_value)+printField("عدد الغرف", row.rooms_count)+
         printField("حالة السكن", row.housing_condition)+printField("نوع السقف", row.roof_type)+
         '<div class="dr-print-field"><span class="dr-print-label">المرافق: </span>'+printChecks(UTILITIES, row.utilities)+'</div>'+
         printField("ملحوظة", row.housing_notes)+'</div>')+
-      printSection("5. الحالة الصحية", '<div class="dr-print-grid">'+printField("تأمين صحي", yesNo(row.has_health_insurance))+printField("مرض مزمن", row.has_chronic_disease)+'</div>'+
+      printSection("5. الحالة الصحية", '<div class="dr-print-grid">'+printField("تأمين صحي", row.has_health_insurance)+printField("مرض مزمن", row.has_chronic_disease)+'</div>'+
         printTable([{key:"patient_name",label:"اسم المريض"},{key:"disease_details",label:"تفاصيل المرض"},{key:"treatment_cost",label:"تكلفة العلاج"}], row.chronic_patients))+
-      printSection("6. قصة الأسرة", '<div class="dr-print-story">'+esc(row.family_story || "")+'</div>')+
+      printSection("6. قصة الأسرة", '<div class="dr-print-story">'+esc(arabicValue(row.family_story, ""))+'</div>')+
+      printImagesSection(images)+
       '</div>';
     writePrintDocument(printWindow, body, true);
   }
@@ -782,16 +1186,30 @@
   async function preloadForMedical(){
     try{ return await listRows(""); }catch(error){ console.warn("detailed researches preload skipped", error); return rowsCache; }
   }
-  function openDetailedResearch(){
-    if(!can("canDetailedSearch")){ toast("ليس لديك صلاحية البحث التفصيلي", "warning"); return; }
+  function activateDetailedResearchTab(){
     ensureStyles(); ensureSection();
-    renderListSkeleton();
     if(typeof window.closeSidebar === "function") window.closeSidebar();
     document.body.classList.remove("home-view", "settings-mode", "distribution-mode");
     document.querySelectorAll(".tab-btn").forEach(function(btn){ btn.classList.remove("active"); });
     document.querySelectorAll(".tab-content").forEach(function(tab){ tab.classList.remove("active"); });
     $("detailedResearch").classList.add("active");
+  }
+
+  function openDetailedResearch(){
+    if(!can("canDetailedSearch")){ toast("ليس لديك صلاحية البحث التفصيلي", "warning"); return; }
+    renderListSkeleton();
+    activateDetailedResearchTab();
     refreshList();
+    safe(function(){ window.scrollTo({top:0, behavior:"smooth"}); });
+  }
+
+  async function openFromMainSearch(id){
+    if(!can("canDetailedSearch")){ toast("ليس لديك صلاحية البحث التفصيلي", "warning"); return; }
+    if(!id){ toast("تعذر تحديد سجل البحث التفصيلي", "error"); return; }
+    renderListSkeleton();
+    activateDetailedResearchTab();
+    await refreshList();
+    await openView(id);
     safe(function(){ window.scrollTo({top:0, behavior:"smooth"}); });
   }
   function patchNavigation(){
@@ -808,8 +1226,10 @@
   window.openDetailedResearch = openDetailedResearch;
   window.SONA3_DETAILED_RESEARCH = {
     open:openDetailedResearch,
+    openFromMainSearch:openFromMainSearch,
     reload:refreshList,
     listRows:listRows,
+    searchFromMain:searchRowsForMain,
     preloadForMedical:preloadForMedical,
     medicalOptions:medicalOptions,
     getByMedicalKey:getDetailedByMedicalKey,

@@ -9,6 +9,37 @@ const IMAGE_QUALITY_STEPS = [0.82, 0.76, 0.70, 0.64, 0.58, 0.52];
 const IMAGE_DIMENSION_STEPS = [1400, 1200, 1000, 850];
 const uploadFileState = {};
 
+/* ===== Reusable uploader registry — additive compatibility layer ===== */
+const sona3ImageUploaderRegistry = Object.create(null);
+const sona3ImageUploadInputBindings = new WeakMap();
+const SONA3_IMAGE_EDITOR_DEFAULT_TITLE = "تعديل صورة البطاقة";
+const SONA3_IMAGE_EDITOR_DEFAULT_ARIA = "محرر صورة البطاقة";
+const SONA3_IMAGE_EDITOR_DEFAULT_TOOLBAR_ARIA = "أدوات تحرير صورة البطاقة";
+
+function normalizeSona3ImageUploaderConfig(options){
+    const input = options || {};
+    const baseId = String(input.baseId || "").trim();
+    if(!baseId){ return null; }
+    return {
+        baseId: baseId,
+        zoneId: String(input.zoneId || "").trim(),
+        previewId: String(input.previewId || "").trim(),
+        placeholderId: String(input.placeholderId || "").trim(),
+        wrapId: String(input.wrapId || "").trim(),
+        editorTitle: String(input.editorTitle || SONA3_IMAGE_EDITOR_DEFAULT_TITLE),
+        editorAriaLabel: String(input.editorAriaLabel || SONA3_IMAGE_EDITOR_DEFAULT_ARIA),
+        toolbarAriaLabel: String(input.toolbarAriaLabel || SONA3_IMAGE_EDITOR_DEFAULT_TOOLBAR_ARIA),
+        snapshotRootId: String(input.snapshotRootId || "").trim(),
+        successMessage: String(input.successMessage || "تم اعتماد الصورة بنجاح"),
+        onComplete: typeof input.onComplete === "function" ? input.onComplete : null,
+        onCancel: typeof input.onCancel === "function" ? input.onCancel : null
+    };
+}
+
+function getSona3ImageUploaderConfig(baseId){
+    return sona3ImageUploaderRegistry[String(baseId || "")] || null;
+}
+
 function getFileSizeText(bytes){
     if(!bytes){ return "0 KB"; }
     if(bytes < 1024 * 1024){ return Math.round(bytes / 1024) + " KB"; }
@@ -157,25 +188,49 @@ function openGalleryUpload(baseId, e){
 /* ===== A3) Upload input registration ===== */
 function registerUploadInput(baseId, inputId, zoneId, previewId, placeholderId, wrapId){
     const input = document.getElementById(inputId);
-    if(!input){ return; }
+    if(!input){ return false; }
 
-    input.addEventListener('change', function(e){
+    const previousHandler = sona3ImageUploadInputBindings.get(input);
+    if(previousHandler){ input.removeEventListener("change", previousHandler); }
+
+    const handler = function(e){
         const file = e.target.files && e.target.files[0];
         if(file){
             prepareSelectedImageForCrop(file, baseId, inputId, zoneId, previewId, placeholderId, wrapId);
         }
-    });
+    };
+    input.addEventListener("change", handler);
+    sona3ImageUploadInputBindings.set(input, handler);
+    return true;
 }
 
-function registerUploadGroup(baseId, zoneId, previewId, placeholderId, wrapId){
-    registerUploadInput(baseId, baseId, zoneId, previewId, placeholderId, wrapId);
-    registerUploadInput(baseId, baseId + "Camera", zoneId, previewId, placeholderId, wrapId);
+function bindSona3ImageUploader(baseId){
+    const config = getSona3ImageUploaderConfig(baseId);
+    if(!config){ return false; }
+    const galleryBound = registerUploadInput(config.baseId, config.baseId, config.zoneId, config.previewId, config.placeholderId, config.wrapId);
+    const cameraBound = registerUploadInput(config.baseId, config.baseId + "Camera", config.zoneId, config.previewId, config.placeholderId, config.wrapId);
+    return galleryBound || cameraBound;
 }
 
-registerUploadGroup('image1','uploadZone1','preview1','placeholder1','previewWrap1');
-registerUploadGroup('image2','uploadZone2','preview2','placeholder2','previewWrap2');
-registerUploadGroup('editImage1','editUploadZone1','editPreview1','editPlaceholder1','editPreviewWrap1');
-registerUploadGroup('editImage2','editUploadZone2','editPreview2','editPlaceholder2','editPreviewWrap2');
+function registerSona3ImageUploader(options){
+    const input = options || {};
+    const baseId = String(input.baseId || "").trim();
+    const previous = baseId ? getSona3ImageUploaderConfig(baseId) : null;
+    const config = normalizeSona3ImageUploaderConfig(Object.assign({}, previous || {}, input));
+    if(!config){
+        console.warn("Sona3 image uploader registration skipped: baseId is required");
+        return null;
+    }
+    sona3ImageUploaderRegistry[config.baseId] = config;
+    bindSona3ImageUploader(config.baseId);
+    return config;
+}
+
+/* Existing four uploaders keep the exact same IDs and default editor behavior. */
+registerSona3ImageUploader({baseId:'image1',zoneId:'uploadZone1',previewId:'preview1',placeholderId:'placeholder1',wrapId:'previewWrap1'});
+registerSona3ImageUploader({baseId:'image2',zoneId:'uploadZone2',previewId:'preview2',placeholderId:'placeholder2',wrapId:'previewWrap2'});
+registerSona3ImageUploader({baseId:'editImage1',zoneId:'editUploadZone1',previewId:'editPreview1',placeholderId:'editPlaceholder1',wrapId:'editPreviewWrap1'});
+registerSona3ImageUploader({baseId:'editImage2',zoneId:'editUploadZone2',previewId:'editPreview2',placeholderId:'editPlaceholder2',wrapId:'editPreviewWrap2'});
 
 /* ===== A4) Upload zone preview helpers ===== */
 function showUploadPreview(file, zoneId, previewId, placeholderId, wrapId){
@@ -221,8 +276,11 @@ function showImageEditorToast(message, type, duration){
     }
 }
 
-function snapshotCaseFormValues(baseId){
-    const root = String(baseId || "").startsWith("edit") ? document.getElementById("editModal") : document.getElementById("add");
+function snapshotCaseFormValues(baseId, uploaderConfig){
+    const configuredRoot = uploaderConfig && uploaderConfig.snapshotRootId
+        ? document.getElementById(uploaderConfig.snapshotRootId)
+        : null;
+    const root = configuredRoot || (String(baseId || "").startsWith("edit") ? document.getElementById("editModal") : document.getElementById("add"));
     const values = {};
     if(!root){ return values; }
     root.querySelectorAll("input, textarea, select").forEach(function(el){
@@ -243,6 +301,13 @@ function restoreCaseFormValues(snapshot){
 }
 
 function prepareSelectedImageForCrop(file, baseId, inputId, zoneId, previewId, placeholderId, wrapId){
+    const uploaderConfig = getSona3ImageUploaderConfig(baseId) || normalizeSona3ImageUploaderConfig({
+        baseId:baseId,
+        zoneId:zoneId,
+        previewId:previewId,
+        placeholderId:placeholderId,
+        wrapId:wrapId
+    });
     if(!file || !file.type || !file.type.startsWith("image/")){
         if(typeof showToast === "function"){ showToast("الملف المختار ليس صورة", "error"); }
         return;
@@ -283,7 +348,14 @@ function prepareSelectedImageForCrop(file, baseId, inputId, zoneId, previewId, p
                     history: [],
                     raf: false,
                     lastMoveEvent: null,
-                    formSnapshot: snapshotCaseFormValues(baseId)
+                    uploaderConfig: uploaderConfig,
+                    editorTitle: uploaderConfig && uploaderConfig.editorTitle || SONA3_IMAGE_EDITOR_DEFAULT_TITLE,
+                    editorAriaLabel: uploaderConfig && uploaderConfig.editorAriaLabel || SONA3_IMAGE_EDITOR_DEFAULT_ARIA,
+                    toolbarAriaLabel: uploaderConfig && uploaderConfig.toolbarAriaLabel || SONA3_IMAGE_EDITOR_DEFAULT_TOOLBAR_ARIA,
+                    successMessage: uploaderConfig && uploaderConfig.successMessage || "تم اعتماد الصورة بنجاح",
+                    onComplete: uploaderConfig && uploaderConfig.onComplete || null,
+                    onCancel: uploaderConfig && uploaderConfig.onCancel || null,
+                    formSnapshot: snapshotCaseFormValues(baseId, uploaderConfig)
                 };
                 cropState = imageEditorState;
                 openImageEditorModal();
@@ -348,8 +420,20 @@ function getImageEditorRefs(){
         rectBtn: document.getElementById("cropRectModeBtn"),
         enhanceBtn: document.getElementById("cropEnhanceBtn"),
         applyBtn: document.getElementById("cropApplyBtn"),
-        useOriginalBtn: document.getElementById("cropUseOriginalBtn")
+        useOriginalBtn: document.getElementById("cropUseOriginalBtn"),
+        title: document.querySelector("#cropEditor .azkar-editor-title strong"),
+        subtitle: document.getElementById("cropEditorSubtitle"),
+        toolbar: document.getElementById("cropToolbar")
     };
+}
+
+function applyImageEditorContextUi(){
+    const st = imageEditorState;
+    const refs = getImageEditorRefs();
+    if(!st){ return; }
+    if(refs.title){ refs.title.textContent = st.editorTitle || SONA3_IMAGE_EDITOR_DEFAULT_TITLE; }
+    if(refs.editor){ refs.editor.setAttribute("aria-label", st.editorAriaLabel || SONA3_IMAGE_EDITOR_DEFAULT_ARIA); }
+    if(refs.toolbar){ refs.toolbar.setAttribute("aria-label", st.toolbarAriaLabel || SONA3_IMAGE_EDITOR_DEFAULT_TOOLBAR_ARIA); }
 }
 
 function openImageEditorModal(){
@@ -361,6 +445,7 @@ function openImageEditorModal(){
     imageEditorState.enhanceLevel = 0;
     imageEditorState.enhancedCache = null;
     imageEditorState.history = [];
+    applyImageEditorContextUi();
     refs.modal.style.display = "flex";
     refs.modal.setAttribute("aria-hidden", "false");
     document.documentElement.classList.add("azkar-image-editor-open");
@@ -1061,10 +1146,29 @@ function finalizeEditedImageCanvas(canvas){
         rememberUploadFile(st.baseId, editedFile);
         showUploadPreview(editedFile, st.zoneId, st.previewId, st.placeholderId, st.wrapId);
         restoreCaseFormValues(st.formSnapshot);
+        const onComplete = st.onComplete;
+        const callbackContext = {
+            baseId: st.baseId,
+            inputId: st.inputId,
+            zoneId: st.zoneId,
+            previewId: st.previewId,
+            placeholderId: st.placeholderId,
+            wrapId: st.wrapId
+        };
+        const successMessage = st.successMessage || "تم اعتماد الصورة بنجاح";
         imageEditorState = null;
         cropState = null;
         closeCropModalOnly();
-        showImageEditorToast("تم اعتماد الصورة بنجاح", "success");
+        showImageEditorToast(successMessage, "success");
+        if(typeof onComplete === "function"){
+            try{
+                Promise.resolve(onComplete(editedFile, callbackContext)).catch(function(error){
+                    console.error("Sona3 image uploader onComplete failed", error);
+                });
+            }catch(error){
+                console.error("Sona3 image uploader onComplete failed", error);
+            }
+        }
     }, "image/jpeg", IMAGE_EDITOR_JPEG_QUALITY);
 }
 
@@ -1090,9 +1194,14 @@ function cancelCropImage(){
         const input = document.getElementById(st.inputId);
         if(input){ input.value = ""; }
     }
+    const onCancel = st && st.onCancel;
+    const callbackContext = st ? {baseId:st.baseId,inputId:st.inputId} : null;
     imageEditorState = null;
     cropState = null;
     closeCropModalOnly();
+    if(typeof onCancel === "function"){
+        try{ onCancel(callbackContext); }catch(error){ console.error("Sona3 image uploader onCancel failed", error); }
+    }
 }
 
 function undoImageEditorStep(){
@@ -1265,18 +1374,41 @@ function handleZoneDrop(e, inputId, zoneId, previewId){
     const file = e.dataTransfer.files[0];
     if(!file || !file.type.startsWith('image/')) return;
 
+    const config = getSona3ImageUploaderConfig(inputId);
+    if(config){
+        prepareSelectedImageForCrop(file, inputId, inputId, config.zoneId, config.previewId, config.placeholderId, config.wrapId);
+        return;
+    }
+
+    /* Legacy fallback remains for pages that call the old handler before registration. */
     const map = {
         image1: ['uploadZone1','preview1','placeholder1','previewWrap1'],
         image2: ['uploadZone2','preview2','placeholder2','previewWrap2'],
         editImage1: ['editUploadZone1','editPreview1','editPlaceholder1','editPreviewWrap1'],
         editImage2: ['editUploadZone2','editPreview2','editPlaceholder2','editPreviewWrap2']
     };
-
     const ids = map[inputId];
     if(ids){
         prepareSelectedImageForCrop(file, inputId, inputId, ids[0], ids[1], ids[2], ids[3]);
     }
 }
+
+function openSona3ImageEditor(file, options){
+    const config = registerSona3ImageUploader(options || {});
+    if(!config || !file){ return false; }
+    prepareSelectedImageForCrop(file, config.baseId, config.baseId, config.zoneId, config.previewId, config.placeholderId, config.wrapId);
+    return true;
+}
+
+window.registerSona3ImageUploader = registerSona3ImageUploader;
+window.bindSona3ImageUploader = bindSona3ImageUploader;
+window.SONA3_IMAGE_EDITOR = Object.freeze({
+    registerUploader: registerSona3ImageUploader,
+    bindUploader: bindSona3ImageUploader,
+    openFile: openSona3ImageEditor,
+    getSelectedFile: getSelectedUploadFile,
+    getUploaderConfig: getSona3ImageUploaderConfig
+});
 
 /* ===== A7) Lightbox for case image thumbs ===== */
 (function(){
