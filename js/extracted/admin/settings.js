@@ -260,7 +260,7 @@ function applyDesignSettings(){
 /* ===== B17) Settings: design / theme / version ===== */
 function getDesignVersionFallback(){
     if(typeof window.sona3GetAppVersion === "function"){ return window.sona3GetAppVersion(); }
-    return String(window.__SONA3_APP_VERSION__ || (window.SONA3_CONFIG && window.SONA3_CONFIG.appVersion) || "353");
+    return String(window.__SONA3_APP_VERSION__ || (window.SONA3_CONFIG && window.SONA3_CONFIG.appVersion) || "v6.2.0");
 }
 
 function loadDesignSettingsForm(){
@@ -269,7 +269,7 @@ function loadDesignSettingsForm(){
     const primaryColor = getSetting("primaryColor","#0f766e");
     const secondaryColor = getSetting("secondaryColor","#2563eb");
     const caseCardView = getSetting("caseCardView","compact");
-    const appVersion = getSetting("appVersion", getDesignVersionFallback());
+    const appVersion = getSetting("identity.versionLabel", getSetting("appVersion", getDesignVersionFallback()));
     const compactHeaderEnabled = getSetting("compactHeaderEnabled","TRUE");
     const compactHeaderTitle = getSetting("compactHeaderTitle","صناع الحياة");
 
@@ -325,7 +325,12 @@ async function saveDesignSettings(){
     const primaryColor = getValue("designPrimaryColor") || "#0f766e";
     const secondaryColor = getValue("designSecondaryColor") || "#2563eb";
     const caseCardView = getValue("designCaseCardView") || "full";
-    const appVersion = getValue("designAppVersion") || getDesignVersionFallback();
+    const rawAppVersion = getValue("designAppVersion") || getDesignVersionFallback();
+    const versionCheck = window.SONA3_VERSION_SYNC && typeof window.SONA3_VERSION_SYNC.validate === "function"
+        ? window.SONA3_VERSION_SYNC.validate(rawAppVersion)
+        : {valid:/^v\d+\.\d+\.\d+$/.test(rawAppVersion), version:rawAppVersion, error:"اكتب رقم الإصدار بالصيغة v6.2.0"};
+    if(!versionCheck.valid){ showToast(versionCheck.error || "رقم الإصدار غير صحيح", "warning", 5000); return; }
+    const appVersion = versionCheck.version;
     const compactHeaderEnabled = getChecked("designCompactHeaderEnabled") ? "TRUE" : "FALSE";
     const compactHeaderTitle = (getValue("designCompactHeaderTitle") || "صناع الحياة").trim() || "صناع الحياة";
     if(!appName){ showToast("اسم المنظومة مطلوب", "warning"); return; }
@@ -337,7 +342,7 @@ async function saveDesignSettings(){
     try{
         showLoader("جاري حفظ إعدادات التصميم في Supabase...");
         const result = await bridge.updateSettings({
-            appName, appSubtitle, primaryColor, secondaryColor, caseCardView, appVersion, compactHeaderEnabled, compactHeaderTitle
+            appName, appSubtitle, primaryColor, secondaryColor, caseCardView, appVersion, "identity.versionLabel":appVersion, compactHeaderEnabled, compactHeaderTitle
         }, "design");
         hideLoader();
         if(result.success){

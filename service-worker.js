@@ -1,14 +1,15 @@
-/* Sona3 V6.1.9 Refresh Final Hotfix — atomic cache, MIME validation, no forced reload. */
-const SONA3_APP_VERSION = "v6.1.9";
-const SONA3_SW_VERSION = "sona3-v619-20260726-refresh-final-hotfix";
+/* Sona3 V6.2.0 — atomic app shell, version owner and developer-center isolation. */
+const SONA3_APP_VERSION = "v6.2.0";
+const SONA3_SW_VERSION = "sona3-v620-20260730-release";
 const SONA3_STATIC_CACHE = `${SONA3_SW_VERSION}-static`;
-const CACHE_READY_PATH = "__sona3_v619_refresh_final_hotfix_ready__";
+const CACHE_READY_PATH = "__sona3_v620_release_ready__";
 
 // لا يُفعّل البناء إذا غاب أي ملف من هذه القائمة. وهي كل الملفات التي يعتمد
 // عليها index.html لتشغيل واجهة سليمة، وليس مجرد HTML منفردًا.
 const CRITICAL_APP_SHELL = [
   "/", "/index.html", "/manifest.json", "/config/app-config.js",
-  "/assets/branding/splash-v617.png", "/assets/branding/image-unavailable.svg", "/assets/icons/icon-192.png", "/assets/icons/icon-512.png",
+  "/assets/branding/splash-bg-v619.jpg", "/assets/branding/splash-logo-v619.png", "/assets/branding/image-unavailable.svg",
+  "/assets/icons/icon-192.png", "/assets/icons/icon-512.png", "/assets/icons/icon-maskable-192.png", "/assets/icons/icon-maskable-512.png",
   "/assets/icons/favicon-16.png", "/assets/icons/favicon-32.png", "/assets/icons/apple-touch-icon.png",
   "/css/extracted/sona3-v081-inline-css.css",
   "/css/release/sona3-v600-release.css", "/css/release/sona3-v603-release.css",
@@ -19,6 +20,7 @@ const CRITICAL_APP_SHELL = [
   "/js/extracted/sona3-v081-no-sw-guard.js", "/js/vendor/jszip-lite.js",
   "/js/extracted/core/auth-storage-v604.js", "/js/extracted/core/api.js",
   "/js/extracted/core/supabase-admin-bridge-v534.js", "/js/extracted/core/auth.js",
+  "/js/extracted/core/sona3-shared-services.js",
   "/js/extracted/features/images/images.js", "/js/extracted/features/cases/cases.js",
   "/js/extracted/features/cases/case-dynamic-fields-v535-plus.js", "/js/extracted/admin/settings.js",
   "/js/extracted/admin/users.js", "/js/extracted/admin/users-v603.js", "/js/extracted/admin/users-v604.js",
@@ -43,16 +45,21 @@ const CRITICAL_APP_SHELL = [
   "/js/extracted/release/sona3-v610-plus-release.js", "/js/extracted/release/sona3-v612-release.js",
   "/js/extracted/release/sona3-v616-release.js", "/js/extracted/release/sona3-v618-release.js",
   "/js/extracted/core/runtime-interactivity-guard-v618-hf4.js", "/js/extracted/release/sona3-v619-release.js",
-  "/release-v619.json"
+  "/js/extracted/release/sona3-v620-release.js", "/release-v620.json"
 ];
 
 // فشل هذه الملفات لا يمنع التشغيل لأن التطبيق لا يستدعيها عند فتح الصفحة الرئيسية.
 const OPTIONAL_ASSETS = [
   "/release-v607.json", "/release-v608.json", "/release-v609.json", "/release-v610-plus.json",
-  "/release-v612.json", "/release-v613.json", "/release-v614.json", "/release-v615.json", "/release-v616.json", "/release-v617.json", "/release-v618.json",
-  "/developer-center/index.html"
+  "/release-v612.json", "/release-v613.json", "/release-v614.json", "/release-v615.json", "/release-v616.json", "/release-v617.json", "/release-v618.json", "/release-v619.json"
 ];
 
+// Metadata is intentionally network-first. All other critical JavaScript is
+// supplied atomically by the versioned app-shell cache above.
+const NETWORK_FIRST_PATHS = new Set([
+  "/config/app-config.js",
+  "/release-v620.json"
+]);
 
 const SONA3_SCOPE_URL = new URL(self.registration.scope);
 const SONA3_SCOPE_PATH = SONA3_SCOPE_URL.pathname.endsWith("/")
@@ -247,6 +254,11 @@ function isSensitive(url){
     || url.pathname.startsWith("/functions/v1");
 }
 
+function isDeveloperCenterPath(relative){
+  return relative === "/developer-center"
+    || relative.startsWith("/developer-center/");
+}
+
 function canonicalCacheRequest(request){
   const relative = relativeScopePath(request);
   if(relative === null) return request;
@@ -346,6 +358,11 @@ self.addEventListener("fetch", event => {
 
   const relative = relativeScopePath(event.request);
   if(relative === null) return;
+
+  // Developer Center is a separate static application. Let the browser fetch
+  // its HTML, scripts, styles and assets directly instead of routing them
+  // through the main application's app-shell cache or navigation fallback.
+  if(isDeveloperCenterPath(relative)) return;
 
   if(event.request.mode === "navigate"){
     event.respondWith(navigationResponse(event));

@@ -318,6 +318,49 @@ function getCurrentSearchQuery(){
     return el ? el.value.trim().toLowerCase() : "";
 }
 
+function normalizeCaseSearchText(value){
+    return String(value == null ? "" : value).trim().toLowerCase()
+        .replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي")
+        .replace(/[\u064B-\u065F\u0670]/g,"")
+        .replace(/\s+/g," ");
+}
+
+function caseDynamicSearchValue(row, key){
+    const map = row && row.__dynamicMap || {};
+    if(map[key] !== undefined && map[key] !== null) return map[key];
+    const item = Array.isArray(row && row.__dynamicValues) ? row.__dynamicValues.find(entry => entry && entry.key === key) : null;
+    return item && item.value || "";
+}
+
+function caseSearchMatchReason(row, query){
+    if(row && row.__matchReason) return row.__matchReason;
+    const q = normalizeCaseSearchText(query);
+    if(!q) return "";
+    const fields = [
+        ["الاسم", row && row[1]],
+        ["اسم الزوج/الزوجة", caseDynamicSearchValue(row,"spouse_name")],
+        ["الرقم القومي", row && row[2]],
+        ["رقم الموبايل", row && row[3]],
+        ["كود الحالة", row && row[10]],
+        ["المنطقة", row && row[8]],
+        ["العنوان", caseDynamicSearchValue(row,"address")],
+        ["الحالة الاجتماعية", caseDynamicSearchValue(row,"social_status") || row && row[5]]
+    ];
+    for(const pair of fields){
+        if(normalizeCaseSearchText(pair[1]).includes(q)) return "مطابقة بـ " + pair[0];
+    }
+    return "";
+}
+
+function caseMatchesSearch(row, query){
+    return !!caseSearchMatchReason(row, query);
+}
+
+function caseMatchBadgeHtml(row, containerId){
+    if(containerId !== "searchResults" && containerId !== "searchCasesResults") return "";
+    const reason = caseSearchMatchReason(row, getCurrentSearchQuery());
+    return reason ? `<span class="sona3-search-match-reason">${escapeText(reason)}</span>` : "";
+}
 
 function normalizedNationalIdForSearch(value){
     return String(value || "").replace(/\D+/g, "");
@@ -374,7 +417,10 @@ function detailedMainSearchResultsHtml(rows, normalRows, state){
                         <span class="sona3-record-type-badge detailed">بحث حالة تفصيلي</span>
                         <h3>${escapeText(row && row.beneficiary_name || "بدون اسم")}</h3>
                     </div>
-                    ${hasNormalCase ? `<span class="sona3-record-link-badge">مطابق لحالة عادية معروضة</span>` : ``}
+                    <div class="sona3-detailed-search-badges">
+                        ${row && row.__matchReason ? `<span class="sona3-search-match-reason">${escapeText(row.__matchReason)}</span>` : ``}
+                        ${hasNormalCase ? `<span class="sona3-record-link-badge">مطابق لحالة عادية معروضة</span>` : ``}
+                    </div>
                 </div>
                 <div class="sona3-detailed-search-meta">
                     <span><strong>الكود:</strong> ${escapeText(row && row.research_code || "-")}</span>
@@ -441,17 +487,37 @@ function renderUnifiedMainSearch(caseRows, detailedState){
     renderResults(caseRows, "searchCasesResults");
 }
 
+let mainSearchInFlight = false;
+function setMainSearchButtonLoading(loading){
+    const button = document.getElementById("mainSearchBtn");
+    if(!button) return;
+    if(loading){
+        button.dataset.idleLabel = button.dataset.idleLabel || button.textContent.trim() || "بحث";
+        button.disabled = true;
+        button.classList.add("az-v480-btn-loading");
+        button.setAttribute("aria-busy", "true");
+        button.textContent = "بحث...";
+    }else{
+        button.disabled = false;
+        button.classList.remove("az-v480-btn-loading");
+        button.removeAttribute("aria-busy");
+        button.textContent = button.dataset.idleLabel || "بحث";
+    }
+}
+
 async function performSearch(){
     if(!userHasPermission("canView")){ showPermissionDenied(); return; }
-    showLoader("جاري البحث في الحالات والبحث التفصيلي...");
-
-    const query = getCurrentSearchQuery();
-    resetResultsPagination("searchCasesResults");
-
-    const detailedPromise = searchDetailedResearchFromMain(query);
-    let casesWarning = "";
+    if(mainSearchInFlight) return;
+    mainSearchInFlight = true;
+    setMainSearchButtonLoading(true);
 
     try{
+        showLoader("جاري البحث في الحالات والبحث التفصيلي...");
+        const query = getCurrentSearchQuery();
+        resetResultsPagination("searchCasesResults");
+
+        const detailedPromise = searchDetailedResearchFromMain(query);
+        let casesWarning = "";
         const bridge = window.SONA3_V067_SUPABASE_READ_BRIDGE;
         const canSearchRemote = query.length >= 3 &&
             bridge &&
@@ -472,16 +538,12 @@ async function performSearch(){
             }catch(err){
                 console.warn("Supabase server-side search failed; falling back to local search", err);
                 clearServerPagedResults("searchCasesResults");
-                lastSearchResults = allRows.filter(row => row.some(cell =>
-                    String(cell || "").toLowerCase().includes(query)
-                ));
+                lastSearchResults = allRows.filter(row => caseMatchesSearch(row, query));
                 casesWarning = "تعذر البحث في الحالات على الخادم، فتم استخدام البيانات المحملة.";
             }
         }else{
             clearServerPagedResults("searchCasesResults");
-            lastSearchResults = allRows.filter(row => row.some(cell =>
-                String(cell || "").toLowerCase().includes(query)
-            ));
+            lastSearchResults = allRows.filter(row => caseMatchesSearch(row, query));
         }
 
         const detailedState = await detailedPromise;
@@ -493,6 +555,8 @@ async function performSearch(){
             showToast("تم عرض نتائج الحالات العادية، وتعذر بحث الحالات التفصيلية.", "warning", 4200);
         }
     }finally{
+        mainSearchInFlight = false;
+        setMainSearchButtonLoading(false);
         hideLoader();
     }
 }
@@ -760,12 +824,16 @@ function caseDynamicDetailsHtml(row, options){
             </section>
         `).join("");
 
-    const images = [row && row[11], row && row[12]].filter(Boolean);
-    const imagesHtml = images.length ? `
+    const imageEntries = [
+        {url:row && row[11], description:"بطاقة وجه"},
+        {url:row && row[12], description:"بطاقة ظهر"}
+    ].filter(item => item.url);
+    const caseName = row && row[1] || "الحالة";
+    const imagesHtml = imageEntries.length ? `
         <section class="case-v610-detail-section case-dynamic-images-section">
             <h4>صور البطاقة</h4>
             <div class="case-images-wrap">
-                ${images.map(url => caseImageThumbHtml(url)).join("")}
+                ${imageEntries.map(item => caseImageThumbHtml(item.url,{fileName:caseName+" - "+item.description,description:item.description})).join("")}
             </div>
         </section>
     ` : "";
@@ -800,8 +868,9 @@ function recentCaseDetailsHtml(row){
             </dl>
         </section>
     `).join("");
-    const images = [row && row[11],row && row[12]].filter(Boolean);
-    const imagesHtml = images.length ? `<section class="v608-recent-section"><h3>صور البطاقة</h3><div class="case-images-wrap">${images.map(url=>caseImageThumbHtml(url)).join("")}</div></section>` : "";
+    const imageEntries = [{url:row && row[11],description:"بطاقة وجه"},{url:row && row[12],description:"بطاقة ظهر"}].filter(item=>item.url);
+    const caseName = row && row[1] || "الحالة";
+    const imagesHtml = imageEntries.length ? `<section class="v608-recent-section"><h3>صور البطاقة</h3><div class="case-images-wrap">${imageEntries.map(item=>caseImageThumbHtml(item.url,{fileName:caseName+" - "+item.description,description:item.description})).join("")}</div></section>` : "";
     return sections || imagesHtml ? `<div class="v608-recent-details">${sections}${imagesHtml}</div>` : "";
 }
 window.sona3RecentCaseDetailsHtml = recentCaseDetailsHtml;
@@ -827,6 +896,7 @@ function renderResultsList(results,containerId){
                     <div class="case-list-main">
                         <strong>${escapeText(row[1] || "-")}</strong>
                         <span>📍 ${escapeText(row[8] || "بدون منطقة")} · 👤 ${escapeText(row[9] || "بدون متطوع")}</span>
+                        ${caseMatchBadgeHtml(row,containerId)}
                     </div>
                     <div class="case-list-actions">
                         <button class="case-list-open" onclick="toggleCaseDetails('${detailsId}', this)">تفاصيل</button>
@@ -873,6 +943,7 @@ function renderResultsCompact(results,containerId){
                             <span class="case-pro-pill">👤 ${escapeText(row[9] || "بدون متطوع")}</span>
                             <span class="case-pro-pill">👪 ${escapeText(row[5] || "غير محدد")}</span>
                             ${missingData ? `<span class="case-pro-pill warning">⚠️ بيانات ناقصة</span>` : `<span class="case-pro-pill">✅ مكتملة</span>`}
+                            ${caseMatchBadgeHtml(row,containerId)}
                         </div>
                     </div>
 
@@ -952,6 +1023,7 @@ function renderResultsFull(results,containerId){
             </div>
 
             <h3>${escapeText(row[1] || "-")}</h3>
+            ${caseMatchBadgeHtml(row,containerId)}
 
             ${caseDynamicDetailsHtml(row)}
 

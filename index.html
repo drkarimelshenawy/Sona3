@@ -24,11 +24,11 @@ window.__SONA3_V510_OVERLAY_STACK_NORMALIZED__ = true;
 window.__SONA3_V510_SINGLE_DISTRIBUTION_OWNER__ = false;
 window.__SONA3_V510_SINGLE_SOC_OWNER__ = true;
 window.__SONA3_V511_SAFE_MODE__ = true;
-window.__SONA3_APP_VERSION__ = "v6.1.9";
-window.__SONA3_APP_VERSION_LABEL__ = "الإصدار v6.1.9";
-window.__SONA3_BUILD_TAG__ = "v619-20260721-pwa-hotfix1";
+window.__SONA3_APP_VERSION__ = "v6.2.0";
+window.__SONA3_APP_VERSION_LABEL__ = "الإصدار v6.2.0";
+window.__SONA3_BUILD_TAG__ = "v620-20260730-release";
 </script>
-<script src="config/app-config.js?build=v619pwa1"></script>
+<script src="config/app-config.js?build=v620prod1"></script>
 
 <!-- PWA Meta Tags -->
 <meta name="theme-color" content="#082b5d">
@@ -39,10 +39,12 @@ window.__SONA3_BUILD_TAG__ = "v619-20260721-pwa-hotfix1";
 <meta name="description" content="نظام متكامل لإدارة وتتبع الحالات الاجتماعية">
 
 <!-- Manifest Link -->
-<link rel="manifest" href="manifest.json">
+<link rel="manifest" href="manifest.json?build=v620prod1">
 <link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="assets/icons/favicon-16.png" sizes="16x16" type="image/png">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" sizes="180x180">
+<link rel="preload" href="assets/branding/splash-bg-v619.jpg" as="image" type="image/jpeg">
+<link rel="preload" href="assets/branding/splash-logo-v619.png" as="image" type="image/png">
 <!-- Apple Touch Icon -->
 
 <!-- Favicon -->
@@ -51,24 +53,40 @@ window.__SONA3_BUILD_TAG__ = "v619-20260721-pwa-hotfix1";
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
 
-<link rel="stylesheet" href="css/extracted/sona3-v081-inline-css.css?build=v619pwa1">
-<link rel="stylesheet" href="css/release/sona3-v600-release.css?build=v619pwa1">
-<link rel="stylesheet" href="css/release/sona3-v603-release.css?build=v619pwa1">
-<link rel="stylesheet" href="css/release/sona3-v605-release.css?build=v619pwa1">
-<link rel="stylesheet" href="css/release/sona3-v606-release.css?build=v619pwa1">
-<link rel="stylesheet" href="css/release/sona3-v607-release.css?build=v619pwa1">
-<link rel="stylesheet" href="css/release/sona3-v608-release.css?build=v619pwa1">
-<link rel="stylesheet" href="css/release/sona3-v610-plus-release.css?build=v619pwa1">
-<link rel="stylesheet" href="css/release/sona3-v612-release.css?build=v619pwa1">
-<link rel="stylesheet" href="css/release/sona3-v616-release.css?build=v619pwa1">
-<link rel="stylesheet" href="css/release/sona3-v617-release.css?build=v619pwa1">
-<link rel="stylesheet" href="css/release/sona3-v618-release.css?build=v619pwa1">
-<link rel="stylesheet" href="css/release/sona3-v619-release.css?build=v619pwa1">
+<link rel="stylesheet" href="css/extracted/sona3-v081-inline-css.css?build=v620prod1">
+<link rel="stylesheet" href="css/release/sona3-v600-release.css?build=v620prod1">
+<link rel="stylesheet" href="css/release/sona3-v603-release.css?build=v620prod1">
+<link rel="stylesheet" href="css/release/sona3-v605-release.css?build=v620prod1">
+<link rel="stylesheet" href="css/release/sona3-v606-release.css?build=v620prod1">
+<link rel="stylesheet" href="css/release/sona3-v607-release.css?build=v620prod1">
+<link rel="stylesheet" href="css/release/sona3-v608-release.css?build=v620prod1">
+<link rel="stylesheet" href="css/release/sona3-v610-plus-release.css?build=v620prod1">
+<link rel="stylesheet" href="css/release/sona3-v612-release.css?build=v620prod1">
+<link rel="stylesheet" href="css/release/sona3-v616-release.css?build=v620prod1">
+<link rel="stylesheet" href="css/release/sona3-v617-release.css?build=v620prod1">
+<link rel="stylesheet" href="css/release/sona3-v618-release.css?build=v620prod1">
+<link rel="stylesheet" href="css/release/sona3-v619-release.css?build=v620prod1">
 
-<!-- حماية مبكرة: لا تسمح بعرض عناصر الواجهة المخفية إذا تعذر تحميل CSS الرئيسي. -->
+<!-- شاشة الإقلاع الداخلية الوحيدة: حركة 1.5 ثانية بلا صورة ثابتة وسيطة. -->
 <style id="sona3EarlySafetyCss">
-html { background:#082b5d; }
-body { background:#082b5d; }
+:root{--sona3-splash-blue:#082b5d;--sona3-splash-duration:1.5s}
+html,body{min-height:100%;min-height:100dvh}
+html{background:var(--sona3-splash-blue)}
+body{background:var(--sona3-splash-blue)}
+.sona3-app-splash{position:fixed;z-index:2147483647;inset:0;display:grid;place-items:center;overflow:hidden;width:100%;height:100vh;min-height:100vh;height:100dvh;min-height:100dvh;background:var(--sona3-splash-blue);padding:0;box-sizing:border-box;opacity:1;visibility:visible;isolation:isolate;transition:opacity .26s ease,visibility .26s ease}
+.sona3-app-splash::after{content:"";position:absolute;z-index:1;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 50%,transparent 42%,rgba(1,18,52,.16) 100%)}
+.sona3-app-splash-backdrop{position:absolute;z-index:0;inset:-2%;background:var(--sona3-splash-blue) url("assets/branding/splash-bg-v619.jpg") center/cover no-repeat;opacity:0;transform:scale(1.04);will-change:opacity,transform;animation:sona3SplashBackdrop var(--sona3-splash-duration) ease-out both}
+.sona3-app-splash-stage{position:relative;z-index:2;width:100%;height:100%;display:grid;place-items:center;transform:translateY(1.5%)}
+.sona3-app-splash-logo{position:absolute;display:block;width:min(72vw,390px);max-width:calc(100vw - 44px);max-height:62vh;height:auto;object-fit:contain;user-select:none;-webkit-user-drag:none;opacity:0;transform:scale(.76);filter:drop-shadow(0 8px 7px rgba(1,18,52,.42));will-change:opacity,transform,filter;animation:sona3SplashLogoIn var(--sona3-splash-duration) cubic-bezier(.18,.76,.22,1) both}
+.sona3-app-splash-glow{position:absolute;width:min(88vw,500px);aspect-ratio:1;border-radius:50%;opacity:0;transform:scale(.55);background:radial-gradient(circle,rgba(142,191,247,.38) 0%,rgba(86,146,216,.16) 36%,transparent 70%);filter:blur(9px);will-change:opacity,transform;animation:sona3SplashGlow var(--sona3-splash-duration) ease-out both}
+.sona3-app-splash-label{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.sona3-app-splash.is-hidden:not(.sona3-splash-release){opacity:1!important;visibility:visible!important;pointer-events:auto!important}
+.sona3-app-splash.sona3-splash-release.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
+@keyframes sona3SplashBackdrop{0%{opacity:0;transform:scale(1.04)}35%{opacity:.72}100%{opacity:1;transform:scale(1)}}
+@keyframes sona3SplashLogoIn{0%{opacity:0;transform:scale(.76);filter:drop-shadow(0 8px 7px rgba(1,18,52,.20)) blur(1.5px)}22%{opacity:.36;transform:scale(.84)}68%{opacity:1;transform:scale(1.028);filter:drop-shadow(0 10px 10px rgba(1,18,52,.44)) blur(0)}100%{opacity:1;transform:scale(1);filter:drop-shadow(0 8px 7px rgba(1,18,52,.42)) blur(0)}}
+@keyframes sona3SplashGlow{0%{opacity:0;transform:scale(.55)}58%{opacity:.82;transform:scale(1.045)}100%{opacity:.58;transform:scale(1)}}
+@media (orientation:landscape) and (max-height:620px){.sona3-app-splash-logo{width:auto;height:min(68vh,370px)}}
+@media (prefers-reduced-motion:reduce){.sona3-app-splash-backdrop,.sona3-app-splash-logo,.sona3-app-splash-glow{animation:none!important}.sona3-app-splash-backdrop{opacity:1;transform:none}.sona3-app-splash-logo{opacity:1;transform:none;filter:drop-shadow(0 8px 7px rgba(1,18,52,.42))}.sona3-app-splash-glow{opacity:.45;transform:none}}
 html:not(.sona3-css-ready) .modal-overlay,
 html:not(.sona3-css-ready) .azkar-image-editor-overlay,
 html:not(.sona3-css-ready) .global-loader-overlay,
@@ -77,14 +95,20 @@ html:not(.sona3-css-ready) dialog,
 html:not(.sona3-css-ready) [role="dialog"],
 html:not(.sona3-css-ready) .tab-content:not(.active),
 html:not(.sona3-css-ready) .hidden,
-html:not(.sona3-css-ready) [hidden] { display:none !important; }
+html:not(.sona3-css-ready) [hidden]{display:none!important}
 </style>
 
-<script src="js/extracted/sona3-v081-no-sw-guard.js?build=v619pwa1"></script>
+<script src="js/extracted/sona3-v081-no-sw-guard.js?build=v620prod1"></script>
 </head>
 <body>
 
-<div id="sona3AppSplash" class="sona3-app-splash" role="status" aria-label="جارٍ تشغيل صناع الحياة أبو المطامير">
+<script>window.__SONA3_SPLASH_STARTED_AT__=Date.now();</script>
+<div id="sona3AppSplash" class="sona3-app-splash is-animating" role="status" aria-label="جارٍ تشغيل صناع الحياة أبو المطامير">
+    <div class="sona3-app-splash-backdrop" aria-hidden="true"></div>
+    <div class="sona3-app-splash-stage" aria-hidden="true">
+        <span class="sona3-app-splash-glow"></span>
+        <img class="sona3-app-splash-logo" src="assets/branding/splash-logo-v619.png" alt="" width="591" height="666" fetchpriority="high" decoding="sync">
+    </div>
     <span class="sona3-app-splash-label">جارٍ تجهيز التطبيق…</span>
 </div>
 
@@ -159,7 +183,7 @@ html:not(.sona3-css-ready) [hidden] { display:none !important; }
 </button>
         </div>
 
-        <div class="login-version-badge" id="loginVersionBadge">الإصدار v6.1.9</div>
+        <div class="login-version-badge" id="loginVersionBadge">الإصدار v6.2.0</div>
     </div>
 </div>
 
@@ -307,6 +331,7 @@ html:not(.sona3-css-ready) [hidden] { display:none !important; }
                     </div>
                     <div class="img-preview-wrap" id="editPreviewWrap1" style="display:none;">
                         <img id="editPreview1" src="" alt="معاينة الوش">
+                        <button class="img-preview-edit" type="button" onclick="editExistingUploadImage(event,'editImage1')" title="تعديل الصورة الحالية">✎</button>
                         <button class="img-preview-clear" type="button" onclick="clearUploadZone(event,'editImage1','editUploadZone1','editPreview1','editPlaceholder1','editPreviewWrap1')" title="إزالة الصورة">✕</button>
                     </div>
                 </div>
@@ -333,6 +358,7 @@ html:not(.sona3-css-ready) [hidden] { display:none !important; }
                     </div>
                     <div class="img-preview-wrap" id="editPreviewWrap2" style="display:none;">
                         <img id="editPreview2" src="" alt="معاينة الضهر">
+                        <button class="img-preview-edit" type="button" onclick="editExistingUploadImage(event,'editImage2')" title="تعديل الصورة الحالية">✎</button>
                         <button class="img-preview-clear" type="button" onclick="clearUploadZone(event,'editImage2','editUploadZone2','editPreview2','editPlaceholder2','editPreviewWrap2')" title="إزالة الصورة">✕</button>
                     </div>
                 </div>
@@ -468,7 +494,7 @@ html:not(.sona3-css-ready) [hidden] { display:none !important; }
         <span>🚪 تسجيل الخروج</span>
         <span>↩</span>
     </button>
-    <div class="sidebar-version" id="sidebarVersionBadge">الإصدار v6.1.9</div>
+    <div class="sidebar-version" id="sidebarVersionBadge">الإصدار v6.2.0</div>
 </aside>
 
 <div class="container" id="mainApp" style="display:none;">
@@ -548,7 +574,7 @@ html:not(.sona3-css-ready) [hidden] { display:none !important; }
             </div>
         </div>
 
-        <div class="home-version-footer" id="homeVersionChip">v6.1.9</div>
+        <div class="home-version-footer" id="homeVersionChip">v6.2.0</div>
     </div>
 
     <!-- شريط التنقل السريع - يظهر فقط عند فتح search/add/manage -->
@@ -557,6 +583,12 @@ html:not(.sona3-css-ready) [hidden] { display:none !important; }
         <button class="quick-nav-btn" id="quickAddBtn" data-quick-tab="add" data-az-click="quickNavigate" data-az-tab="add">➕ <span>إضافة</span></button>
         <button class="quick-nav-btn" data-quick-tab="manage" data-az-click="quickNavigate" data-az-tab="manage">📊 <span>إدارة</span></button>
     </div>
+
+    <!-- شريط سياقي خاص بالبحث التفصيلي والخدمات الطبية -->
+    <nav class="section-context-nav" id="sectionContextNav" aria-label="التنقل بين البحث التفصيلي والخدمات الطبية">
+        <button class="section-context-btn" id="contextDetailedResearchBtn" type="button" data-section-tab="detailedResearch">📋 <span>بحث تفصيلي</span></button>
+        <button class="section-context-btn" id="contextMedicalBtn" type="button" data-section-tab="medical">⚕️ <span>خدمة طبية</span></button>
+    </nav>
 
     <div class="tabs main-actions">
         <button class="tab-btn active" data-tab="search">🔍 بحث</button>
@@ -579,12 +611,12 @@ html:not(.sona3-css-ready) [hidden] { display:none !important; }
                     type="text" 
                     id="globalSearch"
                     autocomplete="off"
-                    placeholder="ابحث بالاسم أو الرقم القومي أو الموبايل أو المنطقة أو الحالة الاجتماعية">
+                    placeholder="ابحث بالاسم أو اسم الزوج/الزوجة أو الرقم القومي أو الموبايل أو كود الحالة أو المنطقة أو العنوان أو الحالة الاجتماعية">
             </div>
 
             <br>
 
-            <button class="btn btn-primary search-main-btn" onclick="performSearch()">بحث</button>
+            <button class="btn btn-primary search-main-btn" id="mainSearchBtn" type="button" onclick="performSearch()" aria-live="polite">بحث</button>
 
             <div class="export-box">
                 <button class="btn btn-success" id="exportSearchBtn" onclick="exportSearchCSV()">تصدير النتائج CSV</button>
@@ -713,6 +745,7 @@ html:not(.sona3-css-ready) [hidden] { display:none !important; }
                             </div>
                             <div class="img-preview-wrap" id="previewWrap1" style="display:none;">
                                 <img id="preview1" src="" alt="معاينة الوش">
+                                <button class="img-preview-edit" type="button" onclick="editExistingUploadImage(event,'image1')" title="تعديل الصورة الحالية" aria-label="تعديل الصورة الحالية">✎</button>
                                 <button class="img-preview-clear" type="button" onclick="clearUploadZone(event,'image1','uploadZone1','preview1','placeholder1','previewWrap1')" title="إزالة الصورة">✕</button>
                             </div>
                         </div>
@@ -738,6 +771,7 @@ html:not(.sona3-css-ready) [hidden] { display:none !important; }
                             </div>
                             <div class="img-preview-wrap" id="previewWrap2" style="display:none;">
                                 <img id="preview2" src="" alt="معاينة الضهر">
+                                <button class="img-preview-edit" type="button" onclick="editExistingUploadImage(event,'image2')" title="تعديل الصورة الحالية" aria-label="تعديل الصورة الحالية">✎</button>
                                 <button class="img-preview-clear" type="button" onclick="clearUploadZone(event,'image2','uploadZone2','preview2','placeholder2','previewWrap2')" title="إزالة الصورة">✕</button>
                             </div>
                         </div>
@@ -1357,7 +1391,7 @@ html:not(.sona3-css-ready) [hidden] { display:none !important; }
                 </div>
             </div>
 
-            <div class="dt-version-footer">الإصدار v6.1.9</div>
+            <div class="dt-version-footer">الإصدار v6.2.0</div>
         </div>
     </div>
 
@@ -1850,7 +1884,7 @@ html:not(.sona3-css-ready) [hidden] { display:none !important; }
         
         <div class="field">
             <label>رقم النسخة</label>
-            <input type="text" id="designAppVersion" autocomplete="off" placeholder="مثال: v6.1.9">
+            <input type="text" id="designAppVersion" autocomplete="off" placeholder="مثال: v6.2.0">
             <div class="design-version-note">يظهر رقم النسخة في صفحة تسجيل الدخول وأسفل القائمة الجانبية.</div>
         </div>
 
@@ -1898,7 +1932,7 @@ html:not(.sona3-css-ready) [hidden] { display:none !important; }
 <!-- ============================================================
      LOCAL LIBRARY — JSZip-compatible image archive fallback
      ============================================================ -->
-<script src="js/vendor/jszip-lite.js?build=v619pwa1"></script>
+<script src="js/vendor/jszip-lite.js?build=v620prod1"></script>
 
 <!-- ============================================================
      SCRIPT LOADER — V455
@@ -1909,76 +1943,78 @@ html:not(.sona3-css-ready) [hidden] { display:none !important; }
      ============================================================ -->
 
 <!-- Structured source modules — exact code moved to domain folders -->
-<script src="js/extracted/core/auth-storage-v604.js?build=v619pwa1"></script>
-<script src="js/extracted/core/api.js?build=v619pwa1"></script>
-<script src="js/extracted/core/supabase-admin-bridge-v534.js?build=v619pwa1"></script>
-<script src="js/extracted/core/auth.js?build=v619pwa1"></script>
-<script src="js/extracted/features/images/images.js?build=v619pwa1"></script>
-<script src="js/extracted/features/cases/cases.js?build=v619pwa1"></script>
-<script src="js/extracted/features/cases/case-dynamic-fields-v535-plus.js?build=v619pwa1"></script>
-<script src="js/extracted/admin/settings.js?build=v619pwa1"></script>
-<script src="js/extracted/admin/users.js?build=v619pwa1"></script>
-<script src="js/extracted/admin/users-v603.js?build=v619pwa1"></script>
-<script src="js/extracted/admin/users-v604.js?build=v619pwa1"></script>
-<script src="js/extracted/features/regions/regions.js?build=v619pwa1"></script>
-<script src="js/extracted/features/reports/reports.js?build=v619pwa1"></script>
-<script src="js/extracted/features/distribution/distribution-core-v534.js?build=v619pwa1"></script>
-<script src="js/extracted/features/notifications/notifications.js?build=v619pwa1"></script>
-<script src="js/extracted/features/detailed-research/detailed-research.js?build=v619pwa1"></script>
-<script src="js/extracted/core/app/00-early-globals-loader.js?build=v619pwa1"></script>
-<script src="js/extracted/core/app/01-permissions-sidebar-settings.js?build=v619pwa1"></script>
-<script src="js/extracted/core/app/02-regions-loading.js?build=v619pwa1"></script>
-<script src="js/extracted/core/supabase-auth-bridge-v068.js?build=v619pwa1"></script>
-<script src="js/extracted/core/app/03-tabs-pwa-bootstrap.js?build=v619pwa1"></script>
-<script src="js/extracted/core/app/04-distribution-supabase-v534.js?build=v619pwa1"></script>
+<script src="js/extracted/core/auth-storage-v604.js?build=v620prod1"></script>
+<script src="js/extracted/core/api.js?build=v620prod1"></script>
+<script src="js/extracted/core/supabase-admin-bridge-v534.js?build=v620prod1"></script>
+<script src="js/extracted/core/auth.js?build=v620prod1"></script>
+<script src="js/extracted/core/sona3-shared-services.js?build=v620prod1"></script>
+<script src="js/extracted/features/images/images.js?build=v620prod1"></script>
+<script src="js/extracted/features/cases/cases.js?build=v620prod1"></script>
+<script src="js/extracted/features/cases/case-dynamic-fields-v535-plus.js?build=v620prod1"></script>
+<script src="js/extracted/admin/settings.js?build=v620prod1"></script>
+<script src="js/extracted/admin/users.js?build=v620prod1"></script>
+<script src="js/extracted/admin/users-v603.js?build=v620prod1"></script>
+<script src="js/extracted/admin/users-v604.js?build=v620prod1"></script>
+<script src="js/extracted/features/regions/regions.js?build=v620prod1"></script>
+<script src="js/extracted/features/reports/reports.js?build=v620prod1"></script>
+<script src="js/extracted/features/distribution/distribution-core-v534.js?build=v620prod1"></script>
+<script src="js/extracted/features/notifications/notifications.js?build=v620prod1"></script>
+<script src="js/extracted/features/detailed-research/detailed-research.js?build=v620prod1"></script>
+<script src="js/extracted/core/app/00-early-globals-loader.js?build=v620prod1"></script>
+<script src="js/extracted/core/app/01-permissions-sidebar-settings.js?build=v620prod1"></script>
+<script src="js/extracted/core/app/02-regions-loading.js?build=v620prod1"></script>
+<script src="js/extracted/core/supabase-auth-bridge-v068.js?build=v620prod1"></script>
+<script src="js/extracted/core/app/03-tabs-pwa-bootstrap.js?build=v620prod1"></script>
+<script src="js/extracted/core/app/04-distribution-supabase-v534.js?build=v620prod1"></script>
 
 <!-- Core/runtime modules -->
-<script src="js/extracted/core/00-build-info.js?build=v619pwa1"></script>
-<script src="js/extracted/core/01-core-runtime.js?build=v619pwa1"></script>
-<script src="js/extracted/ui/dark-mode.js?build=v619pwa1"></script>
-<script src="js/extracted/core/04-user-role-preset.js?build=v619pwa1"></script>
+<script src="js/extracted/core/00-build-info.js?build=v620prod1"></script>
+<script src="js/extracted/core/01-core-runtime.js?build=v620prod1"></script>
+<script src="js/extracted/ui/dark-mode.js?build=v620prod1"></script>
+<script src="js/extracted/core/04-user-role-preset.js?build=v620prod1"></script>
 
 <!-- Feature and compatibility modules -->
-<script src="js/extracted/features/print/mobile-print-preview.js?build=v619pwa1"></script>
-<script src="js/extracted/features/recent-cases/recent-cases-print.js?build=v619pwa1"></script>
+<script src="js/extracted/features/print/mobile-print-preview.js?build=v620prod1"></script>
+<script src="js/extracted/features/recent-cases/recent-cases-print.js?build=v620prod1"></script>
 
 <!-- Stable helpers -->
-<script src="js/extracted/ui/events.js?build=v619pwa1"></script>
-<script src="js/extracted/ui/single-header-compact-v483.js?build=v619pwa1"></script>
+<script src="js/extracted/ui/events.js?build=v620prod1"></script>
+<script src="js/extracted/ui/single-header-compact-v483.js?build=v620prod1"></script>
 
 <!-- Data bridges -->
-<script src="js/extracted/core/supabase-read-bridge-v067.js?build=v619pwa1"></script>
-<script src="js/extracted/core/supabase-write-bridge-v069.js?build=v619pwa1"></script>
+<script src="js/extracted/core/supabase-read-bridge-v067.js?build=v620prod1"></script>
+<script src="js/extracted/core/supabase-write-bridge-v069.js?build=v620prod1"></script>
 
 <!-- Operations center -->
-<script src="js/extracted/sona3-v526-operations-center.js?build=v619pwa1"></script>
+<script src="js/extracted/sona3-v526-operations-center.js?build=v620prod1"></script>
 
 <!-- Medical services bridge -->
-<script src="js/extracted/sona3-v084-medical-services-polish.js?build=v619pwa1"></script>
-<script src="js/extracted/sona3-v085-medical-supabase-bridge.js?build=v619pwa1"></script>
+<script src="js/extracted/sona3-v084-medical-services-polish.js?build=v620prod1"></script>
+<script src="js/extracted/sona3-v085-medical-supabase-bridge.js?build=v620prod1"></script>
 
 <!-- Single explicit runtime owner -->
-<script src="js/extracted/sona3-v526-runtime-owner.js?build=v619pwa1"></script>
-<script src="js/extracted/core/professional-ui-sanitizer-v535.js?build=v619pwa1"></script>
+<script src="js/extracted/sona3-v526-runtime-owner.js?build=v620prod1"></script>
+<script src="js/extracted/core/professional-ui-sanitizer-v535.js?build=v620prod1"></script>
 
 <!-- Sona3 V6.0.6 stability modules -->
-<script src="js/extracted/core/error-manager-v600.js?build=v619pwa1"></script>
-<script src="js/extracted/core/security/session-manager-v600.js?build=v619pwa1"></script>
-<script src="js/extracted/core/security/secure-image-client-v600.js?build=v619pwa1"></script>
-<script src="js/extracted/core/security/action-password-v600.js?build=v619pwa1"></script>
-<script src="js/extracted/features/print/professional-pdf-v600.js?build=v619pwa1"></script>
-<script src="js/extracted/core/navigation/navigation-manager-v600.js?build=v619pwa1"></script>
-<script src="js/extracted/core/security/permission-guard-v600.js?build=v619pwa1"></script>
-<script src="js/extracted/core/pwa-update-v600.js?build=v619pwa1"></script>
-<script src="js/extracted/release/sona3-v607-release.js?build=v619pwa1"></script>
-<script src="js/extracted/release/sona3-v608-release.js?build=v619pwa1"></script>
-<script src="js/extracted/release/sona3-v609-release.js?build=v619pwa1"></script>
-<script src="js/extracted/release/sona3-v610-plus-release.js?build=v619pwa1"></script>
-<script src="js/extracted/release/sona3-v612-release.js?build=v619pwa1"></script>
-<script src="js/extracted/release/sona3-v616-release.js?build=v619pwa1"></script>
-<script src="js/extracted/release/sona3-v618-release.js?build=v619pwa1"></script>
-<script src="js/extracted/core/runtime-interactivity-guard-v618-hf4.js?build=v619pwa1"></script>
-<script src="js/extracted/release/sona3-v619-release.js?build=v619pwa1"></script>
+<script src="js/extracted/core/error-manager-v600.js?build=v620prod1"></script>
+<script src="js/extracted/core/security/session-manager-v600.js?build=v620prod1"></script>
+<script src="js/extracted/core/security/secure-image-client-v600.js?build=v620prod1"></script>
+<script src="js/extracted/core/security/action-password-v600.js?build=v620prod1"></script>
+<script src="js/extracted/features/print/professional-pdf-v600.js?build=v620prod1"></script>
+<script src="js/extracted/core/navigation/navigation-manager-v600.js?build=v620prod1"></script>
+<script src="js/extracted/core/security/permission-guard-v600.js?build=v620prod1"></script>
+<script src="js/extracted/core/pwa-update-v600.js?build=v620prod1"></script>
+<script src="js/extracted/release/sona3-v607-release.js?build=v620prod1"></script>
+<script src="js/extracted/release/sona3-v608-release.js?build=v620prod1"></script>
+<script src="js/extracted/release/sona3-v609-release.js?build=v620prod1"></script>
+<script src="js/extracted/release/sona3-v610-plus-release.js?build=v620prod1"></script>
+<script src="js/extracted/release/sona3-v612-release.js?build=v620prod1"></script>
+<script src="js/extracted/release/sona3-v616-release.js?build=v620prod1"></script>
+<script src="js/extracted/release/sona3-v618-release.js?build=v620prod1"></script>
+<script src="js/extracted/core/runtime-interactivity-guard-v618-hf4.js?build=v620prod1"></script>
+<script src="js/extracted/release/sona3-v619-release.js?build=v620prod1"></script>
+<script src="js/extracted/release/sona3-v620-release.js?build=v620prod1"></script>
 
 </body>
 </html>

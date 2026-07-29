@@ -24,3 +24,13 @@
 
 /assets/*
   Cache-Control: public, max-age=604800, immutable
+
+/developer-center/*
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
+
+/release-v620.json
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0

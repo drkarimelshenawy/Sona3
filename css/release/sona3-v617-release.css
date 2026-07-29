@@ -1,11 +1,7 @@
-/* Sona3 V6.1.7 — startup safety, approved splash, and scoped print polish. */
-:root{--sona3-splash-blue:#082b5d}
-.sona3-app-splash{position:fixed;z-index:2147483647;inset:0;background:var(--sona3-splash-blue) url("../../assets/branding/splash-v617.png") center center/cover no-repeat;opacity:1;visibility:visible;transition:opacity .38s ease,visibility .38s ease;display:flex;align-items:flex-end;justify-content:center;padding:calc(26px + env(safe-area-inset-bottom,0px)) 20px;box-sizing:border-box;color:#fff;font-family:Cairo,Arial,sans-serif;text-align:center}
-.sona3-app-splash-label{padding:7px 13px;border-radius:999px;background:rgba(1,18,52,.34);backdrop-filter:blur(3px);font-size:12px;opacity:.92}
-.sona3-app-splash.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
+/* Sona3 V6.1.7 — retained compatibility and scoped print polish.
+   The obsolete splash-v617 visual layer is intentionally disabled; index.html owns the only in-app splash. */
 html.sona3-css-ready{background:#f8fafc}
 .v617-signed-image-unavailable{color:#b45309;font-size:.86em}
-@media (prefers-reduced-motion:reduce){.sona3-app-splash{transition:none}}
 
 /* تنسيق PDF للخدمات الطبية فقط؛ لا يغير استعلامات أو مولدات PDF الأخرى. */
 @media print{

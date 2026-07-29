@@ -1,1 +1,13 @@
-/* /index.html 200
+/search /index.html 200
+/cases /index.html 200
+/cases/* /index.html 200
+/extract /index.html 200
+/distribution /index.html 200
+/research/* /index.html 200
+/medical /index.html 200
+/medical/* /index.html 200
+/settings /index.html 200
+/settings/* /index.html 200
+/operations /index.html 200
+/notifications /index.html 200
+/login /index.html 200

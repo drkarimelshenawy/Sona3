@@ -2,7 +2,7 @@
   "use strict";
 
   var CONFIG = window.SONA3_CONFIG || {};
-  var VERSION = String(CONFIG.appVersion || window.__SONA3_APP_VERSION__ || "353");
+  var VERSION = String(CONFIG.appVersion || window.__SONA3_APP_VERSION__ || "v6.2.0");
   var RELEASE_CODE = String(CONFIG.releaseCode || window.__SONA3_BUILD_TAG__ || "v535").toUpperCase();
   var VERSION_LABEL = String(window.__SONA3_APP_VERSION_LABEL__ || ("الإصدار " + VERSION));
   var started = false;
@@ -31,7 +31,8 @@
   }
 
   function currentAppVersion(){
-    return String(safe(function(){ return appSettings && appSettings.appVersion; }, "") || window.__SONA3_RUNTIME_VERSION__ || window.__SONA3_APP_VERSION__ || CONFIG.appVersion || VERSION || "v6.1.9");
+    if(window.SONA3_VERSION_SYNC && typeof window.SONA3_VERSION_SYNC.get === "function") return window.SONA3_VERSION_SYNC.get();
+    return String(safe(function(){ return appSettings && (appSettings["identity.versionLabel"] || appSettings.appVersion); }, "") || window.__SONA3_RUNTIME_VERSION__ || window.__SONA3_APP_VERSION__ || CONFIG.appVersion || VERSION || "v6.2.0");
   }
 
   function currentAppVersionLabel(){
@@ -139,8 +140,8 @@
     lock('.tab-btn[data-tab="manage"]', "canView");
     lock('.tab-btn[data-tab="extract"],#homeExtractTile', "canExtractData");
     lock('.tab-btn[data-tab="distribution"],#homeDistributionTile,#sideDistributionItem', "canOpenDistribution");
-    lock('#sideDetailedResearchItem,#homeDetailedResearchTile', "canDetailedSearch");
-    lock('.tab-btn[data-tab="medical"],#homeMedicalTile,#sideMedicalItem', "canViewMedical");
+    lock('#sideDetailedResearchItem,#homeDetailedResearchTile,#contextDetailedResearchBtn', "canDetailedSearch");
+    lock('.tab-btn[data-tab="medical"],#homeMedicalTile,#sideMedicalItem,#contextMedicalBtn', "canViewMedical");
     lock("#sideOperationsCenterItem,#operationsTopButton", "canOpenOperationsCenter");
     lock('.tab-btn[data-tab="settings"],#sideSettingsItem', "canOpenSettings");
     document.querySelectorAll("#sideDeveloperModeItem").forEach(function(el){
@@ -172,10 +173,59 @@
   }
 
   function updateQuickNav(tabName){
+    var normalTabs = ["search","add","manage"];
+    var contextTabs = ["detailedResearch","medical"];
     var bar = $("quickNavBar");
-    if(bar) bar.style.display = ["search","add","manage"].indexOf(tabName) !== -1 ? "grid" : "none";
+    var contextBar = $("sectionContextNav");
+    var normalVisible = normalTabs.indexOf(tabName) !== -1;
+    var contextVisible = contextTabs.indexOf(tabName) !== -1;
+
+    if(bar){
+      bar.style.display = normalVisible ? "grid" : "none";
+      bar.setAttribute("aria-hidden", normalVisible ? "false" : "true");
+    }
+    if(contextBar){
+      contextBar.style.display = contextVisible ? "grid" : "none";
+      contextBar.setAttribute("aria-hidden", contextVisible ? "false" : "true");
+    }
+
     document.querySelectorAll(".quick-nav-btn").forEach(function(btn){
       btn.classList.toggle("active", btn.dataset.quickTab === tabName);
+    });
+    document.querySelectorAll(".section-context-btn").forEach(function(btn){
+      var active = btn.dataset.sectionTab === tabName;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-current", active ? "page" : "false");
+    });
+
+    document.body.classList.toggle("detailed-research-mode", tabName === "detailedResearch");
+    document.body.classList.toggle("medical-mode", tabName === "medical");
+  }
+
+  function bindSectionContextNavigation(){
+    document.querySelectorAll("[data-section-tab]").forEach(function(btn){
+      if(btn.dataset.sectionNavBound === "1") return;
+      btn.dataset.sectionNavBound = "1";
+      btn.addEventListener("click", function(){
+        if(btn.disabled || btn.dataset.permissionLocked === "true"){
+          showPermissionDenied();
+          return;
+        }
+        var tabName = btn.dataset.sectionTab;
+        if(tabName === "detailedResearch" && !userHasPermission("canDetailedSearch")){
+          showPermissionDenied("ليس لديك صلاحية البحث التفصيلي");
+          return;
+        }
+        if(tabName === "medical" && !userHasPermission("canViewMedical")){
+          showPermissionDenied("ليس لديك صلاحية عرض الخدمات الطبية");
+          return;
+        }
+        if(window.SONA3_NAVIGATION_MANAGER && typeof window.SONA3_NAVIGATION_MANAGER.navigate === "function"){
+          window.SONA3_NAVIGATION_MANAGER.navigate(tabName, {});
+        }else{
+          activateTab(tabName);
+        }
+      });
     });
   }
 
@@ -344,10 +394,13 @@
     var user = readUser();
     if(!user || !user.username){ showPermissionDenied("سجل الدخول أولًا قبل فتح مركز التشغيل"); return; }
     if(!isSuper(user)){ showPermissionDenied("وضع المطور متاح لحساب super_admin فقط"); return; }
-    window.location.href = "developer-center/index.html?fromMain=1";
+    window.location.assign("/developer-center/index.html?fromMain=1");
   }
 
   function applyVersionLabels(){
+    if(window.SONA3_VERSION_SYNC && typeof window.SONA3_VERSION_SYNC.apply === "function"){
+      return window.SONA3_VERSION_SYNC.apply(currentAppVersion(), {persist:false,emit:false,source:"runtime-owner"});
+    }
     var version = currentAppVersion();
     var label = currentAppVersionLabel();
     window.__SONA3_APP_VERSION__ = version;
@@ -356,13 +409,16 @@
     var chip = $("homeVersionChip");
     if(chip) chip.textContent = version;
     var input = $("designAppVersion");
-    if(input && !input.value) input.placeholder = "مثال: " + label;
+    if(input && document.activeElement !== input){ input.value=version; input.placeholder = "مثال: " + version; }
+    return version;
   }
 
   function boot(){
     if(started) return;
     started = true;
     applyVersionLabels();
+    bindSectionContextNavigation();
+    updateQuickNav(document.querySelector(".tab-content.active") && document.querySelector(".tab-content.active").id || "home");
     document.documentElement.classList.remove("sona3-prehide-add-form");
     window.switchTabs && window.switchTabs();
     var initPromise = null;
@@ -405,6 +461,7 @@
     applyPermissionLocks: applyPermissionLocks,
     openSidebar: openSidebar,
     closeSidebar: closeSidebar,
+    updateQuickNav: updateQuickNav,
     activateTab: activateTab,
     switchDeliveryTab: switchDeliveryTab,
     openSettingsSection: openSettingsSection,

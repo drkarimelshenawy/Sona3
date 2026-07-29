@@ -1,10 +1,10 @@
 {
   "version": "v6.1.9",
   "release": "v6.1.9",
-  "build": "v619-20260721-pwa-hotfix1",
-  "cache_build_key": "sona3-v619-20260721-pwa-hotfix1",
+  "build": "v619-20260729-splash-final2",
+  "cache_build_key": "sona3-v619-20260729-splash-final2",
   "base": "v6.1.8 Interactivity Hotfix 4",
-  "date": "2026-07-21",
+  "date": "2026-07-29",
   "production": true,
   "scope": [
     "unified-version",
@@ -16,7 +16,23 @@
     "atomic-delivery-bulk",
     "activity-log-ui",
     "medical-region-security",
-    "pwa-query-cache-hotfix"
+    "pwa-query-cache-hotfix",
+    "shared-services-core",
+    "central-file-names",
+    "central-layer-history",
+    "central-tabular-export",
+    "central-profile-resolver",
+    "unified-image-viewer-contract",
+    "atomic-phase4-app-shell",
+    "maskable-pwa-icons",
+    "medical-pdf-v620-visual-only",
+    "accurate-linked-medical-case",
+    "image-layer-browser-back",
+    "secure-original-image-download",
+    "add-form-image-edit",
+    "single-in-app-splash",
+    "remove-static-intermediate-frame",
+    "splash-animation-1500ms"
   ],
   "no_regression": [
     "runtime-interactivity-guard-v618-hf4",

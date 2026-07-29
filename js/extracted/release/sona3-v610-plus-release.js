@@ -5,11 +5,14 @@
   window.__SONA3_V610_PLUS_RELEASE__ = true;
 
   // هذا الملف متوافق مع إصدارات أقدم، لكنه لا يملك حق تغيير نسخة التشغيل.
-  // V6.1.9 هو المصدر الوحيد حتى لا يعيد التخزين المحلي إصدارًا قديمًا.
-  const AUTHORITATIVE_VERSION = "v6.1.9";
-  function cleanVersion(){ return AUTHORITATIVE_VERSION; }
+  // V6.2.0 هو الحد الأدنى، ومالك الإصدار المركزي يمنع أي Regression.
+  const AUTHORITATIVE_VERSION = "v6.2.0";
+  function cleanVersion(value){ var v=String(value||"").replace(/^الإصدار\s*/i,"").trim(); if(v&&!/^v/i.test(v))v="v"+v; return /^v\d+\.\d+\.\d+$/.test(v)?v:AUTHORITATIVE_VERSION; }
   function applyVersion(value, persist){
-    const version = AUTHORITATIVE_VERSION;
+    if(window.__SONA3_V620_VERSION_OWNER__ && window.SONA3_VERSION_SYNC && window.SONA3_VERSION_SYNC.apply !== applyVersion){
+      return window.SONA3_VERSION_SYNC.apply(value || window.SONA3_VERSION_SYNC.get(), {persist:persist!==false,source:"v610-compat"});
+    }
+    const version = cleanVersion(value || AUTHORITATIVE_VERSION);
     const label = "الإصدار " + version;
     window.__SONA3_RUNTIME_VERSION__ = version;
     window.__SONA3_APP_VERSION__ = version;
@@ -28,7 +31,7 @@
   }
   window.SONA3_VERSION_SYNC = Object.freeze({apply:applyVersion, clean:cleanVersion});
   window.addEventListener("storage", function(event){
-    if(event.key === "sona3.runtime.version" && event.newValue !== AUTHORITATIVE_VERSION) applyVersion(AUTHORITATIVE_VERSION, true);
+    if(event.key === "sona3.runtime.version" && event.newValue) applyVersion(event.newValue, false);
   });
 
   function installToastDeduplication(){

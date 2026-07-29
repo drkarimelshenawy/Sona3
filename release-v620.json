@@ -1,0 +1,19 @@
+{
+  "version": "v6.2.0",
+  "release": "v6.2.0",
+  "build": "v620-20260730-release",
+  "cache_build_key": "sona3-v620-20260730-release",
+  "base": "v6.1.9 + Phase 1 UI + Phase 2 Developer Center fix",
+  "date": "2026-07-30",
+  "production": true,
+  "scope": [
+    "central-version-owner",
+    "settings-developer-center-version-sync",
+    "version-format-validation",
+    "v620-pwa-cache",
+    "phase1-navigation-ui-preserved",
+    "developer-center-routing-fix-preserved"
+  ],
+  "database_changes": false,
+  "replacement_delivery": true
+}

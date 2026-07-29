@@ -706,10 +706,19 @@ function fieldValueForDelivery(item, key){
     if(key === "signature") return "";
     return item[key] || "";
 }
-function getDeliveryReportTitle(){
+function getDeliveryReportTypeLabel(){
     const type = document.getElementById("dtPrintReportType")?.value || "all";
     const map = {all:"كشف التوزيع",received:"كشف المستلمين",notReceived:"كشف غير المستلمين",notIncluded:"كشف غير المدرجين"};
-    return `${map[type] || "كشف التوزيع"} - ${dtCurrentCampaign.name || "بدون اسم"}`;
+    return map[type] || "كشف التوزيع";
+}
+function getDeliveryReportTitle(){
+    return `${getDeliveryReportTypeLabel()} - ${dtCurrentCampaign.name || "بدون اسم"}`;
+}
+function getDeliveryReportFileParts(){
+    return ["التوزيع والتسليم", getDeliveryReportTypeLabel(), dtCurrentCampaign.name || dtCurrentCampaign.id || "بدون اسم"];
+}
+function getDeliveryReportDocumentTitle(){
+    return window.SONA3_FILE_NAMES.build(getDeliveryReportFileParts(), "");
 }
 function renderDeliveryPrintPreview(){
     const box = document.getElementById("dtPrintPreview");
@@ -761,7 +770,7 @@ function buildDeliveryReportHTML(rows, fields, fullDocument){
             @page{size:A4;margin:8mm}
         }
     `;
-    return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeText(title)}</title><style>${printCss}</style></head><body><div class="print-toolbar"><button onclick="window.print()">طباعة / حفظ PDF</button><button class="secondary" onclick="window.close()">إغلاق</button><small>من شاشة الطباعة اختر Save as PDF أو حفظ بصيغة PDF لو عايز تنزيل ملف.</small></div>${inner}<script>window.onload=function(){setTimeout(function(){try{window.focus();window.print();}catch(e){}},700)}<\/script></body></html>`;
+    return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeText(getDeliveryReportDocumentTitle())}</title><style>${printCss}</style></head><body><div class="print-toolbar"><button onclick="window.print()">طباعة / حفظ PDF</button><button class="secondary" onclick="window.close()">إغلاق</button><small>من شاشة الطباعة اختر Save as PDF أو حفظ بصيغة PDF لو عايز تنزيل ملف.</small></div>${inner}<script>window.onload=function(){setTimeout(function(){try{window.focus();window.print();}catch(e){}},700)}<\/script></body></html>`;
 }
 function groupDeliveryByRegion(rows){
     return rows.reduce((acc,item)=>{
@@ -780,7 +789,7 @@ async function printDeliveryReport(){
     try{
         if(typeof showLoader === "function") showLoader("جاري تجهيز تقرير التسليم PDF...");
         await window.SONA3_PROFESSIONAL_PDF.createAndDeliver({
-            title:getDeliveryReportTitle(), fileName:sanitizeFileName(getDeliveryReportTitle()),
+            title:getDeliveryReportTitle(), fileNameParts:getDeliveryReportFileParts(),
             headers:["م"].concat(fields.map(f=>f.label)),
             rows:rows.map((item,index)=>[index+1].concat(fields.map(f=>fieldValueForDelivery(item,f.key)))),
             fontSize:12, orientation:fields.length>5?"landscape":"portrait"
@@ -797,18 +806,25 @@ function exportDeliveryCSV(){
     const rows = getDeliveryPrintRows();
     if(!rows.length){ showToast("لا توجد حالات للتصدير", "warning"); return; }
     const fields = DT_PRINT_FIELDS.filter(f=>getDeliveryPrintFieldKeys().includes(f.key));
-    let csv = "\ufeff" + ["م"].concat(fields.map(f=>f.label)).map(csvSafe).join(",") + "\n";
-    rows.forEach((item,index)=>{ csv += [index+1].concat(fields.map(f=>fieldValueForDelivery(item,f.key))).map(csvSafe).join(",") + "\n"; });
-    downloadBlob(new Blob([csv], {type:"text/csv;charset=utf-8;"}), sanitizeFileName(getDeliveryReportTitle()) + ".csv");
+    window.SONA3_EXPORT_MANAGER.exportCSV({
+        headers:["م"].concat(fields.map(f=>f.label)),
+        rows:rows.map((item,index)=>[index+1].concat(fields.map(f=>fieldValueForDelivery(item,f.key)))),
+        fileName:window.SONA3_FILE_NAMES.build(getDeliveryReportFileParts(), "csv")
+    });
 }
 function exportDeliveryExcel(){
     const rows = getDeliveryPrintRows();
     if(!rows.length){ showToast("لا توجد حالات للتصدير", "warning"); return; }
     const fields = DT_PRINT_FIELDS.filter(f=>getDeliveryPrintFieldKeys().includes(f.key));
-    const body = rows.map((item,index)=>`<tr><td>${index+1}</td>${fields.map(f=>`<td>${escapeText(fieldValueForDelivery(item,f.key))}</td>`).join("")}</tr>`).join("");
-    const head = `<th>م</th>${fields.map(f=>`<th>${escapeText(f.label)}</th>`).join("")}`;
-    const content = `<html dir="rtl"><head><meta charset="UTF-8"><link rel="stylesheet" href="css/extracted/inline-style-007.css"></head><body><h2>${escapeText(getDeliveryReportTitle())}</h2><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></body></html>`;
-    downloadBlob(new Blob([content], {type:"application/vnd.ms-excel;charset=utf-8;"}), sanitizeFileName(getDeliveryReportTitle()) + ".xls");
+    window.SONA3_EXPORT_MANAGER.exportExcel({
+        headers:["م"].concat(fields.map(f=>f.label)),
+        rows:rows.map((item,index)=>[index+1].concat(fields.map(f=>fieldValueForDelivery(item,f.key)))),
+        fileName:window.SONA3_FILE_NAMES.build(getDeliveryReportFileParts(), "xls"),
+        sheetName:getDeliveryReportTypeLabel(),
+        rtl:true,
+        freezeHeader:true,
+        autoFilter:true
+    });
 }
 function renderDeliveryDirectList(){
     const list = document.getElementById("dtDirectList");

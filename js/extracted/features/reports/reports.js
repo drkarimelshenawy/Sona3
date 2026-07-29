@@ -2,12 +2,14 @@
    js/reports.js — التقارير والطباعة والتصدير
    Extracted from app.js (Phase 3D)
    ============================================================ */
-function csvSafe(value){
-    value = String(value || "");
-    if(value.includes(",") || value.includes('"') || value.includes("\n")){
-        return `"${value.replace(/"/g,'""')}"`;
-    }
-    return value;
+
+/* Shared service accessors — loaded before feature modules from index.html. */
+function buildSona3FileName(parts, extension, options){
+    return window.SONA3_FILE_NAMES.build(parts, extension, options);
+}
+function sona3ExportManager(){
+    if(!window.SONA3_EXPORT_MANAGER){ throw new Error("وحدة التصدير المشتركة غير متاحة"); }
+    return window.SONA3_EXPORT_MANAGER;
 }
 
 function getExportHeaders(){
@@ -140,19 +142,11 @@ function exportCSV(rows,filename){
             showPermissionDenied();
             return;
         }
-
-        let csv = "\ufeff" + getExportHeaders().join(",") + "\n";
-
-        rows.forEach(r=>{
-            csv += r.slice(0,11).map(csvSafe).join(",") + "\n";
+        sona3ExportManager().exportCSV({
+            headers:getExportHeaders(),
+            rows:(rows || []).map(function(row){ return (row || []).slice(0,11); }),
+            fileName:filename
         });
-
-        const blob = new Blob(
-            [csv],
-            {type:"text/csv;charset=utf-8;"}
-        );
-
-        downloadBlob(blob, filename);
         showToast("تم تجهيز ملف CSV","success");
     });
 }
@@ -163,48 +157,33 @@ function exportExcel(rows,filename){
             showPermissionDenied();
             return;
         }
-
-        const headers = getExportHeaders();
-        const table = `
-        <html dir="rtl">
-        <head>
-            <meta charset="UTF-8">
-            <link rel="stylesheet" href="css/extracted/inline-style-002.css">
-        
-
-
-</head>
-        <body>
-        <table>
-            <thead><tr>${headers.map(h=>`<th>${escapeText(h)}</th>`).join("")}</tr></thead>
-            <tbody>
-                ${rows.map(r=>`<tr>${r.slice(0,11).map(c=>`<td>${escapeText(c || "")}</td>`).join("")}</tr>`).join("")}
-            </tbody>
-        </table>
-        </body>
-        </html>
-        `;
-
-        const blob = new Blob([table], {type:"application/vnd.ms-excel;charset=utf-8;"});
-        downloadBlob(blob, filename);
+        sona3ExportManager().exportExcel({
+            headers:getExportHeaders(),
+            rows:(rows || []).map(function(row){ return (row || []).slice(0,11); }),
+            fileName:filename,
+            sheetName:"الحالات",
+            rtl:true,
+            freezeHeader:true,
+            autoFilter:true
+        });
         showToast("تم تجهيز ملف Excel","success");
     });
 }
 
 function exportSearchCSV(){
-    exportServerCaseRows("search","csv","نتائج_البحث.csv",lastSearchResults,"searchResults");
+    exportServerCaseRows("search","csv",buildSona3FileName(["إدارة الحالات","نتائج البحث"],"csv"),lastSearchResults,"searchResults");
 }
 
 function exportSearchExcel(){
-    exportServerCaseRows("search","excel","نتائج_البحث.xls",lastSearchResults,"searchResults");
+    exportServerCaseRows("search","excel",buildSona3FileName(["إدارة الحالات","نتائج البحث"],"xls"),lastSearchResults,"searchResults");
 }
 
 function exportManageCSV(){
-    exportServerCaseRows("manage","csv","بيانات_الإدارة.csv",lastManageResults,"manageResults");
+    exportServerCaseRows("manage","csv",buildSona3FileName(["إدارة الحالات","بيانات الإدارة"],"csv"),lastManageResults,"manageResults");
 }
 
 function exportManageExcel(){
-    exportServerCaseRows("manage","excel","بيانات_الإدارة.xls",lastManageResults,"manageResults");
+    exportServerCaseRows("manage","excel",buildSona3FileName(["إدارة الحالات","بيانات الإدارة"],"xls"),lastManageResults,"manageResults");
 }
 
 function previewManagePDF(){
@@ -213,21 +192,21 @@ function previewManagePDF(){
 }
 
 function exportAllCSV(){
-    exportServerCaseRows("all","csv","كل_الحالات.csv",allRows,null);
+    exportServerCaseRows("all","csv",buildSona3FileName(["إدارة الحالات","كل الحالات"],"csv"),allRows,null);
 }
 
 function exportAllExcel(){
-    exportServerCaseRows("all","excel","كل_الحالات.xls",allRows,null);
+    exportServerCaseRows("all","excel",buildSona3FileName(["إدارة الحالات","كل الحالات"],"xls"),allRows,null);
 }
 
 function exportMissingDataCSV(){
     const rows = allRows.filter(isCaseIncomplete);
-    exportServerCaseRows("missingData","csv","الحالات_ناقصة_البيانات.csv",rows,"missingDataResults");
+    exportServerCaseRows("missingData","csv",buildSona3FileName(["إدارة الحالات","الحالات ناقصة البيانات"],"csv"),rows,"missingDataResults");
 }
 
 function exportMissingDataExcel(){
     const rows = allRows.filter(isCaseIncomplete);
-    exportServerCaseRows("missingData","excel","الحالات_ناقصة_البيانات.xls",rows,"missingDataResults");
+    exportServerCaseRows("missingData","excel",buildSona3FileName(["إدارة الحالات","الحالات ناقصة البيانات"],"xls"),rows,"missingDataResults");
 }
 
 
@@ -850,8 +829,8 @@ function buildExportTable(){
 
 function getExportFileBaseName(){
     const selectedTemplate = getAllExportTemplates().find(t=>t.templateId === (document.getElementById("exportTemplateSelect")?.value || ""));
-    const base = selectedTemplate ? selectedTemplate.templateName : "كشف_الحالات";
-    return sanitizeFileName(base.replace(/\s+/g,"_")) + "_" + new Date().toISOString().slice(0,10);
+    const base = selectedTemplate ? selectedTemplate.templateName : "كشف الحالات";
+    return buildSona3FileName(["استخراج البيانات", base], "");
 }
 
 function exportSelectedCasesCSV(){
@@ -860,9 +839,7 @@ function exportSelectedCasesCSV(){
         const selectedRows = getRowsBySelectedIds(dataExportSelectedIds);
         if(!confirmLegacyLocalExport("الحالات المختارة من النتائج المحملة حاليًا", selectedRows, null)){ return; }
         const table = buildExportTable(); if(!table){ return; }
-        let csv = "\ufeff" + table.headers.map(csvSafe).join(",") + "\n";
-        table.body.forEach(r=>{ csv += r.map(csvSafe).join(",") + "\n"; });
-        downloadBlob(new Blob([csv], {type:"text/csv;charset=utf-8;"}), getExportFileBaseName() + ".csv");
+        sona3ExportManager().exportCSV({headers:table.headers, rows:table.body, fileName:getExportFileBaseName() + ".csv"});
         showToast("تم تجهيز ملف CSV", "success");
     });
 }
@@ -873,9 +850,15 @@ function exportSelectedCasesExcel(){
         const selectedRows = getRowsBySelectedIds(dataExportSelectedIds);
         if(!confirmLegacyLocalExport("الحالات المختارة من النتائج المحملة حاليًا", selectedRows, null)){ return; }
         const table = buildExportTable(); if(!table){ return; }
-        const html = `
-        <html dir="rtl"><head><meta charset="UTF-8"><link rel="stylesheet" href="css/extracted/inline-style-003.css"></head><body><table><thead><tr>${table.headers.map(h=>`<th>${escapeText(h)}</th>`).join("")}</tr></thead><tbody>${table.body.map(row=>`<tr>${row.map(c=>`<td>${escapeText(c || "")}</td>`).join("")}</tr>`).join("")}</tbody></table></body></html>`;
-        downloadBlob(new Blob([html], {type:"application/vnd.ms-excel;charset=utf-8;"}), getExportFileBaseName() + ".xls");
+        sona3ExportManager().exportExcel({
+            headers:table.headers,
+            rows:table.body,
+            fileName:getExportFileBaseName() + ".xls",
+            sheetName:"استخراج البيانات",
+            rtl:true,
+            freezeHeader:true,
+            autoFilter:true
+        });
         showToast("تم تجهيز ملف Excel", "success");
     });
 }
@@ -887,12 +870,7 @@ function exportSelectedCasesPDF(){
 }
 
 function downloadBlob(blob, filename){
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    setTimeout(()=>{ URL.revokeObjectURL(link.href); link.remove(); }, 1000);
+    return sona3ExportManager().downloadBlob(blob, filename);
 }
 
 function sanitizeFileName(name){
@@ -984,7 +962,7 @@ async function exportCardsZip(){
         }
         if(Object.keys(zip.files).length === 0){ throw new Error("تعذر تحميل الصور لتجهيز ملف أرشيف"); }
         const content = await zip.generateAsync({type:"blob"});
-        downloadBlob(content, "صور_البطاقات_" + new Date().toISOString().slice(0,10) + ".zip");
+        downloadBlob(content, buildSona3FileName(["استخراج البيانات","صور البطاقات"],"zip"));
         hideLoader();
         showToast(failed ? `تم تجهيز ملف أرشيف مع تخطي ${failed} صورة` : "تم تجهيز ملف أرشيف بنجاح", failed ? "warning" : "success");
     }catch(err){
@@ -1177,6 +1155,10 @@ function buildCardsPrintHtml(autoPrint){
 
     const rowsHtml = pages.join('');
     const title = mode === "duplex" ? "طباعة مزدوجة لصور البطاقات" : "طباعة صور البطاقات";
+    const documentTitleParts = rows.length === 1
+        ? ["استخراج البيانات", title, rows[0][1] || rows[0][10] || "بدون اسم"]
+        : ["استخراج البيانات", title];
+    const documentTitle = buildSona3FileName(documentTitleParts, "");
     const note = mode === "duplex"
         ? `${cardsPerPage} بطاقات — 2 عمود × ${cardsPerPage / 2} صفوف — ${getDuplexFlipMode() === "short-edge" ? "حافة قصيرة" : "حافة طويلة"}`
         : `${cardsPerPage} حالات في الصفحة — كل حالة: وش + ضهر`;
@@ -1211,7 +1193,7 @@ function buildCardsPrintHtml(autoPrint){
       @media screen and (max-width:700px){html,body{max-width:100%;overflow-x:hidden}.a4-print-page{width:calc(100vw - 16px)!important;max-width:198mm!important;margin:0 auto 12px!important}.duplex-print-page{min-width:0!important;}}
       @media print{.duplex-print-page{direction:ltr!important;}.duplex-side-label{display:none!important;}}
     </style>` : "";
-    return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><link rel="stylesheet" href="css/extracted/inline-style-005.css">${duplexCss}</head><body><div class="no-print"><button onclick="window.print()">طباعة / حفظ PDF</button><button onclick="window.close()">إغلاق</button><span class="print-note">${note}</span></div>${rowsHtml}<script>${autoPrintScript}<\/script></body></html>`;
+    return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeText(documentTitle)}</title><link rel="stylesheet" href="css/extracted/inline-style-005.css">${duplexCss}</head><body><div class="no-print"><button onclick="window.print()">طباعة / حفظ PDF</button><button onclick="window.close()">إغلاق</button><span class="print-note">${note}</span></div>${rowsHtml}<script>${autoPrintScript}<\/script></body></html>`;
 }
 
 function openPrintWindow(autoPrint){
@@ -1349,9 +1331,12 @@ async function fetchImageForDirectPdf(rawUrl){
     return await blobToJpegBytes(blob);
 }
 
-function makePdfName(){
-    const date = new Date().toISOString().slice(0,10);
-    return "بطاقات_الحالات_" + date + ".pdf";
+function makePdfName(rows){
+    const selectedRows = Array.isArray(rows) ? rows : [];
+    const parts = selectedRows.length === 1
+        ? ["استخراج البيانات", "بطاقات الحالة", selectedRows[0][1] || selectedRows[0][10] || "بدون اسم"]
+        : ["استخراج البيانات", "بطاقات الحالات"];
+    return buildSona3FileName(parts, "pdf");
 }
 
 function fitRect(imgW, imgH, boxX, boxY, boxW, boxH, pad){
@@ -1523,7 +1508,7 @@ async function downloadCardsPdfDirect(){
         }
 
         const pdfBlob = createDirectCardsPdfBlob(cardRows, cardsPerPage);
-        downloadBlob(pdfBlob, makePdfName());
+        downloadBlob(pdfBlob, makePdfName(rows));
         hideLoader();
         showToast(failedImages ? `تم تحميل PDF مباشر مع تخطي ${failedImages} صورة` : "تم تحميل PDF مباشر بنجاح", failedImages ? "warning" : "success", 4500);
     }catch(err){

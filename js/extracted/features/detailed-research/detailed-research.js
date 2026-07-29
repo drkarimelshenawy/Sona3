@@ -19,6 +19,7 @@
   var editingId = "";
   var currentResearchImages = {front:null, back:null};
   var removedResearchImageSides = new Set();
+  var DETAILS_LAYER_KEY = "detailed-research-details";
 
   var EDUCATION = ["أمي","يقرأ ويكتب","ابتدائي","إعدادي","ثانوي","جامعي","أخرى"];
   var MARITAL = ["أعزب","متزوج","مطلق","أرمل","منفصل"];
@@ -115,6 +116,15 @@
     return {age:age, valid:true, message:""};
   }
   function fmtDate(value){ return value ? new Date(value).toLocaleString("ar-EG") : "-"; }
+  function detailedResearchFileName(type, subject, extension){
+    return window.SONA3_FILE_NAMES.build(["البحث التفصيلي",type,subject],extension);
+  }
+  function normalizeDetailedSearchText(value){
+    return String(value == null ? "" : value).trim().toLowerCase()
+      .replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي")
+      .replace(/[\u064B-\u065F\u0670]/g,"")
+      .replace(/\s+/g," ");
+  }
   function numberOrNull(value){
     var text = String(value == null ? "" : value).replace(/[^\d.-]/g, "");
     if(!text) return null;
@@ -232,25 +242,54 @@
     }
   }
 
+  function detailedSearchFields(includeRegion){
+    var fields = ["research_code","beneficiary_name","spouse_name","national_id","phone","village_address","marital_status"];
+    if(includeRegion !== false) fields.push("region_name");
+    return fields;
+  }
+  function detailedMatchReason(row, query){
+    var q = normalizeDetailedSearchText(query);
+    if(!q) return "";
+    var fields = [
+      ["كود البحث",row.research_code],
+      ["الاسم",row.beneficiary_name],
+      ["اسم الزوج/الزوجة",row.spouse_name],
+      ["الرقم القومي",row.national_id],
+      ["رقم الموبايل",row.phone],
+      ["المنطقة",regionNameOf(row)],
+      ["العنوان",row.village_address],
+      ["الحالة الاجتماعية",row.marital_status]
+    ];
+    for(var i=0;i<fields.length;i++){
+      if(normalizeDetailedSearchText(fields[i][1]).includes(q)) return "مطابقة بـ " + fields[i][0];
+    }
+    return "";
+  }
+  function detailedSearchPath(query, select, limit, offset, includeRegion){
+    var q = String(query || "").trim();
+    var base = "/rest/v1/" + TABLE + "?select=" + encodeURIComponent(select || "*") + "&deleted_at=is.null";
+    if(q){
+      var like = encodeURIComponent("*" + q + "*");
+      var fields = detailedSearchFields(includeRegion);
+      base += "&or=(" + fields.map(function(field){return field+".ilike."+like;}).join(",") + ")";
+    }
+    base += "&order=created_at.desc&limit=" + Math.max(1,Number(limit)||200);
+    if(offset) base += "&offset=" + Math.max(0,Number(offset)||0);
+    return base;
+  }
+  async function fetchDetailedRows(query, select, limit, offset){
+    try{
+      return await request(detailedSearchPath(query,select,limit,offset,true),{headers:headers()});
+    }catch(error){
+      if(!/region_name|column/i.test(String(error&&error.message||""))) throw error;
+      return await request(detailedSearchPath(query,select,limit,offset,false),{headers:headers()});
+    }
+  }
   async function listRows(query){
     await ensureRegionRecords();
     var q = String(query || "").trim();
-    var base = "/rest/v1/" + TABLE + "?select=*&deleted_at=is.null";
-    if(!q){
-      rowsCache = await request(base + "&order=created_at.desc&limit=200", {headers:headers()});
-      return rowsCache;
-    }
-    var like = encodeURIComponent("*" + q + "*");
-    var fields = ["research_code","beneficiary_name","national_id","phone","region_name","village_address"];
-    var path = base + "&or=(" + fields.map(function(field){return field+".ilike."+like;}).join(",") + ")&order=created_at.desc&limit=200";
-    try{
-      rowsCache = await request(path, {headers:headers()});
-    }catch(error){
-      if(!/region_name|column/i.test(String(error&&error.message||""))) throw error;
-      fields = ["research_code","beneficiary_name","national_id","phone","village_address"];
-      path = base + "&or=(" + fields.map(function(field){return field+".ilike."+like;}).join(",") + ")&order=created_at.desc&limit=200";
-      rowsCache = await request(path, {headers:headers()});
-    }
+    rowsCache = await fetchDetailedRows(q,"*",200,0);
+    rowsCache.forEach(function(row){ row.__matchReason = detailedMatchReason(row,q); });
     return rowsCache;
   }
   async function searchRowsForMain(query, options){
@@ -265,23 +304,10 @@
 
     options = options || {};
     var limit = Math.max(1, Math.min(Number(options.limit) || 50, 100));
-    var select = "id,research_code,beneficiary_name,national_id,phone,region_name,village_address,created_at";
-    var base = "/rest/v1/" + TABLE + "?select=" + encodeURIComponent(select) + "&deleted_at=is.null";
-    var like = encodeURIComponent("*" + q + "*");
-    var fields = ["research_code","beneficiary_name","national_id","phone","region_name","village_address"];
-    var path = base + "&or=(" + fields.map(function(field){return field+".ilike."+like;}).join(",") + ")&order=created_at.desc&limit=" + limit;
-    var rows;
-
-    try{
-      rows = await request(path, {headers:headers()});
-    }catch(error){
-      if(!/region_name|column/i.test(String(error && error.message || ""))) throw error;
-      fields = ["research_code","beneficiary_name","national_id","phone","village_address"];
-      path = base + "&or=(" + fields.map(function(field){return field+".ilike."+like;}).join(",") + ")&order=created_at.desc&limit=" + limit;
-      rows = await request(path, {headers:headers()});
-    }
-
+    var select = "id,research_code,beneficiary_name,spouse_name,national_id,phone,region_name,village_address,marital_status,created_at";
+    var rows = await fetchDetailedRows(q,select,limit,0);
     rows = Array.isArray(rows) ? rows : [];
+    rows.forEach(function(row){ row.__matchReason = detailedMatchReason(row,q); });
     return {
       rows:rows,
       total:rows.length,
@@ -310,19 +336,23 @@
     currentMode = "list";
     ensureStyles(); ensureSection();
     $("detailedResearchPage").innerHTML = [
-      '<div class="dr-hero"><h2>بحث حالة تفصيلي</h2><p>استمارة رسمية متكاملة للبحث الاجتماعي والتوثيق والمتابعة.</p></div>',
+      '<section class="dr-search-card">',
+      '<div class="dr-hero"><h2>بحث حالة تفصيلي</h2><p>استمارة رسمية متكاملة للبحث الاجتماعي</p></div>',
       '<div class="dr-toolbar">',
-      '<input id="drSearch" autocomplete="off" placeholder="بحث بالكود أو الاسم أو الرقم القومي أو الموبايل أو القرية / العنوان">',
+      '<input id="drSearch" autocomplete="off" placeholder="بحث بالكود أو الاسم أو اسم الزوج/الزوجة أو الرقم القومي أو الموبايل أو المنطقة أو العنوان أو الحالة الاجتماعية">',
       '<button class="dr-btn primary" id="drSearchBtn">بحث</button>',
       '<button class="dr-btn" id="drRefreshBtn">تحديث</button>',
+      '<div class="dr-export-control"><select id="drExportFormat" aria-label="صيغة التنزيل"><option value="xls">Excel</option><option value="csv">CSV</option></select><button class="dr-btn" id="drExportBtn">تنزيل</button></div>',
       '<button class="dr-btn dark" id="drAddBtn">إضافة بحث جديد</button>',
       '</div>',
+      '</section>',
       '<div id="drStatus" class="dr-status"></div>',
       '<div id="drResults"></div>'
     ].join("");
     $("drSearchBtn").addEventListener("click", refreshList);
     $("drRefreshBtn").addEventListener("click", function(){ setVal("drSearch", ""); refreshList(); });
     $("drSearch").addEventListener("keydown", function(e){ if(e.key === "Enter") refreshList(); });
+    $("drExportBtn").addEventListener("click", exportDetailedResearchReference);
     $("drAddBtn").addEventListener("click", function(){ if(can("canAdd")) openForm(); else toast("ليس لديك صلاحية إضافة بحث", "warning"); });
   }
   async function refreshList(){
@@ -348,7 +378,7 @@
     }
     host.innerHTML = '<div class="dr-table-wrap"><table class="dr-table"><thead><tr><th>كود البحث</th><th>الاسم</th><th>الرقم القومي</th><th>الموبايل</th><th>المنطقة</th><th>القرية / العنوان</th><th>تاريخ الإنشاء</th><th>إجراءات</th></tr></thead><tbody>' +
       rows.map(function(row){
-        return '<tr><td><strong>'+esc(row.research_code)+'</strong></td><td>'+esc(row.beneficiary_name)+'</td><td>'+esc(row.national_id || "-")+'</td><td>'+esc(row.phone || "-")+'</td><td>'+esc(regionNameOf(row) || "-")+'</td><td>'+esc(row.village_address || "-")+'</td><td>'+esc(fmtDate(row.created_at))+'</td><td><div class="dr-actions">'+
+        return '<tr><td><strong>'+esc(row.research_code)+'</strong></td><td>'+esc(row.beneficiary_name)+(row.__matchReason ? '<span class="dr-match-reason">'+esc(row.__matchReason)+'</span>' : '')+'</td><td>'+esc(row.national_id || "-")+'</td><td>'+esc(row.phone || "-")+'</td><td>'+esc(regionNameOf(row) || "-")+'</td><td>'+esc(row.village_address || "-")+'</td><td>'+esc(fmtDate(row.created_at))+'</td><td><div class="dr-actions">'+
           '<button class="dr-btn" data-dr-view="'+esc(row.id)+'">عرض</button>'+
           '<button class="dr-btn" data-dr-edit="'+esc(row.id)+'">تعديل</button>'+
           '<button class="dr-btn" data-dr-print="'+esc(row.id)+'">طباعة PDF</button>'+
@@ -409,7 +439,7 @@
           '<div class="upload-source-actions"><button type="button" class="upload-source-btn camera" onclick="openCameraUpload(\''+ids.baseId+'\', event)">📷 تصوير بالكاميرا</button><button type="button" class="upload-source-btn" onclick="openGalleryUpload(\''+ids.baseId+'\', event)">🖼 اختيار من المعرض</button></div>'+
           '<div class="img-upload-hint">JPG, PNG أو WebP — تعديل وضغط تلقائي</div>'+
         '</div>'+
-        '<div class="img-preview-wrap" id="'+ids.wrapId+'" style="display:none;"><img id="'+ids.previewId+'" src="" alt="'+esc(label)+'"><button class="img-preview-clear" type="button" onclick="removeDetailedResearchImage(event,\''+side+'\')" title="إزالة الصورة">✕</button></div>'+
+        '<div class="img-preview-wrap" id="'+ids.wrapId+'" style="display:none;"><img id="'+ids.previewId+'" src="" alt="'+esc(label)+'"><button class="img-preview-edit" type="button" onclick="editDetailedResearchImage(event,\''+side+'\')" title="تعديل الصورة الحالية">✎</button><button class="img-preview-clear" type="button" onclick="removeDetailedResearchImage(event,\''+side+'\')" title="إزالة الصورة">✕</button></div>'+
       '</div></div>';
   }
   function selectedResearchImageFile(side){
@@ -498,6 +528,18 @@
     }
   }
   window.removeDetailedResearchImage = removeDetailedResearchImage;
+  function editDetailedResearchImage(event, side){
+    if(event){ event.stopPropagation(); event.preventDefault(); }
+    var ids = researchImageIds(side);
+    if(window.SONA3_IMAGE_EDITOR && typeof window.SONA3_IMAGE_EDITOR.editExisting === "function"){
+      window.SONA3_IMAGE_EDITOR.editExisting(event,ids.baseId);
+    }else if(typeof window.editExistingUploadImage === "function"){
+      window.editExistingUploadImage(event,ids.baseId);
+    }else{
+      toast("محرر الصورة غير متاح حاليًا", "error");
+    }
+  }
+  window.editDetailedResearchImage = editDetailedResearchImage;
 
   async function uploadDetailedResearchImage(file, saved, side){
     if(!file) return null;
@@ -571,13 +613,16 @@
       "اضغط موافق لمتابعة الحفظ بدون الصور الناقصة، أو إلغاء للرجوع وإضافتها."
     );
   }
-  function researchImagesViewHtml(images){
+  function researchImagesViewHtml(images, row){
     images = images || {front:null,back:null};
+    row = row || {};
     return '<div class="dr-view-images">'+["front","back"].map(function(side){
       var record = images[side];
-      var label = side === "front" ? "وجه البطاقة" : "ظهر البطاقة";
+      var label = side === "front" ? "بطاقة وجه" : "بطاقة ظهر";
       var src = record && (record.__signedUrl || record.legacy_drive_url) || "";
-      return '<div class="dr-view-image"><strong>'+esc(label)+'</strong>'+(src ? '<img src="'+esc(src)+'" alt="'+esc(label)+'" onclick="openLightbox(this.src)">' : '<div class="dr-view-image-empty">لا توجد صورة محفوظة</div>')+'</div>';
+      var fileName = (row.beneficiary_name || row.research_code || "الحالة") + " - " + label;
+      var mime = record && record.mime_type || "";
+      return '<div class="dr-view-image"><strong>'+esc(label)+'</strong>'+(src ? '<img src="'+esc(src)+'" data-download-url="'+esc(src)+'" data-download-name="'+esc(fileName)+'" data-download-mime="'+esc(mime)+'" alt="'+esc(label)+'" onclick="SONA3_IMAGE_VIEWER.open(this)">' : '<div class="dr-view-image-empty">لا توجد صورة محفوظة</div>')+'</div>';
     }).join("")+'</div>';
   }
   function formHtml(row){
@@ -822,6 +867,23 @@
     }
   }
 
+  function currentProfileName(){
+    var user = safe(function(){ return window.currentUser || (window.SONA3_SESSION_MANAGER && window.SONA3_SESSION_MANAGER.getUser && window.SONA3_SESSION_MANAGER.getUser()); }, null) || {};
+    return user.displayName || user.display_name || user.username || "";
+  }
+  async function resolveProfileNames(ids){
+    return window.SONA3_PROFILE_RESOLVER.resolve(ids,{
+      request:request,
+      headers:headers,
+      currentUserId:userId(),
+      currentUserName:currentProfileName(),
+      context:"detailed research profile"
+    });
+  }
+  function profileLabel(id){
+    return window.SONA3_PROFILE_RESOLVER.label(id,"اسم المستخدم غير متاح");
+  }
+
   function viewItem(label, value, force){
     if(!force && !hasDisplayValue(value)) return "";
     return '<div class="dr-view-item"><strong>'+esc(label)+'</strong><span>'+esc(arabicValue(value, "-"))+'</span></div>';
@@ -842,6 +904,10 @@
       return '<tr>'+columns.map(function(column){ return '<td>'+esc(arabicValue(row && row[column.key], "-"))+'</td>'; }).join("")+'</tr>';
     }).join("")+'</tbody></table></div></section>';
   }
+  function detailsLayerCanCloseOnEscape(){
+    var lightbox = $("imgLightbox");
+    return !(lightbox && lightbox.classList.contains("open"));
+  }
   function ensureDetailsModal(){
     var modal = $("drDetailsModal");
     if(modal) return modal;
@@ -852,26 +918,39 @@
     modal.innerHTML = '<div class="dr-details-backdrop" data-dr-close-details></div><div class="dr-details-dialog" role="dialog" aria-modal="true" aria-labelledby="drDetailsTitle"><header class="dr-details-header"><div><span class="dr-details-kicker">بحث حالة تفصيلي</span><h2 id="drDetailsTitle">تفاصيل البحث</h2></div><button type="button" class="dr-details-close" data-dr-close-details aria-label="إغلاق">×</button></header><div id="drDetailsBody" class="dr-details-body"><div class="dr-empty">جاري تحميل التفاصيل...</div></div></div>';
     document.body.appendChild(modal);
     modal.querySelectorAll("[data-dr-close-details]").forEach(function(element){ element.addEventListener("click", closeDetailedResearchDetails); });
-    document.addEventListener("keydown", function(event){
-      if(event.key === "Escape" && modal.classList.contains("is-open")) closeDetailedResearchDetails();
-    });
     return modal;
   }
-  function closeDetailedResearchDetails(){
+  function hideDetailedResearchDetails(){
     var modal = $("drDetailsModal");
     if(!modal) return;
     modal.classList.remove("is-open");
     modal.setAttribute("aria-hidden", "true");
     document.body.classList.remove("dr-details-open");
   }
+  function closeDetailedResearchDetails(){
+    var modal = $("drDetailsModal");
+    if(!modal || !modal.classList.contains("is-open")) return;
+    window.SONA3_LAYER_HISTORY.close(DETAILS_LAYER_KEY,{reason:"close-button"});
+  }
+  function leaveDetailedResearchDetails(callback){
+    window.SONA3_LAYER_HISTORY.close(DETAILS_LAYER_KEY,{reason:"navigate",afterClose:callback});
+  }
   window.closeDetailedResearchDetails = closeDetailedResearchDetails;
-  function openDetailsModalLoading(){
+  function openDetailsModalLoading(id){
     var modal = ensureDetailsModal();
     var body = $("drDetailsBody");
     if(body) body.innerHTML = '<div class="dr-empty">جاري تحميل كل تفاصيل البحث...</div>';
     modal.classList.add("is-open");
     modal.setAttribute("aria-hidden", "false");
     document.body.classList.add("dr-details-open");
+    window.SONA3_LAYER_HISTORY.open({
+      key:DETAILS_LAYER_KEY,
+      id:String(id || ""),
+      onClose:hideDetailedResearchDetails,
+      closeOnEscape:true,
+      canCloseOnEscape:detailsLayerCanCloseOnEscape,
+      state:{sona3:true,tab:"detailedResearch"}
+    });
     return modal;
   }
   function buildFullDetailsHtml(row, viewImages){
@@ -917,8 +996,10 @@
       : "";
     var meta =
       viewItem("مرتبط بحالة عادية", !!row.linked_case_id, true)+
+      viewItem("أنشأ السجل", profileLabel(row.created_by), !!row.created_by)+
       viewItem("تاريخ الإنشاء", fmtDate(row.created_at), true)+
-      viewItem("آخر تعديل", fmtDate(row.updated_at), true);
+      viewItem("آخر من عدّل", profileLabel(row.updated_by), !!row.updated_by)+
+      viewItem("تاريخ آخر تعديل", fmtDate(row.updated_at), !!row.updated_at);
     return '<div class="dr-details-actions"><button class="dr-btn" id="drViewEdit">تعديل</button><button class="dr-btn" id="drViewPrint">طباعة PDF</button><button class="dr-btn primary" id="drViewMedical">إضافة خدمة طبية</button></div>'+
       viewSection("البيانات الأساسية", basic)+
       viewSection("الحالة الاجتماعية", social)+
@@ -932,13 +1013,13 @@
         {key:"patient_name",label:"اسم المريض"},{key:"disease_details",label:"تفاصيل المرض"},{key:"treatment_cost",label:"تكلفة العلاج"}
       ], row.chronic_patients)+
       story+
-      '<section class="dr-details-section"><h3>صور البطاقة الشخصية</h3>'+researchImagesViewHtml(viewImages)+'</section>'+
+      '<section class="dr-details-section"><h3>صور البطاقة الشخصية</h3>'+researchImagesViewHtml(viewImages,row)+'</section>'+
       viewSection("معلومات السجل", meta);
   }
   async function openView(id){
     currentMode = "view";
     ensureStyles(); ensureSection();
-    openDetailsModalLoading();
+    openDetailsModalLoading(id);
     var result = await Promise.all([loadOne(id), loadResearchImages(id)]).catch(function(error){
       var body = $("drDetailsBody");
       if(body) body.innerHTML = '<div class="dr-empty">'+esc(describeError(error))+'</div>';
@@ -948,17 +1029,18 @@
     var row = result[0];
     var viewImages = result[1] || {front:null,back:null};
     if(!row) return;
+    await resolveProfileNames([row.created_by,row.updated_by]);
     var title = $("drDetailsTitle");
     if(title) title.textContent = (row.beneficiary_name || "تفاصيل البحث") + " — " + (row.research_code || "");
     var body = $("drDetailsBody");
     if(body) body.innerHTML = buildFullDetailsHtml(row, viewImages);
-    $("drViewEdit").addEventListener("click", function(){ closeDetailedResearchDetails(); openForm(row.id); });
+    $("drViewEdit").addEventListener("click", function(){ leaveDetailedResearchDetails(function(){ openForm(row.id); }); });
     $("drViewPrint").addEventListener("click", function(){
       if(!can("canExportPDF")){ toast("ليس لديك صلاحية تصدير PDF", "warning"); return; }
       var printWindow = openPrintShell();
       if(printWindow) printResearch(row, printWindow, viewImages);
     });
-    $("drViewMedical").addEventListener("click", function(){ closeDetailedResearchDetails(); openMedicalFromResearch(row); });
+    $("drViewMedical").addEventListener("click", function(){ leaveDetailedResearchDetails(function(){ openMedicalFromResearch(row); }); });
   }
   async function printById(id, printWindow){
     try{
@@ -992,6 +1074,77 @@
       toast("تمت أرشفة البحث", "success");
       refreshList();
     }catch(error){ toast(describeError(error), "error", 7000); }
+  }
+
+  var EXPORT_COLUMNS = ["الاسم","الرقم القومي","رقم الموبايل","اسم الزوج/الزوجة","عدد الأولاد","الدخل","المرض","المنطقة"];
+  function detailedIncomeValue(row){
+    var values = [row && row.work_income,row && row.pension_value].filter(function(value){ return value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)); });
+    if(!values.length) return "";
+    return values.reduce(function(total,value){ return total + Number(value); },0);
+  }
+  function exportReferenceRows(rows){
+    return (rows || []).map(function(row){
+      var diseases = (Array.isArray(row.chronic_patients) ? row.chronic_patients : []).map(function(item){
+        return item && (item.disease_details || item.patient_name);
+      }).filter(Boolean).join("؛ ");
+      return [
+        row.beneficiary_name || "",
+        row.national_id || "",
+        row.phone || "",
+        row.spouse_name || "",
+        row.children_count == null ? "" : row.children_count,
+        detailedIncomeValue(row),
+        diseases,
+        regionNameOf(row) || ""
+      ];
+    });
+  }
+  async function allDetailedRowsForExport(query){
+    var out=[],offset=0,batchSize=1000,maxRows=10000;
+    while(out.length<maxRows){
+      var batch=await fetchDetailedRows(query,"*",batchSize,offset);
+      batch=Array.isArray(batch)?batch:[];
+      out=out.concat(batch);
+      if(batch.length<batchSize) break;
+      offset+=batch.length;
+    }
+    return out.slice(0,maxRows);
+  }
+  async function exportDetailedResearchReference(){
+    if(!can("canExtractData") && !can("canExportExcel") && !can("canDetailedSearch")){
+      toast("ليس لديك صلاحية تنزيل الكشف", "warning"); return;
+    }
+    var btn=$("drExportBtn"),format=val("drExportFormat")||"xls",query=val("drSearch");
+    if(btn) btn.disabled=true;
+    try{
+      if(typeof window.showLoader==="function") window.showLoader("جاري تجهيز كشف البحث التفصيلي...");
+      var rows=exportReferenceRows(await allDetailedRowsForExport(query));
+      if(!rows.length){ toast("لا توجد بيانات متاحة للتنزيل", "warning"); return; }
+      var subject=query?"نتائج البحث":"كل الحالات";
+      if(format==="csv"){
+        window.SONA3_EXPORT_MANAGER.exportCSV({
+          headers:EXPORT_COLUMNS,
+          rows:rows,
+          fileName:detailedResearchFileName("الكشف المرجعي",subject,"csv")
+        });
+      }else{
+        window.SONA3_EXPORT_MANAGER.exportExcel({
+          headers:EXPORT_COLUMNS,
+          rows:rows,
+          fileName:detailedResearchFileName("الكشف المرجعي",subject,"xls"),
+          sheetName:"البحث التفصيلي",
+          widths:[180,130,115,180,90,100,240,150],
+          rtl:true,
+          freezeHeader:true,
+          autoFilter:true
+        });
+      }
+      toast("تم تجهيز الكشف بنجاح", "success");
+    }catch(error){ toast(describeError(error),"error",7000); }
+    finally{
+      if(btn) btn.disabled=false;
+      if(typeof window.hideLoader==="function") window.hideLoader();
+    }
   }
 
   function printChecks(values, selected){
@@ -1068,11 +1221,11 @@
       "@media print{.no-print{display:none!important}.dr-print-page{margin:0;width:210mm;min-height:297mm;box-shadow:none}}"
     ].join("\n");
   }
-  function writePrintDocument(printWindow, bodyHtml, autoPrint){
+  function writePrintDocument(printWindow, bodyHtml, autoPrint, documentTitle){
     if(!printWindow || !printWindow.document) return;
     var script = autoPrint ? '<script>(function(){var done=false;function printNow(){if(done)return;done=true;setTimeout(function(){window.focus();window.print();},250)}function waitImages(){var imgs=Array.prototype.slice.call(document.images||[]);if(!imgs.length){printNow();return}var pending=imgs.length;var finish=function(){pending-=1;if(pending<=0)printNow()};imgs.forEach(function(img){if(img.complete){finish();return}img.addEventListener("load",finish,{once:true});img.addEventListener("error",finish,{once:true})});setTimeout(printNow,4500)}function ready(){if(document.fonts&&document.fonts.ready){document.fonts.ready.then(waitImages).catch(waitImages)}else{waitImages()}}if(document.readyState==="complete")ready();else window.addEventListener("load",ready,{once:true})})();<\/script>' : "";
     printWindow.document.open();
-    printWindow.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>بحث حالة تفصيلي</title><style>'+printCss()+'</style></head><body><div class="no-print"><button type="button" onclick="window.print()">طباعة / حفظ PDF</button><span>اترك هذه الصفحة مفتوحة حتى انتهاء تحميل الصور والحفظ.</span></div>'+bodyHtml+script+'</body></html>');
+    printWindow.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(documentTitle || "بحث حالة تفصيلي")+'</title><style>'+printCss()+'</style></head><body><div class="no-print"><button type="button" onclick="window.print()">طباعة / حفظ PDF</button><span>اترك هذه الصفحة مفتوحة حتى انتهاء تحميل الصور والحفظ.</span></div>'+bodyHtml+script+'</body></html>');
     printWindow.document.close();
   }
   function printResearch(row, printWindow, images){
@@ -1108,7 +1261,7 @@
       printSection("6. قصة الأسرة", '<div class="dr-print-story">'+esc(arabicValue(row.family_story, ""))+'</div>')+
       printImagesSection(images)+
       '</div>';
-    writePrintDocument(printWindow, body, true);
+    writePrintDocument(printWindow, body, true, detailedResearchFileName("استمارة",row.beneficiary_name || row.research_code || "الحالة","pdf").replace(/\.pdf$/i,""));
   }
 
   function detailedToMedicalRow(row){
@@ -1193,6 +1346,7 @@
     document.querySelectorAll(".tab-btn").forEach(function(btn){ btn.classList.remove("active"); });
     document.querySelectorAll(".tab-content").forEach(function(tab){ tab.classList.remove("active"); });
     $("detailedResearch").classList.add("active");
+    if(typeof window.updateQuickNav === "function") window.updateQuickNav("detailedResearch");
   }
 
   function openDetailedResearch(){

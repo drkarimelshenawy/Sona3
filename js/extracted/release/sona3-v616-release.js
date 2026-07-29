@@ -4,8 +4,8 @@
   if(window.__SONA3_V616_RELEASE__) return;
   window.__SONA3_V616_RELEASE__ = true;
 
-  var VERSION = "v6.1.9";
-  var BUILD = "v619-20260721-production";
+  var VERSION = "v6.2.0";
+  var BUILD = "v620-20260730-release";
   var STORE_KEY = "sona3.medicalServices.v083";
   var MEDICAL_LOAD_KEY = "sona3.medical.v616.lastLoaded";
   var PRELOAD_PREFIX = "sona3.fullLoad.v616.";
@@ -15,6 +15,7 @@
   var PRIORITIES = ["عادي","مهم","عاجل","طارئ"];
   var ATTACHMENT_TYPES = ["مرفق طبي","تقرير طبي","روشتة","أشعة","تحاليل","عرض سعر","إيصال دفع","بطاقة / إثبات","أخرى"];
   var activeMedicalDetailsId = "";
+  var MEDICAL_DETAILS_LAYER_KEY = "medical-details";
   var medicalShellReady = false;
   var medicalFirstLoadDone = false;
   var currentFormRoute = null;
@@ -38,6 +39,17 @@
   function esc(value){return String(value==null?"":value).replace(/[&<>"']/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch];});}
   function num(value){var n=Number(String(value==null?"":value).replace(/[^\d.-]/g,""));return Number.isFinite(n)?n:0;}
   function money(value){return num(value).toLocaleString("ar-EG");}
+  function hasValue(value){return value!==null&&value!==undefined&&String(value).trim()!=="";}
+  function amountText(value){return hasValue(value)?money(value)+" ج.م":"";}
+  function remainingNullable(row){
+    var candidates=[row&&row.approvedAmount,row&&row.requestedAmount,row&&row.expectedCost],basis=null,found=false;
+    for(var i=0;i<candidates.length;i++){if(hasValue(candidates[i])){basis=num(candidates[i]);found=true;break;}}
+    if(!found)return null;
+    return Math.max(basis-(hasValue(row&&row.paidAmount)?num(row.paidAmount):0),0);
+  }
+  function generatedFileName(parts,extension){
+    return window.SONA3_FILE_NAMES.build(parts,extension||"");
+  }
   function toast(message,type,ms){if(typeof window.showToast==="function")window.showToast(message,type||"info",ms||3000);}
   function permission(key){
     if(window.SONA3_SESSION_MANAGER&&typeof window.SONA3_SESSION_MANAGER.hasPermission==="function")return window.SONA3_SESSION_MANAGER.hasPermission(key);
@@ -63,7 +75,7 @@
     document.querySelectorAll(".tab-content").forEach(function(el){el.classList.remove("active");});
     var page=$(id);if(page)page.classList.add("active");
     document.body.classList.remove("home-view","settings-mode","distribution-mode");
-    if(typeof window.updateQuickNav==="function")window.updateQuickNav(id==="medical"?"medical":"");
+    if(typeof window.updateQuickNav==="function")window.updateQuickNav(id==="medical"||id==="medicalFormPage"?"medical":"");
   }
   function hasUnsavedForm(){return !!(formDirty&&$("medForm")&&$("medicalFormPage")&&$("medicalFormPage").classList.contains("active"));}
   function confirmDiscardChanges(){return !hasUnsavedForm()||window.confirm("هناك تعديلات غير محفوظة. هل تريد مغادرة الاستمارة وفقد هذه التعديلات؟");}
@@ -99,8 +111,7 @@
     }
     if(!medicalShellReady){
       page.innerHTML='<div class="v613-medical-page" id="medicalPage">'+
-        '<section class="v613-medical-title-card"><h2>الخدمات الطبية</h2></section>'+
-        '<section class="v613-medical-stats-shell"><div class="v613-medical-stats" id="v613MedicalStats"></div><div class="v613-export-row"><button type="button" class="v613-export-btn" id="medExportCsvBtn">CSV</button><button type="button" class="v613-export-btn" id="medExportPdfBtn">كشف PDF</button></div></section>'+
+        '<section class="v613-medical-stats-shell v613-medical-summary-card"><div class="v613-medical-summary-title"><h2>الخدمات الطبية</h2></div><div class="v613-medical-stats" id="v613MedicalStats"></div><div class="v613-export-row"><button type="button" class="v613-export-btn" id="medExportCsvBtn">CSV</button><button type="button" class="v613-export-btn" id="medExportPdfBtn">كشف PDF</button></div></section>'+
         '<section class="v613-medical-tools"><div class="v613-search-row"><input class="v613-search-input" id="medSearchInput" placeholder="بحث بالاسم أو الرقم القومي أو رقم الطلب"><button type="button" class="v613-primary-btn v613-search-btn" id="medSearchBtn">بحث</button></div>'+
         '<div class="v613-filter-row"><button type="button" class="v613-filter-toggle" id="medExtraFilterBtn" title="فلاتر إضافية">☷</button><select id="medServiceFilter"><option value="">كل الخدمات</option>'+SERVICE_TYPES.map(function(v){return '<option value="'+esc(v)+'">'+esc(v)+'</option>';}).join("")+'</select><select id="medStatusFilter"><option value="">كل الحالات</option>'+STATUSES.map(function(v){return '<option value="'+esc(v)+'">'+esc(v)+'</option>';}).join("")+'</select></div>'+
         '<div class="v613-extra-filters" id="medExtraFilters"><select id="medRegionFilter"><option value="">كل المناطق</option></select><select id="medNatureFilter"><option value="">كل أنواع المتابعة</option>'+REQUEST_NATURE.map(function(v){return '<option value="'+esc(v)+'">'+esc(v)+'</option>';}).join("")+'</select></div>'+
@@ -170,13 +181,30 @@
   function medicalAttachmentGallery(row,context){
     var records=Array.isArray(row&&row.attachmentRecords)?row.attachmentRecords.filter(Boolean):[];
     if(!records.length)return '<div class="v619-med-attachments-empty">لا توجد مرفقات طبية محفوظة.</div>';
+    var beneficiary=String(row&& (row.beneficiaryName||row.caseName)||"الحالة").trim()||"الحالة";
     return '<div class="v619-med-attachment-gallery '+(context==="form"?"form-gallery":"")+'">'+records.map(function(item,index){
-      var type=attachmentTypeText(item),name=item.name||("مرفق "+(index+1).toLocaleString("ar-EG"));
-      var media=item.url?'<button type="button" class="v619-med-attachment-image" data-med-image="'+esc(item.url)+'" data-sona3-r2-key="'+esc(item.r2Key||"")+'"><img src="'+esc(item.url)+'" alt="'+esc(type)+'" loading="lazy" decoding="async"></button>':'<div class="v619-med-attachment-unavailable">'+(item.signedUnavailable?'الصورة غير متاحة مؤقتًا':'لا تتوفر معاينة')+'</div>';
+      var type=attachmentTypeText(item),name=item.name||("مرفق "+(index+1).toLocaleString("ar-EG")),downloadName=beneficiary+" - "+type;
+      var media=item.url?'<button type="button" class="v619-med-attachment-image" data-med-image="'+esc(item.url)+'" data-med-download-url="'+esc(item.originalUrl||item.url)+'" data-med-download-name="'+esc(downloadName)+'" data-med-download-mime="'+esc(item.mimeType||"")+'" data-sona3-r2-key="'+esc(item.r2Key||"")+'"><img src="'+esc(item.url)+'" alt="'+esc(type)+'" loading="lazy" decoding="async"></button>':'<div class="v619-med-attachment-unavailable">'+(item.signedUnavailable?'الصورة غير متاحة مؤقتًا':'لا تتوفر معاينة')+'</div>';
       return '<figure class="v619-med-attachment-card">'+media+'<figcaption><span>'+esc(type)+'</span><small>'+esc(name)+'</small></figcaption></figure>';
     }).join("")+'</div>';
   }
   function detailSection(number,title,body){return body?'<section class="v619-med-detail-section"><h4><span>'+esc(number)+'</span>'+esc(title)+'</h4><div class="v619-med-detail-grid">'+body+'</div></section>':"";}
+  function medicalLayerCanCloseOnEscape(){
+    var lightbox=$("imgLightbox");
+    return !(lightbox&&lightbox.classList.contains("open"));
+  }
+  function hideMedicalDetails(){
+    var modal=$("v619MedicalDetailsModal");
+    if(modal){modal.classList.remove("open");modal.setAttribute("aria-hidden","true");document.body.classList.remove("v619-med-modal-open");}
+    activeMedicalDetailsId="";
+  }
+  function closeMedicalDetails(options){
+    options=options||{};
+    window.SONA3_LAYER_HISTORY.close(MEDICAL_DETAILS_LAYER_KEY,{
+      reason:options.reason||"close-button",
+      afterClose:options.afterClose
+    });
+  }
   function ensureMedicalDetailsModal(){
     var modal=$("v619MedicalDetailsModal");if(modal)return modal;
     modal=document.createElement("div");modal.id="v619MedicalDetailsModal";modal.className="v619-med-details-modal";modal.setAttribute("aria-hidden","true");
@@ -184,27 +212,42 @@
     document.body.appendChild(modal);
     modal.addEventListener("click",function(event){
       if(event.target===modal||event.target.closest("[data-med-modal-close]")){closeMedicalDetails();return;}
-      var image=event.target.closest("[data-med-image]");if(image){var src=image.getAttribute("data-med-image");if(src&&typeof window.openLightbox==="function")window.openLightbox(src);return;}
-      if(event.target.closest("[data-med-modal-edit]")){var id=activeMedicalDetailsId;closeMedicalDetails();if(id)navigate("medicalForm",{mode:"edit",id:id});return;}
+      var image=event.target.closest("[data-med-image]");if(image){
+        var src=image.getAttribute("data-med-image");
+        if(src&&window.SONA3_IMAGE_VIEWER)window.SONA3_IMAGE_VIEWER.open(image);
+        return;
+      }
+      if(event.target.closest("[data-med-modal-edit]")){
+        var id=activeMedicalDetailsId;
+        closeMedicalDetails({afterClose:function(){if(id)navigate("medicalForm",{mode:"edit",id:id});}});return;
+      }
       if(event.target.closest("[data-med-modal-pdf]")){var row=currentRows().find(function(x){return String(x.id)===String(activeMedicalDetailsId);});if(row)printMedicalCase(row);}
     });
-    if(!document.documentElement.dataset.v619MedicalEscapeBound){document.documentElement.dataset.v619MedicalEscapeBound="1";document.addEventListener("keydown",function(event){if(event.key==="Escape")closeMedicalDetails();});}
     return modal;
   }
-  function closeMedicalDetails(){var modal=$("v619MedicalDetailsModal");if(modal){modal.classList.remove("open");modal.setAttribute("aria-hidden","true");document.body.classList.remove("v619-med-modal-open");}activeMedicalDetailsId="";}
+  function medicalAuditName(row,key){var name=row&&row[key+"ByName"],id=row&&row[key+"By"];return name||(id?"اسم المستخدم غير متاح":"");}
   function openMedicalDetails(row){
     var modal=ensureMedicalDetailsModal(),id=String(row.id||row.medicalId||"");activeMedicalDetailsId=id;
     $("v619MedicalDetailsName").textContent=row.beneficiaryName||row.caseName||"بدون اسم";
     $("v619MedicalDetailsMeta").textContent=[row.medicalId||id,row.status,row.region].filter(Boolean).join(" • ");
     var services=(row.serviceTypes||[]).concat(row.otherService?[row.otherService]:[]).join("، ");
-    var request=detailField("رقم الطلب",row.medicalId||id)+detailField("حالة الطلب",row.status)+detailField("مصدر الطلب",row.source)+detailField("المنطقة",row.region)+detailField("تاريخ الإنشاء",fmtDate(row.createdAt));
+    var request=detailField("رقم الطلب",row.medicalId||id)+detailField("حالة الطلب",row.status)+detailField("مصدر الطلب",row.source)+detailField("المنطقة",row.region);
     var beneficiary=detailField("اسم متلقي الخدمة",row.beneficiaryName,true)+detailField("الحالة المرتبطة",row.caseName||"طلب مستقل")+detailField("صلة المستفيد",row.relation)+detailField("الرقم القومي",row.nationalId)+detailField("السن",row.age)+detailField("النوع",row.gender)+detailField("الهاتف",row.phone)+detailField("العنوان",row.address,true);
     var medical=detailField("نوع الخدمة",services,true)+detailField("التشخيص",row.diagnosis,true)+detailField("التخصص",row.specialty)+detailField("الجهة الطبية",row.providerName)+detailField("الأولوية",row.priority)+detailField("نوع المتابعة",row.requestNature);
-    var finance=detailField("التكلفة المتوقعة",money(row.expectedCost)+" ج.م")+detailField("المبلغ المطلوب",money(row.requestedAmount)+" ج.م")+detailField("المبلغ المعتمد",money(row.approvedAmount)+" ج.م")+detailField("المدفوع",money(row.paidAmount)+" ج.م")+detailField("المتبقي",money(remaining(row))+" ج.م");
-    var notes=detailField("آخر تحديث",fmtDate(row.updatedAt))+detailField("الملاحظات",row.notes,true);
-    $("v619MedicalDetailsBody").innerHTML=detailSection("١","بيانات الطلب",request)+detailSection("٢","بيانات متلقي الخدمة",beneficiary)+detailSection("٣","الخدمة والحالة الطبية",medical)+detailSection("٤","البيانات المالية",finance)+detailSection("٥","المتابعة والملاحظات",notes)+'<section class="v619-med-detail-section attachments"><h4><span>٦</span>المرفقات الطبية <em>'+medicalAttachmentCount(row).toLocaleString("ar-EG")+'</em></h4>'+medicalAttachmentGallery(row,"details")+'</section>';
+    var finance=detailField("التكلفة المتوقعة",amountText(row.expectedCost))+detailField("المبلغ المطلوب",amountText(row.requestedAmount))+detailField("المبلغ المعتمد",amountText(row.approvedAmount))+detailField("المدفوع",amountText(row.paidAmount))+detailField("المتبقي",amountText(remainingNullable(row)));
+    var notes=detailField("الملاحظات",row.notes,true);
+    var audit=detailField("أنشأ السجل",medicalAuditName(row,"created"))+detailField("تاريخ الإنشاء",row.createdAt?fmtDate(row.createdAt):"")+detailField("آخر من عدّل",medicalAuditName(row,"updated"))+detailField("تاريخ آخر تعديل",row.updatedAt?fmtDate(row.updatedAt):"");
+    $("v619MedicalDetailsBody").innerHTML=detailSection("١","بيانات الطلب",request)+detailSection("٢","بيانات متلقي الخدمة",beneficiary)+detailSection("٣","الخدمة والحالة الطبية",medical)+detailSection("٤","البيانات المالية",finance)+detailSection("٥","المتابعة والملاحظات",notes)+detailSection("٦","معلومات السجل",audit)+'<section class="v619-med-detail-section attachments"><h4><span>٧</span>المرفقات الطبية <em>'+medicalAttachmentCount(row).toLocaleString("ar-EG")+'</em></h4>'+medicalAttachmentGallery(row,"details")+'</section>';
     var edit=modal.querySelector("[data-med-modal-edit]");if(edit)edit.disabled=!(permission("canEditMedical")||permission("canApproveMedical"));
     modal.classList.add("open");modal.setAttribute("aria-hidden","false");document.body.classList.add("v619-med-modal-open");
+    window.SONA3_LAYER_HISTORY.open({
+      key:MEDICAL_DETAILS_LAYER_KEY,
+      id:id,
+      onClose:hideMedicalDetails,
+      closeOnEscape:true,
+      canCloseOnEscape:medicalLayerCanCloseOnEscape,
+      state:{sona3:true,tab:"medical"}
+    });
   }
   function cardHtml(row){
     var id=String(row.id||row.medicalId||""),cls=statusClass(row.status),tags=(row.serviceTypes||[]).concat(row.otherService?[row.otherService]:[]),attachments=medicalAttachmentCount(row);
@@ -321,7 +364,7 @@
       '<section class="v613-form-section"><h3>بيانات الطلب الأساسية</h3><div class="v613-form-grid"><label>رقم الطلب الطبي<input id="medMedicalIdView" value="'+esc(row.medicalId||row.id||"يتولد تلقائيًا عند الحفظ")+'" readonly></label><label>المنطقة<select id="medRegion">'+knownRegions(row.region||"")+'</select></label><label class="full">العنوان التفصيلي<textarea id="medAddress">'+esc(row.address||"")+'</textarea></label><label class="full">مصدر الطلب<input id="medSource" value="'+esc(row.source||"")+'" placeholder="لجنة / متطوع / اتصال / أخرى"></label></div></section>'+
       '<section class="v613-form-section"><h3>بيانات متلقي الخدمة</h3><div class="v613-form-grid"><label>اسم متلقي الخدمة<input id="medBeneficiaryName" value="'+esc(row.beneficiaryName||"")+'" required></label><label>صلته بالحالة<select id="medRelation">'+options(["نفس الشخص","زوجة","زوج","ابن","ابنة","أب","أم","أخ","أخت","أخرى"],row.relation||"","اختر")+'</select></label><label>الرقم القومي للمريض<input id="medNationalId" inputmode="numeric" maxlength="14" value="'+esc(row.nationalId||"")+'"></label><label>السن (محسوب تلقائيًا)<input id="medAge" type="number" value="'+esc(row.age||"")+'" readonly></label><label>هاتف للتواصل<input id="medPhone" inputmode="tel" value="'+esc(row.phone||"")+'"></label><label>النوع<select id="medGender">'+options(["ذكر","أنثى"],row.gender||"","اختر")+'</select></label></div></section>'+
       '<section class="v613-form-section"><h3>بيانات الخدمة الطبية</h3><div class="v613-form-grid"><label class="full">نوع الخدمة<div class="v613-checkboxes">'+checks(SERVICE_TYPES,row.serviceTypes||[])+'</div></label><label class="full" id="medOtherWrap" style="display:none">نوع خدمة أخرى<input id="medOtherService" value="'+esc(row.otherService||"")+'"></label><label>طبيعة الطلب<select id="medRequestNature">'+options(REQUEST_NATURE,row.requestNature||"تنفيذ مرة واحدة")+'</select></label>'+(!editing?'<label>حالة الطلب<select id="medStatus">'+options(STATUSES,row.status||"جديد")+'</select></label>':'')+'<label class="full">التشخيص / وصف الحالة<textarea id="medDiagnosis">'+esc(row.diagnosis||"")+'</textarea></label><label>التخصص الطبي<input id="medSpecialty" value="'+esc(row.specialty||"")+'"></label><label>الأولوية<select id="medPriority">'+options(PRIORITIES,row.priority||"عادي")+'</select></label><label>الجهة الطبية<input id="medProviderName" value="'+esc(row.providerName||"")+'"></label></div></section>'+
-      '<section class="v613-form-section"><h3>الاعتماد المالي</h3><div class="v613-form-grid"><label>التكلفة المتوقعة<input id="medExpectedCost" inputmode="decimal" value="'+esc(row.expectedCost||"")+'"></label><label>المبلغ المطلوب<input id="medRequestedAmount" inputmode="decimal" value="'+esc(row.requestedAmount||"")+'"></label><label>المبلغ المعتمد<input id="medApprovedAmount" inputmode="decimal" value="'+esc(row.approvedAmount||"")+'"></label><label>المبلغ المدفوع<input id="medPaidAmount" inputmode="decimal" value="'+esc(row.paidAmount||"")+'"></label></div></section>'+
+      '<section class="v613-form-section"><h3>الاعتماد المالي</h3><div class="v613-form-grid"><label>التكلفة المتوقعة<input id="medExpectedCost" inputmode="decimal" value="'+esc(row.expectedCost==null?"":row.expectedCost)+'"></label><label>المبلغ المطلوب<input id="medRequestedAmount" inputmode="decimal" value="'+esc(row.requestedAmount==null?"":row.requestedAmount)+'"></label><label>المبلغ المعتمد<input id="medApprovedAmount" inputmode="decimal" value="'+esc(row.approvedAmount==null?"":row.approvedAmount)+'"></label><label>المبلغ المدفوع<input id="medPaidAmount" inputmode="decimal" value="'+esc(row.paidAmount==null?"":row.paidAmount)+'"></label></div></section>'+
       '<section class="v613-form-section v619-med-attachments-form"><h3>المرفقات الطبية</h3><p class="v619-med-attachments-help">يمكن إضافة أي عدد من الصور. نوع المرفق اختياري ويبدأ افتراضيًا باسم «مرفق طبي».</p><div class="v619-med-upload-actions"><button type="button" id="medChooseGallery">اختيار من المعرض</button><button type="button" id="medOpenCamera">تصوير بالكاميرا</button><input id="medAttachmentFile" type="file" accept="image/*" multiple hidden><input id="medAttachmentCamera" type="file" accept="image/*" capture="environment" hidden></div><div class="v615-upload-progress" id="medUploadProgress" hidden><div><span id="medUploadProgressText">جاري رفع الصور...</span><b id="medUploadProgressValue">0%</b></div><progress id="medUploadProgressBar" max="100" value="0"></progress></div><div class="v613-file-preview v619-med-pending-gallery" id="medFilePreview"></div>'+(existing?'<div class="v619-med-existing-block"><strong>المرفقات المحفوظة</strong><div class="v619-med-attachment-gallery form-gallery">'+existing+'</div></div>':'')+'<div class="v613-form-grid"><label class="full">ملاحظات<textarea id="medNotes">'+esc(row.notes||"")+'</textarea></label></div></section>'+
       '<div class="v613-form-actions"><button type="button" class="v613-save-btn" id="medSaveBtn">حفظ</button><button type="button" class="v613-cancel-btn" id="medCancelStandalone">إلغاء</button></div></form></div>';
   }
@@ -409,7 +452,7 @@
     form.addEventListener("submit",function(event){event.preventDefault();event.stopPropagation();});
     form.addEventListener("input",function(){formDirty=true;saveDraftSoon();});form.addEventListener("change",function(){formDirty=true;saveDraftSoon();});
     form.addEventListener("change",function(event){var type=event.target.closest("[data-pending-type]");if(type){updatePendingAttachmentType(type.getAttribute("data-pending-type"),type.value);return;}formDirty=true;saveDraftSoon();});
-    form.addEventListener("click",function(event){var editExisting=event.target.closest("[data-edit-existing]");if(editExisting){event.preventDefault();editExistingAttachment(row,editExisting.getAttribute("data-edit-existing"),editExisting.closest("[data-existing-attachment]"));return;}var image=event.target.closest("[data-med-image]");if(image){event.preventDefault();var src=image.getAttribute("data-med-image");if(src&&typeof window.openLightbox==="function")window.openLightbox(src);return;}var editPending=event.target.closest("[data-edit-pending]");if(editPending){editPendingFile(editPending.getAttribute("data-edit-pending"));return;}var pending=event.target.closest("[data-remove-pending]");if(pending){removePendingFile(pending.getAttribute("data-remove-pending"));return;}var remove=event.target.closest("[data-remove-attachment]");if(remove){var reason=window.prompt("سبب حذف أو أرشفة المرفق (إلزامي، حتى 500 حرف):","");if(reason===null)return;reason=String(reason).trim();if(!reason){toast("سبب الحذف أو الأرشفة مطلوب","warning",4200);return;}if(reason.length>500){toast("سبب الحذف أو الأرشفة يجب ألا يتجاوز 500 حرف","warning",4200);return;}if(!window.confirm("سيُرسل طلب الأرشفة مع سبب موثق. هل تريد المتابعة؟"))return;if(!markAttachmentForRemoval(remove.getAttribute("data-remove-attachment"),reason)){toast("تعذر تجهيز طلب أرشفة المرفق","error",4200);return;}var item=remove.closest("[data-existing-attachment]");if(item)item.remove();}});
+    form.addEventListener("click",function(event){var editExisting=event.target.closest("[data-edit-existing]");if(editExisting){event.preventDefault();editExistingAttachment(row,editExisting.getAttribute("data-edit-existing"),editExisting.closest("[data-existing-attachment]"));return;}var image=event.target.closest("[data-med-image]");if(image){event.preventDefault();var src=image.getAttribute("data-med-image");if(src&&window.SONA3_IMAGE_VIEWER)window.SONA3_IMAGE_VIEWER.open(image);return;}var editPending=event.target.closest("[data-edit-pending]");if(editPending){editPendingFile(editPending.getAttribute("data-edit-pending"));return;}var pending=event.target.closest("[data-remove-pending]");if(pending){removePendingFile(pending.getAttribute("data-remove-pending"));return;}var remove=event.target.closest("[data-remove-attachment]");if(remove){var reason=window.prompt("سبب حذف أو أرشفة المرفق (إلزامي، حتى 500 حرف):","");if(reason===null)return;reason=String(reason).trim();if(!reason){toast("سبب الحذف أو الأرشفة مطلوب","warning",4200);return;}if(reason.length>500){toast("سبب الحذف أو الأرشفة يجب ألا يتجاوز 500 حرف","warning",4200);return;}if(!window.confirm("سيُرسل طلب الأرشفة مع سبب موثق. هل تريد المتابعة؟"))return;if(!markAttachmentForRemoval(remove.getAttribute("data-remove-attachment"),reason)){toast("تعذر تجهيز طلب أرشفة المرفق","error",4200);return;}var item=remove.closest("[data-existing-attachment]");if(item)item.remove();}});
     if(!formVisibilityHandlerBound){document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden")saveDraftNow();});formVisibilityHandlerBound=true;}
     function cancel(){if(!confirmDiscardChanges())return;navigationBypass=true;clearDraft(mode,row&&row.id);clearPendingFiles(mode,row&&row.id);clearRemovedAttachments(mode,row&&row.id);formDirty=false;currentFormRoute=null;window.__SONA3_MEDICAL_FORM_ACTIVE__=null;navigate("medical",{});navigationBypass=false;}
     $("medCancelStandalone").addEventListener("click",cancel);$("medFormBackBtn").addEventListener("click",cancel);
@@ -432,11 +475,13 @@
   }
 
   /* ---------------- CSV and print ---------------- */
-  function csvCell(value){return '"'+String(value==null?"":value).replace(/"/g,'""')+'"';}
   function exportMedicalCsv(){
     var rows=filteredMedicalRows(),heads=["رقم الطلب","متلقي الخدمة","الحالة المرتبطة","الرقم القومي","الهاتف","المنطقة","الخدمات","الحالة","التشخيص","التكلفة","المعتمد","المدفوع","المتبقي"];
-    var lines=[heads.map(csvCell).join(",")].concat(rows.map(function(x){return [x.medicalId||x.id,x.beneficiaryName,x.caseName,x.nationalId,x.phone,x.region,(x.serviceTypes||[]).join(" | "),x.status,x.diagnosis,x.expectedCost,x.approvedAmount,x.paidAmount,remaining(x)].map(csvCell).join(",");}));
-    var blob=new Blob(["\ufeff"+lines.join("\n")],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="medical-services-"+new Date().toISOString().slice(0,10)+".csv";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);
+    window.SONA3_EXPORT_MANAGER.exportCSV({
+      headers:heads,
+      rows:rows.map(function(x){return [x.medicalId||x.id,x.beneficiaryName,x.caseName,x.nationalId,x.phone,x.region,(x.serviceTypes||[]).join(" | "),x.status,x.diagnosis,x.expectedCost,x.approvedAmount,x.paidAmount,remaining(x)];}),
+      fileName:generatedFileName(["الخدمات الطبية","كشف الخدمات الطبية"],"csv")
+    });
   }
   function printField(label,value,wide){return '<div class="v613-print-field '+(wide?"wide":"")+'"><small>'+esc(label)+'</small><strong>'+esc(value==null||value===""?"غير محدد":value)+'</strong></div>';}
   function printSection(title,body){return '<section class="v613-print-section"><h2>'+esc(title)+'</h2><div class="v613-print-grid">'+body+'</div></section>';}
@@ -454,31 +499,85 @@
     var header='<header class="v613-print-header"><h1>'+esc(title)+'</h1>'+(caseNameText?'<div class="case-name">'+esc(caseNameText)+'</div>':"")+'<div class="v613-print-meta">تاريخ الطباعة: '+esc(new Date().toLocaleString("ar-EG"))+'</div></header>';
     root.innerHTML=options.fullMarkup?body:header+body;document.body.appendChild(root);
     if(document.fonts&&document.fonts.ready)await Promise.race([document.fonts.ready,new Promise(function(resolve){setTimeout(resolve,2500);})]);await waitPrintImages(root);await new Promise(function(resolve){requestAnimationFrame(function(){requestAnimationFrame(resolve);});});if(options.fitMedicalSummary)fitMedicalSummaryPage(root);
-    var removed=false;var cleanup=function(delay){if(removed)return;removed=true;setTimeout(function(){if(root.parentNode)root.remove();},delay||2500);window.removeEventListener("afterprint",afterPrint);};var afterPrint=function(){cleanup(15000);};window.addEventListener("afterprint",afterPrint,{once:true});setTimeout(function(){if(root.parentNode)window.print();},100);setTimeout(function(){cleanup(0);},120000);
+    var previousTitle=document.title,titleChanged=false;if(options.fileName){document.title=String(options.fileName).replace(/\.pdf$/i,"");titleChanged=true;}
+    var removed=false;var cleanup=function(delay){if(removed)return;removed=true;if(titleChanged)document.title=previousTitle;setTimeout(function(){if(root.parentNode)root.remove();},delay||2500);window.removeEventListener("afterprint",afterPrint);};var afterPrint=function(){cleanup(15000);};window.addEventListener("afterprint",afterPrint,{once:true});setTimeout(function(){if(root.parentNode)window.print();},100);setTimeout(function(){cleanup(0);},120000);
   }
   function medicalPrintIcon(name){
     var paths={request:'<rect x="5" y="4" width="14" height="17" rx="2"></rect><path d="M9 4.5V3h6v1.5"></path><path d="M9 9h6M9 13h6M9 17h4"></path>',user:'<circle cx="12" cy="8" r="3.5"></circle><path d="M5 21c.7-4.2 3-6.3 7-6.3s6.3 2.1 7 6.3"></path>',medical:'<path d="M20.5 9.3c0 5.2-8.5 10.2-8.5 10.2S3.5 14.5 3.5 9.3A4.3 4.3 0 0 1 12 8a4.3 4.3 0 0 1 8.5 1.3Z"></path><path d="M8 11h2l1.2-2.5 1.6 5 1.2-2.5h2"></path>',finance:'<rect x="3" y="6" width="18" height="13" rx="2"></rect><path d="M3 10h18M16 14h2"></path>',note:'<path d="M6 3h9l3 3v15H6z"></path><path d="M14 3v4h4M9 11h6M9 15h6"></path>',attachment:'<path d="M8.5 12.5 14 7a3 3 0 1 1 4.2 4.2l-7 7a5 5 0 0 1-7.1-7.1l7.4-7.4"></path>',id:'<rect x="3" y="5" width="18" height="14" rx="2"></rect><circle cx="8" cy="11" r="2"></circle><path d="M5.5 16c.5-1.8 1.3-2.7 2.5-2.7s2 .9 2.5 2.7M13 10h5M13 14h4"></path>',phone:'<path d="M7.2 3.8 10 7 8.3 9.2c1.3 2.7 3.1 4.5 5.8 5.8l2.2-1.7 3.2 2.8c.4.4.5 1 .2 1.5-.8 1.4-2.2 2.2-3.8 2.2C9.4 19.8 4.2 14.6 4.2 8.1c0-1.6.8-3 2.2-3.8.5-.3 1.1-.2 1.5.2Z"></path>',age:'<rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M8 3v4M16 3v4M4 9h16M8 13h2M14 13h2M8 17h2"></path>',relation:'<circle cx="8" cy="8" r="3"></circle><circle cx="16" cy="9" r="2.5"></circle><path d="M3 20c.5-4 2.2-6 5-6s4.5 2 5 6M13 15c1-.8 2.1-1.2 3.3-1.2 2.5 0 4 1.7 4.5 5.2"></path>',location:'<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"></path><circle cx="12" cy="10" r="2.5"></circle>',service:'<path d="M9 3v4M15 3v4M7 5h10v5a5 5 0 0 1-10 0Z"></path><path d="M12 15v2a4 4 0 0 0 8 0v-2"></path><circle cx="20" cy="13" r="2"></circle>',specialty:'<circle cx="12" cy="7" r="3"></circle><path d="M5 20c.7-4.5 3-6.7 7-6.7s6.3 2.2 7 6.7"></path><path d="M12 13.5v6M9 16.5h6"></path>',hospital:'<path d="M5 21V5h14v16M9 21v-4h6v4M9 9h6M12 6v6M8 13h2M14 13h2"></path>',diagnosis:'<path d="M6 3h9l3 3v15H6z"></path><path d="M14 3v4h4M9 12h2l1-2 1.5 4 1-2H17"></path>',priority:'<path d="M5 21V4"></path><path d="M5 5h11l-2 4 2 4H5"></path>',followup:'<path d="M20 7v5h-5"></path><path d="M18.5 16a8 8 0 1 1 .8-8.8L20 12"></path>',name:'<circle cx="12" cy="8" r="3.5"></circle><path d="M5 21c.7-4.2 3-6.3 7-6.3s6.3 2.1 7 6.3"></path>'};var body=paths[name]||paths.request;return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+body+'</svg>';
   }
   function printMedicalCase(row){
-    var records=(row.attachmentRecords||[]).filter(function(item){return item&&item.url;}),totalPages=1+Math.ceil(records.length/4);
-    var services=(row.serviceTypes||[]).concat(row.otherService?[row.otherService]:[]).join("، ")||"غير محدد";
+    row=row||{};
+    var records=(row.attachmentRecords||[]).filter(function(item){return item&&item.url;});
+    var attachmentCount=medicalAttachmentCount(row);
+    var totalPages=1+Math.ceil(records.length/4);
+    var services=(row.serviceTypes||[]).concat(row.otherService?[row.otherService]:[]).filter(Boolean).join("، ")||"غير محدد";
+    var requestCode=row.medicalId||row.id||"";
+    var linked=row.requestMode==="linked"||row.linkedCaseId||row.linkedLegacyCaseId||row.linkedResearchId||row.linkedCaseKey;
+    var linkedLookupKey=row.linkedCaseKey||(row.linkedResearchId?"DRSEARCH:"+row.linkedResearchId:"")||row.linkedLegacyCaseId||row.linkedCaseId||"";
+    var linkedRecord=linked?findCase(linkedLookupKey):null;
+    var linkedName=caseName(linkedRecord)||row.caseName||row.beneficiaryName||"";
+    var linkedNational=caseNational(linkedRecord)||row.linkedNationalId||row.nationalId||"";
+    var linkedCode=(linkedRecord&&(isDetailedCase(linkedRecord)?linkedRecord.researchCode:caseKey(linkedRecord)))||row.linkedResearchCode||row.linkedLegacyCaseId||row.caseId||row.linkedCaseKey||"";
+    var sourceText=row.source||"";
+    var printDate=new Date().toLocaleString("ar-EG");
     function clean(value){return value==null?"":String(value).trim();}
-    function identityCell(label,value,icon,primary){value=clean(value);if(!value)return "";return '<div class="'+(primary?'primary':'')+'"><small>'+(icon?medicalPrintIcon(icon):'')+'<span>'+esc(label)+'</span></small><strong>'+esc(value)+'</strong></div>';}
-    var identity='<div class="v619-med-print-identity">'+identityCell("اسم المستفيد",row.beneficiaryName||row.caseName,"name",true)+identityCell("رقم الهوية",row.nationalId,"id")+identityCell("رمز الطلب",row.medicalId||row.id,"request")+identityCell("تاريخ الطباعة",new Date().toLocaleDateString("ar-EG"),"age")+'</div>';
-    function cell(label,value,size,badge,icon,extra){value=clean(value);if(!value)return "";return '<div class="v619-med-print-cell '+(size||'')+' '+(badge?'badge ':'')+(extra||'')+'"><small>'+(icon?medicalPrintIcon(icon):'')+'<span>'+esc(label)+'</span></small><strong>'+esc(value)+'</strong></div>';}
-    function section(number,title,icon,body){if(!body)return "";return '<section class="v619-med-print-section section-'+esc(icon)+'"><h2><span class="number">'+esc(number)+'</span><span class="icon">'+medicalPrintIcon(icon)+'</span><span>'+esc(title)+'</span></h2><div class="v619-med-print-grid">'+body+'</div></section>';}
-    var request=cell("رقم الطلب",row.medicalId||row.id,"half",false,"request","key-value")+cell("حالة الطلب",row.status,"half",true,"followup","key-value")+cell("مصدر الطلب",row.source,"half",false,"note")+cell("المنطقة",row.region,"half",false,"location");
-    var beneficiary=cell("الاسم الكامل",row.beneficiaryName||row.caseName,"wide",false,"name","primary-value")+cell("الحالة المرتبطة",row.caseName,"half")+cell("رقم الهوية",row.nationalId,"half",false,"id","key-value")+cell("صلة القرابة",row.relation,"half",false,"relation")+cell("الهاتف",row.phone,"half",false,"phone","key-value")+cell("العمر",row.age,"quarter",false,"age","key-value")+cell("النوع",row.gender,"quarter")+cell("العنوان",row.address,"wide",false,"location","long-value");
-    var medical=cell("نوع الخدمة",services,"half",false,"service","primary-value")+cell("التخصص",row.specialty,"half",false,"specialty")+cell("الجهة الطبية",row.providerName,"half",false,"hospital")+cell("نوع المتابعة",row.requestNature,"quarter",false,"followup")+cell("درجة الأولوية",row.priority,"quarter",true,"priority")+cell("التشخيص",row.diagnosis,"wide",false,"diagnosis","long-value diagnosis");
-    var finance=cell("التكلفة المتوقعة",money(row.expectedCost)+" ج.م","quarter")+cell("المبلغ المطلوب",money(row.requestedAmount)+" ج.م","quarter")+cell("المبلغ المعتمد",money(row.approvedAmount)+" ج.م","quarter",false,"","key-value")+cell("المدفوع",money(row.paidAmount)+" ج.م","quarter")+cell("المتبقي",money(remaining(row))+" ج.م","quarter",false,"","key-value");
-    var summary=identity+section("١","بيانات الطلب","request",request)+section("٢","بيانات متلقي الخدمة","user",beneficiary)+section("٣","الخدمة والحالة الطبية","medical",medical)+section("٤","البيانات المالية","finance",finance)+'<section class="v619-med-print-bottom"><div><h3>'+medicalPrintIcon("note")+'<span>ملاحظات</span></h3><p>'+esc(row.notes||"لا توجد ملاحظات.")+'</p></div><div><h3>'+medicalPrintIcon("attachment")+'<span>المرفقات</span></h3><p>'+(records.length?records.length.toLocaleString("ar-EG")+' مرفق طبي':'لا توجد مرفقات.')+'</p></div></section>';
-    var header='<header class="v619-med-print-header"><div class="brand"><span class="mark">ص</span><div><strong>صُنّاع الحياة</strong><small>إدارة الحالات والخدمات الطبية</small></div></div><h1>استمارة طلب خدمة طبية</h1></header>';
-    var firstFooter='<footer class="v619-med-print-footer"><span>تم إنشاء الاستمارة إلكترونيًا من منظومة صُنّاع الحياة</span><span>صفحة ١ من '+totalPages.toLocaleString("ar-EG")+'</span></footer>';
-    var attachmentPages="";for(var pageIndex=0;pageIndex<Math.ceil(records.length/4);pageIndex++){var pageRecords=records.slice(pageIndex*4,pageIndex*4+4),pageNumber=pageIndex+2;var images=pageRecords.map(function(item,localIndex){var absoluteIndex=pageIndex*4+localIndex;return '<figure class="v619-med-print-attachment"><img src="'+esc(item.url)+'" alt="'+esc(attachmentTypeText(item))+'"><figcaption><strong>'+esc(attachmentTypeText(item))+'</strong><span>المرفق '+(absoluteIndex+1).toLocaleString("ar-EG")+(item.name?' — '+esc(item.name):'')+'</span></figcaption></figure>';}).join("");attachmentPages+='<section class="v619-med-print-attachments-root"><header><div><h2>'+medicalPrintIcon("attachment")+'<span>المرفقات الطبية</span></h2><p>'+esc(row.beneficiaryName||row.caseName||"")+' — '+esc(row.medicalId||row.id||"")+'</p></div><span>عدد المرفقات: '+records.length.toLocaleString("ar-EG")+'</span></header><div class="v619-med-print-attachments-grid">'+images+'</div><footer><span>صفحة '+pageNumber.toLocaleString("ar-EG")+' من '+totalPages.toLocaleString("ar-EG")+'</span><span>المرفقات '+(pageIndex*4+1).toLocaleString("ar-EG")+'–'+(pageIndex*4+pageRecords.length).toLocaleString("ar-EG")+'</span></footer></section>';}
-    var body='<section class="v616-print-summary-page'+(records.length?' has-attachments':'')+'"><div class="v616-print-summary-scale">'+header+summary+firstFooter+'</div></section>'+attachmentPages;
-    return showPrint("","",body,{fullMarkup:true,fitMedicalSummary:true});
+    function summaryCell(label,value,icon,primary){
+      return '<div class="v620-med-summary-cell '+(primary?'primary':'')+'"><small>'+(icon?medicalPrintIcon(icon):'')+'<span>'+esc(label)+'</span></small><strong>'+esc(clean(value))+'</strong></div>';
+    }
+    function field(label,value,icon,classes,badge){
+      var valueText=clean(value);
+      return '<div class="v620-med-field '+(classes||'')+'"><small>'+(icon?medicalPrintIcon(icon):'')+'<span>'+esc(label)+'</span></small><strong class="'+(badge?'v620-med-value-badge':'')+'">'+esc(valueText)+'</strong></div>';
+    }
+    function financeField(label,value){
+      return '<div class="v620-med-finance-field"><small>'+esc(label)+'</small><strong>'+esc(amountText(value))+'</strong></div>';
+    }
+    var header='<header class="v620-med-print-header">'+
+      '<div class="v620-med-brand"><strong>صُنّاع الحياة</strong><small>إدارة الحالات والخدمات الطبية</small></div>'+
+      '<div class="v620-med-title-block"><h1>استمارة خدمة طبية</h1><div class="v620-med-request-line"><span>رمز الطلب:</span><b>'+esc(requestCode)+'</b><span class="v620-med-status-icon">'+medicalPrintIcon("followup")+'</span><strong class="v620-med-status">'+esc(row.status||"جديد")+'</strong></div></div>'+
+      '<div class="v620-med-print-date"><span>تاريخ الطباعة</span><b>'+esc(printDate)+'</b></div>'+
+      '</header>';
+    var summary='<section class="v620-med-summary-card"><div class="v620-med-summary-grid">'+
+      summaryCell("اسم المستفيد",row.beneficiaryName||row.caseName,"name",true)+
+      summaryCell("السن",row.age,"age")+
+      summaryCell("الرقم القومي",row.nationalId,"id")+
+      summaryCell("المنطقة",row.region,"location")+
+      (linked?summaryCell("بحث الحالة باسم",linkedName,"user",true)+summaryCell("الرقم القومي",linkedNational,"id")+summaryCell("كود البحث",linkedCode,"request")+summaryCell("صلة المستفيد",row.relation,"relation"):"")+
+      '</div></section>';
+    var medical='<section class="v620-med-section"><h2>'+medicalPrintIcon("medical")+'<span>تفاصيل الخدمة الطبية</span></h2><div class="v620-med-grid">'+
+      field("نوع الخدمة",services,"service","span-2")+
+      field("التخصص",row.specialty,"specialty","span-2")+
+      field("نوع المتابعة",row.requestNature,"followup","span-2")+
+      field("درجة الأولوية",row.priority,"priority","span-1",true)+
+      field("مصدر الطلب",sourceText,"request","span-1")+
+      field("التشخيص",row.diagnosis,"diagnosis","wide diagnosis")+
+      '</div></section>';
+    var finance='<section class="v620-med-section v620-med-finance"><h2>'+medicalPrintIcon("finance")+'<span>التفاصيل المالية</span></h2><div class="v620-med-finance-grid">'+
+      financeField("التكلفة المتوقعة",row.expectedCost)+
+      financeField("المبلغ المطلوب",row.requestedAmount)+
+      financeField("المبلغ المعتمد",row.approvedAmount)+
+      financeField("المبلغ المدفوع",row.paidAmount)+
+      financeField("المبلغ المتبقي",remainingNullable(row))+
+      '</div></section>';
+    var bottom='<section class="v620-med-bottom">'+
+      '<div><h3>'+medicalPrintIcon("note")+'<span>الملاحظات</span></h3><p>'+esc(clean(row.notes)||"لا توجد ملاحظات.")+'</p></div>'+
+      '<div><h3>'+medicalPrintIcon("attachment")+'<span>المرفقات</span></h3><p>'+esc(attachmentCount?attachmentCount.toLocaleString("ar-EG")+" مرفق طبي":"لا توجد مرفقات طبية.")+'</p></div>'+
+      '</section>';
+    var footer='<footer class="v620-med-footer"><span>تم إنشاء الاستمارة إلكترونيًا من منظومة صُنّاع الحياة</span><span>صفحة ١ من '+totalPages.toLocaleString("ar-EG")+'</span></footer>';
+    var attachmentPages="";
+    for(var pageIndex=0;pageIndex<Math.ceil(records.length/4);pageIndex++){
+      var pageRecords=records.slice(pageIndex*4,pageIndex*4+4),pageNumber=pageIndex+2;
+      var images=pageRecords.map(function(item,localIndex){
+        var absoluteIndex=pageIndex*4+localIndex;
+        return '<figure class="v619-med-print-attachment"><img src="'+esc(item.url)+'" alt="'+esc(attachmentTypeText(item))+'"><figcaption><strong>'+esc(attachmentTypeText(item))+'</strong><span>المرفق '+(absoluteIndex+1).toLocaleString("ar-EG")+(item.name?' — '+esc(item.name):'')+'</span></figcaption></figure>';
+      }).join("");
+      attachmentPages+='<section class="v619-med-print-attachments-root"><header><div><h2>'+medicalPrintIcon("attachment")+'<span>المرفقات الطبية</span></h2><p>'+esc(row.beneficiaryName||row.caseName||"")+' — '+esc(requestCode)+'</p></div><span>عدد المرفقات: '+records.length.toLocaleString("ar-EG")+'</span></header><div class="v619-med-print-attachments-grid">'+images+'</div><footer><span>صفحة '+pageNumber.toLocaleString("ar-EG")+' من '+totalPages.toLocaleString("ar-EG")+'</span><span>المرفقات '+(pageIndex*4+1).toLocaleString("ar-EG")+'–'+(pageIndex*4+pageRecords.length).toLocaleString("ar-EG")+'</span></footer></section>';
+    }
+    var body='<section class="v616-print-summary-page'+(records.length?' has-attachments':'')+'"><div class="v616-print-summary-scale">'+header+summary+medical+finance+bottom+footer+'</div></section>'+attachmentPages;
+    var subject=row.beneficiaryName||row.caseName||requestCode||"بدون اسم";
+    return showPrint("","",body,{fullMarkup:true,fitMedicalSummary:true,fileName:generatedFileName(["الخدمات الطبية","استمارة خدمة طبية",subject],"")});
   }
-  function printMedicalList(rows){var body=rows.length?rows.map(function(x){return '<article class="v613-print-list-card"><h2>'+esc(x.beneficiaryName||x.caseName||"بدون اسم")+'</h2><p>'+esc([x.medicalId||x.id,x.region,x.status].filter(Boolean).join(" — "))+'</p><p>'+esc((x.serviceTypes||[]).join(" — ")+" | "+(x.diagnosis||""))+'</p><p>المتبقي: '+esc(money(remaining(x)))+' ج.م</p></article>';}).join(""):'<p>لا توجد طلبات.</p>';return showPrint("كشف الخدمات الطبية","",body);}
+  function printMedicalList(rows){var body=rows.length?rows.map(function(x){return '<article class="v613-print-list-card"><h2>'+esc(x.beneficiaryName||x.caseName||"بدون اسم")+'</h2><p>'+esc([x.medicalId||x.id,x.region,x.status].filter(Boolean).join(" — "))+'</p><p>'+esc((x.serviceTypes||[]).join(" — ")+" | "+(x.diagnosis||""))+'</p><p>المتبقي: '+esc(money(remaining(x)))+' ج.م</p></article>';}).join(""):'<p>لا توجد طلبات.</p>';return showPrint("كشف الخدمات الطبية","",body,{fileName:generatedFileName(["الخدمات الطبية","كشف الخدمات الطبية"],"")});}
+
 
   /* ---------------- Settings landing ---------------- */
   function openSettingsHome(){if(typeof window.closeSidebar==="function")window.closeSidebar();return navigate("settings",{});}
@@ -604,11 +703,12 @@
     var host=$("v615ReadinessResults");if(host)host.innerHTML=results.map(function(r){return '<div class="v615-test-row '+(r.ok?"pass":"fail")+'"><b>'+(r.ok?"PASS":"FAIL")+'</b><span>'+esc(r.name)+'</span><small>'+esc(r.detail)+'</small></div>';}).join("");var passed=results.filter(function(r){return r.ok;}).length,summary=$("v615ReadinessSummary");if(summary)summary.textContent=passed+" / "+results.length+" اختبارات ناجحة";return results;
   }
   function ensureReadinessSection(){
-    var page=$("operationsCenterPage");if(!page||$("v615ReadinessSection"))return;var section=document.createElement("section");section.id="v615ReadinessSection";section.className="v615-readiness-section";section.innerHTML='<div class="v615-readiness-head"><div><h3>جاهزية النظام</h3><small id="v615ReadinessSummary">جاري فحص الحالة…</small></div><button type="button" id="v615RunReadiness">إعادة الاختبار</button></div><div class="v615-readiness-grid" id="v615ReadinessGrid">'+readinessItem("قاعدة البيانات",navigator.onLine===false?"غير متصل":"متصل مبدئيًا",navigator.onLine===false?"fail":"pass")+readinessItem("التخزين",window.SONA3_V085_MEDICAL?"جاهز":"غير متاح",window.SONA3_V085_MEDICAL?"pass":"fail")+readinessItem("آخر مزامنة",lastSyncText(),"info")+readinessItem("الإصدار",VERSION,"pass")+'</div><div class="v615-readiness-results" id="v615ReadinessResults">'+skeletonHtml(2)+'</div>';var actions=page.querySelector(".ops-actions");if(actions)actions.insertAdjacentElement("afterend",section);else page.appendChild(section);$("v615RunReadiness").addEventListener("click",runReadinessChecks);if(!readinessRan){readinessRan=true;runReadinessChecks();}
+    var page=$("operationsCenterPage");if(!page||$("v615ReadinessSection"))return;var section=document.createElement("section");section.id="v615ReadinessSection";section.className="v615-readiness-section";section.innerHTML='<div class="v615-readiness-head"><div><h3>جاهزية النظام</h3><small id="v615ReadinessSummary">جاري فحص الحالة…</small></div><button type="button" id="v615RunReadiness">إعادة الاختبار</button></div><div class="v615-readiness-grid" id="v615ReadinessGrid">'+readinessItem("قاعدة البيانات",navigator.onLine===false?"غير متصل":"متصل مبدئيًا",navigator.onLine===false?"fail":"pass")+readinessItem("التخزين",window.SONA3_V085_MEDICAL?"جاهز":"غير متاح",window.SONA3_V085_MEDICAL?"pass":"fail")+readinessItem("آخر مزامنة",lastSyncText(),"info")+readinessItem("الإصدار",effectiveVersion(),"pass")+'</div><div class="v615-readiness-results" id="v615ReadinessResults">'+skeletonHtml(2)+'</div>';var actions=page.querySelector(".ops-actions");if(actions)actions.insertAdjacentElement("afterend",section);else page.appendChild(section);$("v615RunReadiness").addEventListener("click",runReadinessChecks);if(!readinessRan){readinessRan=true;runReadinessChecks();}
   }
-  function cleanVersion(){return VERSION;}
-  function effectiveVersion(){return VERSION;}
+  function cleanVersion(value){if(window.SONA3_VERSION_SYNC&&window.SONA3_VERSION_SYNC.clean)return window.SONA3_VERSION_SYNC.clean(value);return VERSION;}
+  function effectiveVersion(value){if(window.SONA3_VERSION_SYNC&&window.SONA3_VERSION_SYNC.get)return window.SONA3_VERSION_SYNC.get();return cleanVersion(value||window.__SONA3_APP_VERSION__||VERSION);}
   function applyVersionEverywhere(explicit){
+    if(window.__SONA3_V620_VERSION_OWNER__&&window.SONA3_VERSION_SYNC&&window.SONA3_VERSION_SYNC.apply){return window.SONA3_VERSION_SYNC.apply(explicit||window.SONA3_VERSION_SYNC.get(),{persist:true,source:"v616-compat"});}
     var version=effectiveVersion(explicit),label="الإصدار "+version;window.__SONA3_APP_VERSION__=version;window.__SONA3_RUNTIME_VERSION__=version;window.__SONA3_APP_VERSION_LABEL__=label;window.__SONA3_BUILD_TAG__=BUILD;
     if(window.SONA3_CONFIG){window.SONA3_CONFIG.appVersion=version;window.SONA3_CONFIG.releaseCode=BUILD;}safe(function(){if(window.appSettings)window.appSettings.appVersion=version;});safe(function(){if(typeof appSettings!=="undefined")appSettings.appVersion=version;});safe(function(){if(localStorage.getItem("sona3.runtime.version")!==version)localStorage.setItem("sona3.runtime.version",version);});
     document.querySelectorAll("#loginVersionBadge,#sidebarVersionBadge,.dt-version-footer,[data-app-version],[data-sona3-version]").forEach(function(el){el.textContent=el.id==="loginVersionBadge"||el.id==="sidebarVersionBadge"||el.classList.contains("dt-version-footer")?label:version;});var chip=$("homeVersionChip");if(chip)chip.textContent=version;var input=$("designAppVersion");if(input&&document.activeElement!==input){input.value=version;input.placeholder="مثال: "+version;}if(typeof window.sona3ApplyVersionLabels==="function")window.sona3ApplyVersionLabels();return version;

@@ -3,9 +3,10 @@
   "use strict";
   if(window.__SONA3_V618_RELEASE__) return;
   window.__SONA3_V618_RELEASE__=true;
-  var VERSION="v6.1.9",BUILD="v619-20260721-production";
+  var VERSION="v6.2.0",BUILD="v620-20260730-release";
   function safe(fn){try{return fn();}catch(_){return undefined;}}
   function applyVersion(){
+    if(window.__SONA3_V620_VERSION_OWNER__&&window.SONA3_VERSION_SYNC&&window.SONA3_VERSION_SYNC.apply){return window.SONA3_VERSION_SYNC.apply(window.SONA3_VERSION_SYNC.get(),{persist:true,source:"v618-compat"});}
     window.__SONA3_APP_VERSION__=VERSION;window.__SONA3_RUNTIME_VERSION__=VERSION;window.__SONA3_APP_VERSION_LABEL__="الإصدار "+VERSION;window.__SONA3_BUILD_TAG__=BUILD;
     if(window.SONA3_CONFIG){window.SONA3_CONFIG.appVersion=VERSION;window.SONA3_CONFIG.releaseCode=BUILD;}
     safe(function(){if(window.appSettings)window.appSettings.appVersion=VERSION;});
@@ -32,7 +33,7 @@
     applyVersion();wrapBootOutcome("showApp");wrapBootOutcome("showLogin");
     document.addEventListener("sona3:session-ready",function(){applyVersion();}, {once:false});
     document.addEventListener("sona3:version-changed",function(){applyVersion();});
-    window.addEventListener("storage",function(event){if(event.key==="sona3.runtime.version"&&event.newValue!==VERSION)applyVersion();});
+    window.addEventListener("storage",function(event){if(event.key==="sona3.runtime.version"&&event.newValue)applyVersion();});
     document.addEventListener("click",function(event){
       var link=event.target&&event.target.closest&&event.target.closest("a[data-sona3-r2-key]");
       var key=link&&link.getAttribute("data-sona3-r2-key");

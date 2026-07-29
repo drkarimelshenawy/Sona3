@@ -33,6 +33,19 @@
     return s && s.user && s.user.id ||
       safe(function(){return currentUser && (currentUser.id || currentUser.userId);}, null);
   }
+  function currentProfileName(){
+    const user = safe(function(){return window.currentUser || window.SONA3_SESSION_MANAGER && window.SONA3_SESSION_MANAGER.getUser && window.SONA3_SESSION_MANAGER.getUser();}, null) || {};
+    return user.displayName || user.display_name || user.username || "";
+  }
+  async function loadProfileNames(ids){
+    return window.SONA3_PROFILE_RESOLVER.resolve(ids,{
+      request:request,
+      headers:headers,
+      currentUserId:userId(),
+      currentUserName:currentProfileName(),
+      context:"medical profile"
+    });
+  }
   function toast(message, type, ms){
     if(typeof window.showToast === "function") window.showToast(message, type || "info", ms || 3500);
     else if(type === "error") alert(message);
@@ -89,6 +102,11 @@
   function numberValue(value){
     const n = Number(String(value == null ? "" : value).replace(/[^\d.-]/g, ""));
     return Number.isFinite(n) ? n : 0;
+  }
+  function nullableNumberValue(value){
+    if(value === null || value === undefined || String(value).trim() === "") return null;
+    const n = Number(String(value).replace(/[^\d.-]/g, ""));
+    return Number.isFinite(n) ? n : null;
   }
   function localId(){
     return "MED-" + Date.now().toString(36).toUpperCase() + "-" +
@@ -150,7 +168,8 @@
     if(row && row.__signedUrl) return row.__signedUrl;
     return "";
   }
-  function remoteToLocal(row, attachmentMap){
+  function remoteToLocal(row, attachmentMap, profileMap){
+    profileMap = profileMap || {};
     const attachments = attachmentMap[row.id] || [];
     return {
       id: row.id,
@@ -182,20 +201,24 @@
       priority: row.priority || "عادي",
       providerName: row.provider_name || "",
       status: row.request_status || "جديد",
-      expectedCost: row.expected_cost || 0,
-      requestedAmount: row.requested_amount || 0,
-      approvedAmount: row.approved_amount || 0,
-      paidAmount: row.paid_amount || 0,
+      expectedCost: row.expected_cost == null ? null : row.expected_cost,
+      requestedAmount: row.requested_amount == null ? null : row.requested_amount,
+      approvedAmount: row.approved_amount == null ? null : row.approved_amount,
+      paidAmount: row.paid_amount == null ? null : row.paid_amount,
       attachments: attachments.map(function(a){
         return [a.attachment_type || "مرفق طبي", a.file_name || "ملف"].join(": ");
       }),
       attachmentRecords: attachments.map(function(a){
         return {
           id:a.id, type:a.attachment_type || "مرفق طبي", name:a.file_name,
-          url:attachmentUrl(a), r2Key:a.r2_key, signedUnavailable:!!(a.r2_key && !a.__signedUrl)
+          url:attachmentUrl(a), originalUrl:attachmentUrl(a), mimeType:a.mime_type || a.content_type || "", r2Key:a.r2_key, signedUnavailable:!!(a.r2_key && !a.__signedUrl)
         };
       }),
       notes: row.notes || "",
+      createdBy: row.created_by || "",
+      createdByName: profileMap[String(row.created_by || "")] || "",
+      updatedBy: row.updated_by || "",
+      updatedByName: profileMap[String(row.updated_by || "")] || "",
       createdAt: row.created_at,
       updatedAt: row.updated_at
     };
@@ -218,7 +241,8 @@
     (attachmentRows || []).forEach(function(item){
       (map[item.medical_request_id] = map[item.medical_request_id] || []).push(item);
     });
-    remoteItems = (rows || []).map(function(row){return remoteToLocal(row, map);});
+    const profileMap = await loadProfileNames((rows || []).reduce(function(ids,row){if(row.created_by)ids.push(row.created_by);if(row.updated_by)ids.push(row.updated_by);return ids;}, []));
+    remoteItems = (rows || []).map(function(row){return remoteToLocal(row, map, profileMap);});
     if(window.SONA3_REGION_SCOPE_V619 && typeof window.SONA3_REGION_SCOPE_V619.filterByRegion === "function"){
       remoteItems = window.SONA3_REGION_SCOPE_V619.filterByRegion(remoteItems);
     }
@@ -279,10 +303,10 @@
       priority: item.priority || "عادي",
       provider_name: item.providerName || null,
       request_status: item.status || "جديد",
-      expected_cost: numberValue(item.expectedCost),
-      requested_amount: numberValue(item.requestedAmount || item.expectedCost),
-      approved_amount: numberValue(item.approvedAmount),
-      paid_amount: numberValue(item.paidAmount),
+      expected_cost: nullableNumberValue(item.expectedCost),
+      requested_amount: nullableNumberValue(item.requestedAmount),
+      approved_amount: nullableNumberValue(item.approvedAmount),
+      paid_amount: nullableNumberValue(item.paidAmount),
       notes: item.notes || null,
       updated_by: userId()
     };
@@ -348,7 +372,7 @@
       providerName: formValue("medProviderName"),
       status: formValue("medStatus"),
       expectedCost: formValue("medExpectedCost"),
-      requestedAmount: formValue("medRequestedAmount") || formValue("medExpectedCost"),
+      requestedAmount: formValue("medRequestedAmount"),
       approvedAmount: formValue("medApprovedAmount"),
       paidAmount: formValue("medPaidAmount"),
       notes: formValue("medNotes")

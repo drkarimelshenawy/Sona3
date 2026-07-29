@@ -114,7 +114,7 @@
     });
   }
   function localSettingsMap(){
-    var version = String(CONFIG.appVersion || window.__SONA3_APP_VERSION__ || '353');
+    var version = String(CONFIG.appVersion || window.__SONA3_APP_VERSION__ || 'v6.2.0');
     return {
       appName: CONFIG.appName || 'منظومة الحالات',
       appSubtitle: CONFIG.appShortName || '',
@@ -585,7 +585,8 @@
     safe(function(){ window.__SOC_SETTINGS_CACHE__ = Object.assign({}, map); });
     safe(function(){ window.systemSettings = Object.assign(window.systemSettings || {}, map); });
     safe(function(){ window.__AZKAR_SETTINGS__ = Object.assign(window.__AZKAR_SETTINGS__ || {}, map, legacySettings); });
-    safe(function(){ appSettings = Object.assign(appSettings || {}, legacySettings); });
+    safe(function(){ appSettings = Object.assign(appSettings || {}, legacySettings, {'identity.versionLabel':version}); });
+    safe(function(){ if(window.SONA3_VERSION_SYNC&&window.SONA3_VERSION_SYNC.apply) version=window.SONA3_VERSION_SYNC.apply(version||window.SONA3_VERSION_SYNC.get(),{persist:true,source:'soc-load'}); });
     if(systemName) document.title = systemName;
     if(accent){
       document.documentElement.style.setProperty('--primary', accent);
@@ -1245,7 +1246,7 @@
       '<div class="soc2-card-actions"><button type="submit" class="soc2-btn primary">حفظ شاشة الدخول</button></div></form>';
   }
   function renderOtherIdentityPane(){
-    var version = settingVal('identity.versionLabel', legacySetting('appVersion','الإصدار 540'));
+    var version = settingVal('identity.versionLabel', legacySetting('appVersion','v6.2.0'));
     var maintenanceTitle = settingVal('texts.maintenanceTitle','المنظومة في وضع الصيانة');
     var accessDenied = settingVal('texts.accessDenied','ليس لديك صلاحية لتنفيذ هذا الإجراء');
     var accessEditable = settingCanEdit('texts.accessDenied');
@@ -1291,7 +1292,10 @@
     return Promise.all([saveSystemSettingsBatch(systemChanges), saveLegacySettings(legacyMap || {})]).then(function(){
       mergeSettingsMap(localMap);
       updateLegacyLocalSettings(legacyMap || {});
-      if(legacyMap && legacyMap.appVersion){ try{ localStorage.setItem('sona3.runtime.version',String(legacyMap.appVersion).replace(/^الإصدار\s*/i,'').trim()); }catch(_){} }
+      if(legacyMap && legacyMap.appVersion){
+        try{ localStorage.setItem('sona3.runtime.version',String(legacyMap.appVersion).replace(/^الإصدار\s*/i,'').trim()); }catch(_){}
+        safe(function(){ if(window.SONA3_VERSION_SYNC&&window.SONA3_VERSION_SYNC.apply) window.SONA3_VERSION_SYNC.apply(legacyMap.appVersion,{persist:true,source:'soc-save'}); });
+      }
       applySystemSettingsBridge();
       updateIdentityPreviews();
       safe(function(){ if(window.AzkarLiveSettingsSync && typeof window.AzkarLiveSettingsSync.refresh === 'function') window.AzkarLiveSettingsSync.refresh('soc-identity-save'); });
@@ -1324,7 +1328,10 @@
   }
   function saveOtherIdentitySettings(){
     var f=$('#soc2OtherIdentityForm'); if(!f) return false;
-    var version=(f.elements.versionLabel.value||'').trim(); var maintenanceTitle=(f.elements.maintenanceTitle.value||'').trim(); var accessDenied=(f.elements.accessDenied.value||'').trim();
+    var rawVersion=(f.elements.versionLabel.value||'').trim();
+    var versionCheck=window.SONA3_VERSION_SYNC&&window.SONA3_VERSION_SYNC.validate?window.SONA3_VERSION_SYNC.validate(rawVersion):{valid:/^v\d+\.\d+\.\d+$/.test(rawVersion),version:rawVersion,error:'اكتب رقم الإصدار بالصيغة v6.2.0'};
+    if(!versionCheck.valid){toast(versionCheck.error||'رقم الإصدار غير صحيح','warning');return false;}
+    var version=versionCheck.version; var maintenanceTitle=(f.elements.maintenanceTitle.value||'').trim(); var accessDenied=(f.elements.accessDenied.value||'').trim();
     return commitIdentitySettings([
       {key:'identity.versionLabel', value:version},
       {key:'texts.maintenanceTitle', value:maintenanceTitle},

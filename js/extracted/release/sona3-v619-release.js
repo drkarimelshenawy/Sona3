@@ -4,26 +4,35 @@
   if(window.__SONA3_V619_RELEASE__) return;
   window.__SONA3_V619_RELEASE__ = true;
 
-  var VERSION = "v6.1.9";
-  var BUILD = "v619-20260725-refresh-css-hotfix1";
+  var VERSION = "v6.2.0";
+  var BUILD = "v620-20260730-release";
   var hiddenSplash = false;
   var splashHideRequested = false;
   var splashCssWaitStartedAt = 0;
   var splashCssWaitTimer = 0;
   var splashCssRecoveryShown = false;
   var SPLASH_CSS_WAIT_LIMIT_MS = 15000;
+  var SPLASH_MIN_VISIBLE_MS = 1500;
   var exceptionIds = new Set();
   var logPage = 1;
   var logPageSize = 100;
   var logHasMore = false;
 
   function safe(fn, fallback){ try{return fn();}catch(_){return fallback;} }
+  function themeMeta(){ return document.querySelector('meta[name="theme-color"]'); }
+  function lockSplashThemeColor(){ var meta=themeMeta(); if(meta) meta.setAttribute("content","#082b5d"); }
+  function restoreThemeColor(){
+    var meta=themeMeta(); if(!meta) return;
+    var dark=document.documentElement.classList.contains("dark-mode") || document.documentElement.dataset.theme==="dark";
+    meta.setAttribute("content",dark?"#0f172a":"#0f766e");
+  }
   function user(){ return safe(function(){return window.currentUser || currentUser || JSON.parse(localStorage.getItem("currentUser") || "null") || {};}, {}); }
   function role(){ return String(user().roleCode || user().role || "").trim().toLowerCase().replace(/[\s-]+/g,"_"); }
   function isGlobal(){ var u=user(),r=role(); return u.allowedAllRegions===true || ["owner","system_owner","super_admin","superadmin"].includes(r); }
   function arr(v){ return Array.isArray(v) ? v.map(function(x){return String(x||"").trim();}).filter(Boolean) : []; }
 
   function applyVersion(){
+    if(window.__SONA3_V620_VERSION_OWNER__&&window.SONA3_VERSION_SYNC&&window.SONA3_VERSION_SYNC.apply){return window.SONA3_VERSION_SYNC.apply(window.SONA3_VERSION_SYNC.get(),{persist:true,source:"v619-compat"});}
     window.__SONA3_APP_VERSION__=VERSION;
     window.__SONA3_RUNTIME_VERSION__=VERSION;
     window.__SONA3_APP_VERSION_LABEL__="الإصدار "+VERSION;
@@ -66,11 +75,15 @@
     if(!splash){ hiddenSplash=true; return; }
     hiddenSplash=true;
     if(splashCssWaitTimer){ clearTimeout(splashCssWaitTimer); splashCssWaitTimer=0; }
-    splash.classList.add("is-hidden");
+    splash.classList.add("sona3-splash-release","is-hidden");
     splash.setAttribute("aria-hidden","true");
     document.documentElement.classList.remove("splash-open","sona3-splash-open");
     document.body && document.body.classList.remove("splash-open","sona3-splash-open","no-scroll");
-    setTimeout(function(){ if(splash.parentNode) splash.parentNode.removeChild(splash); },280);
+    lockSplashThemeColor();
+    setTimeout(function(){
+      if(splash.parentNode) splash.parentNode.removeChild(splash);
+      restoreThemeColor();
+    },300);
   }
 
   function showCssRecovery(){
@@ -90,7 +103,18 @@
 
   function scheduleSplashRelease(){
     if(hiddenSplash || !splashHideRequested) return;
-    if(criticalStylesReady()){ removeSplashNow(); return; }
+    if(criticalStylesReady()){
+      var startedAt=Number(window.__SONA3_SPLASH_STARTED_AT__||0);
+      var remaining=startedAt?Math.max(0,SPLASH_MIN_VISIBLE_MS-(Date.now()-startedAt)):0;
+      if(remaining>16){
+        if(!splashCssWaitTimer){
+          splashCssWaitTimer=setTimeout(function(){splashCssWaitTimer=0;scheduleSplashRelease();},remaining);
+        }
+        return;
+      }
+      removeSplashNow();
+      return;
+    }
     if(!splashCssWaitStartedAt) splashCssWaitStartedAt=Date.now();
     if(Date.now()-splashCssWaitStartedAt>=SPLASH_CSS_WAIT_LIMIT_MS){
       showCssRecovery();
@@ -292,10 +316,12 @@
       link.addEventListener("error",scheduleSplashRelease,{once:true});
     });
     window.addEventListener("load",scheduleSplashRelease,{once:true});
+    lockSplashThemeColor();
     applyVersion(); wrapOutcome("showApp"); wrapOutcome("showLogin"); checkBootState(); installDistribution(); applyRegionSelectScope(document);
     window.loadLogsForSettings=function(){return loadLogs(1);}; window.renderLogsList=renderLogs;
     document.addEventListener("sona3:session-ready",function(){applyVersion();checkBootState();applyRegionSelectScope(document);});
     document.addEventListener("sona3:version-changed",applyVersion);
+    document.addEventListener("sona3:theme-changed",function(){if(document.getElementById("sona3AppSplash"))lockSplashThemeColor();});
     document.addEventListener("input",function(e){if(e.target&&e.target.id==="dtExceptionSearch")renderExceptionSuggestions();});
     document.addEventListener("click",function(e){
       var add=e.target&&e.target.closest&&e.target.closest("[data-add-exception]"); if(add){exceptionIds.add(add.getAttribute("data-add-exception"));renderExceptions();var i=document.getElementById("dtExceptionSearch");if(i)i.value="";renderExceptionSuggestions();return;}

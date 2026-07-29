@@ -16,6 +16,89 @@ const SONA3_IMAGE_EDITOR_DEFAULT_TITLE = "تعديل صورة البطاقة";
 const SONA3_IMAGE_EDITOR_DEFAULT_ARIA = "محرر صورة البطاقة";
 const SONA3_IMAGE_EDITOR_DEFAULT_TOOLBAR_ARIA = "أدوات تحرير صورة البطاقة";
 
+
+/* ===== Final merge: nested browser history for image viewer/editor ===== */
+const SONA3_IMAGE_HISTORY_KEY = "__sona3ImageLayer";
+let sona3PendingImageHistoryClose = "";
+
+function currentSona3ImageHistoryLayer(){
+    const state = window.history && window.history.state || {};
+    return String(state[SONA3_IMAGE_HISTORY_KEY] || "");
+}
+
+function pushSona3ImageHistory(layer){
+    if(!layer || !window.history || typeof window.history.pushState !== "function"){ return; }
+    if(currentSona3ImageHistoryLayer() === layer){ return; }
+    try{
+        const state = Object.assign({}, window.history.state || {});
+        state[SONA3_IMAGE_HISTORY_KEY] = layer;
+        window.history.pushState(state, "", window.location.href);
+    }catch(_){ }
+}
+
+function releaseSona3ImageHistory(layer, fromHistory){
+    if(fromHistory === true || !layer || !window.history){ return false; }
+    if(currentSona3ImageHistoryLayer() !== layer){ return false; }
+    if(sona3PendingImageHistoryClose === layer){ return true; }
+    sona3PendingImageHistoryClose = layer;
+    try{ window.history.back(); return true; }
+    catch(_){ sona3PendingImageHistoryClose = ""; return false; }
+}
+
+function closeSona3ImageHistoryThen(layer, callback){
+    const doneCallback = typeof callback === "function" ? callback : function(){};
+    if(!window.history || currentSona3ImageHistoryLayer() !== layer){
+        setTimeout(doneCallback, 0);
+        return;
+    }
+    let finished = false;
+    let timer = null;
+    const done = function(){
+        if(finished){ return; }
+        finished = true;
+        if(timer){ clearTimeout(timer); }
+        sona3PendingImageHistoryClose = "";
+        window.removeEventListener("popstate", done);
+        doneCallback();
+    };
+    sona3PendingImageHistoryClose = layer;
+    window.addEventListener("popstate", done);
+    timer = setTimeout(done, 500);
+    try{ window.history.back(); }
+    catch(_){ done(); }
+}
+
+window.addEventListener("popstate", function(){
+    sona3PendingImageHistoryClose = "";
+    const editor = document.getElementById("cropModal");
+    if(editor && editor.style.display !== "none" && editor.getAttribute("aria-hidden") !== "true" && currentSona3ImageHistoryLayer() !== "image-editor"){
+        cancelCropImage(true);
+        return;
+    }
+    const lightbox = document.getElementById("imgLightbox");
+    if(lightbox && lightbox.classList.contains("open") && currentSona3ImageHistoryLayer() !== "image-lightbox"){
+        closeLightbox(true);
+    }
+});
+
+/* Capture Escape before the shared detail-layer handler, so only the top image layer closes. */
+document.addEventListener("keydown", function(event){
+    if(event.key !== "Escape"){ return; }
+    const editor = document.getElementById("cropModal");
+    if(editor && editor.style.display !== "none" && editor.getAttribute("aria-hidden") !== "true"){
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        cancelCropImage();
+        return;
+    }
+    const lightbox = document.getElementById("imgLightbox");
+    if(lightbox && lightbox.classList.contains("open")){
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        closeLightbox();
+    }
+}, true);
+
 function normalizeSona3ImageUploaderConfig(options){
     const input = options || {};
     const baseId = String(input.baseId || "").trim();
@@ -448,6 +531,7 @@ function openImageEditorModal(){
     applyImageEditorContextUi();
     refs.modal.style.display = "flex";
     refs.modal.setAttribute("aria-hidden", "false");
+    pushSona3ImageHistory("image-editor");
     document.documentElement.classList.add("azkar-image-editor-open");
     document.body.classList.add("azkar-image-editor-open");
     updateImageEditorUi();
@@ -1158,18 +1242,20 @@ function finalizeEditedImageCanvas(canvas){
         const successMessage = st.successMessage || "تم اعتماد الصورة بنجاح";
         imageEditorState = null;
         cropState = null;
-        closeCropModalOnly();
-        showImageEditorToast(successMessage, "success");
-        if(typeof onComplete === "function"){
-            try{
-                Promise.resolve(onComplete(editedFile, callbackContext)).catch(function(error){
+        closeSona3ImageHistoryThen("image-editor", function(){
+            closeCropModalOnly();
+            showImageEditorToast(successMessage, "success");
+            if(typeof onComplete === "function"){
+                try{
+                    Promise.resolve(onComplete(editedFile, callbackContext)).catch(function(error){
+                        console.error("Sona3 image uploader onComplete failed", error);
+                    });
+                }catch(error){
                     console.error("Sona3 image uploader onComplete failed", error);
-                });
-            }catch(error){
-                console.error("Sona3 image uploader onComplete failed", error);
+                }
             }
-        }
-    }, "image/jpeg", IMAGE_EDITOR_JPEG_QUALITY);
+        });
+    }, "image/jpeg", 0.9);
 }
 
 function useOriginalCropImage(){
@@ -1188,7 +1274,8 @@ function useOriginalCropImage(){
     showImageEditorToast("راجع الصورة كما هي قبل الاعتماد");
 }
 
-function cancelCropImage(){
+function cancelCropImage(fromHistory){
+    if(releaseSona3ImageHistory("image-editor", fromHistory === true)){ return; }
     const st = imageEditorState;
     if(st){
         const input = document.getElementById(st.inputId);
@@ -1400,35 +1487,203 @@ function openSona3ImageEditor(file, options){
     return true;
 }
 
+function imageExtensionFromMime(mime){
+    const clean = String(mime || "").toLowerCase().split(";")[0].trim();
+    const map = {"image/jpeg":"jpg","image/jpg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif","image/heic":"heic","image/heif":"heif","image/avif":"avif"};
+    return map[clean] || "jpg";
+}
+
+async function fileFromExistingImageUrl(url, preferredName){
+    const cleanUrl = String(url || "").trim();
+    if(!cleanUrl){ throw new Error("لا توجد صورة حالية قابلة للتعديل"); }
+    const response = await fetch(cleanUrl, {method:"GET", credentials:"omit", cache:"no-store"});
+    if(!response.ok){ throw new Error("تعذر تحميل الصورة الحالية من التخزين"); }
+    const blob = await response.blob();
+    if(!blob || !blob.size){ throw new Error("ملف الصورة الحالية فارغ"); }
+    const mime = blob.type || "image/jpeg";
+    const base = String(preferredName || "current-image").replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9_-]+/g, "-") || "current-image";
+    return new File([blob], base + "." + imageExtensionFromMime(mime), {type:mime, lastModified:Date.now()});
+}
+
+async function editExistingUploadImage(event, baseId){
+    if(event){ event.stopPropagation(); event.preventDefault(); }
+    const config = getSona3ImageUploaderConfig(baseId);
+    if(!config){
+        if(typeof showToast === "function") showToast("محرر الصورة غير جاهز", "error", 4500);
+        return false;
+    }
+    const preview = document.getElementById(config.previewId);
+    const source = preview && (preview.currentSrc || preview.src || preview.getAttribute("data-original-src")) || "";
+    if(!source){
+        if(typeof showToast === "function") showToast("لا توجد صورة حالية لتعديلها", "warning", 4000);
+        return false;
+    }
+    try{
+        if(typeof showLoader === "function") showLoader("جاري فتح الصورة الحالية داخل المحرر...");
+        const file = await fileFromExistingImageUrl(source, baseId);
+        return openSona3ImageEditor(file, config);
+    }catch(error){
+        if(typeof showToast === "function") showToast(error && error.message || "تعذر فتح الصورة الحالية داخل المحرر", "error", 5500);
+        return false;
+    }finally{
+        if(typeof hideLoader === "function") hideLoader();
+    }
+}
+
 window.registerSona3ImageUploader = registerSona3ImageUploader;
 window.bindSona3ImageUploader = bindSona3ImageUploader;
+window.editExistingUploadImage = editExistingUploadImage;
 window.SONA3_IMAGE_EDITOR = Object.freeze({
     registerUploader: registerSona3ImageUploader,
     bindUploader: bindSona3ImageUploader,
     openFile: openSona3ImageEditor,
+    editExisting: editExistingUploadImage,
     getSelectedFile: getSelectedUploadFile,
     getUploaderConfig: getSona3ImageUploaderConfig
 });
 
-/* ===== A7) Lightbox for case image thumbs ===== */
+/* ===== A7) Unified lightbox + original-file download ===== */
+const sona3LightboxState = {displayUrl:"", originalUrl:"", fileName:"صورة", mimeType:"", r2Key:"", caseName:"", description:""};
+
 (function(){
     const lb = document.createElement('div');
     lb.id = 'imgLightbox';
-    lb.innerHTML = '<button id="imgLightboxClose" onclick="closeLightbox()">✕</button><img id="imgLightboxImg" src="" alt="">';
+    lb.innerHTML = '<div id="imgLightboxToolbar"><button id="imgLightboxDownload" type="button" onclick="downloadLightboxOriginal()" title="تنزيل الصورة الأصلية">⬇</button><button id="imgLightboxClose" type="button" onclick="closeLightbox()" title="إغلاق">✕</button></div><img id="imgLightboxImg" src="" alt="">';
     lb.addEventListener('click', function(e){ if(e.target===lb) closeLightbox(); });
+    document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && lb.classList.contains('open')) closeLightbox(); });
     document.body.appendChild(lb);
 })();
 
-function openLightbox(src){
-    const lb = document.getElementById('imgLightbox');
-    const img = document.getElementById('imgLightboxImg');
-    if(lb && img){ img.src=src; lb.classList.add('open'); }
+function lightboxOptionsFromSource(source, options){
+    options = options || {};
+    function fileNameFor(explicitName, caseName, description){
+        if(explicitName){ return String(explicitName); }
+        return [caseName, description].filter(Boolean).join(" - ") || "صورة";
+    }
+    if(source && typeof source === "object" && source.nodeType === 1){
+        const displayUrl = source.getAttribute("data-med-image") || source.getAttribute("data-display-url") || source.currentSrc || source.src || "";
+        const caseName = source.getAttribute("data-case-name") || options.caseName || "";
+        const description = source.getAttribute("data-image-description") || source.alt || options.description || "صورة";
+        return {
+            displayUrl: displayUrl,
+            originalUrl: source.getAttribute("data-med-download-url") || source.getAttribute("data-download-url") || source.getAttribute("data-original-src") || options.originalUrl || displayUrl,
+            fileName: fileNameFor(source.getAttribute("data-med-download-name") || source.getAttribute("data-download-name") || options.fileName, caseName, description),
+            mimeType: source.getAttribute("data-med-download-mime") || source.getAttribute("data-download-mime") || options.mimeType || "",
+            r2Key: source.getAttribute("data-sona3-r2-key") || source.getAttribute("data-r2-key") || options.r2Key || "",
+            caseName: caseName,
+            description: description
+        };
+    }
+    if(source && typeof source === "object"){
+        const caseName = String(source.caseName || options.caseName || "");
+        const description = String(source.description || source.alt || options.description || "صورة");
+        return {
+            displayUrl:String(source.displayUrl || source.url || options.displayUrl || ""),
+            originalUrl:String(source.originalUrl || source.downloadUrl || source.url || options.originalUrl || ""),
+            fileName:fileNameFor(source.fileName || source.name || options.fileName, caseName, description),
+            mimeType:String(source.mimeType || source.type || options.mimeType || ""),
+            r2Key:String(source.r2Key || options.r2Key || ""),
+            caseName:caseName,
+            description:description
+        };
+    }
+    return {
+        displayUrl:String(source || options.displayUrl || ""),
+        originalUrl:String(options.originalUrl || source || ""),
+        fileName:fileNameFor(options.fileName, options.caseName, options.description || "صورة"),
+        mimeType:String(options.mimeType || ""),
+        r2Key:String(options.r2Key || ""),
+        caseName:String(options.caseName || ""),
+        description:String(options.description || "صورة")
+    };
 }
 
-function closeLightbox(){
+function openLightbox(source, options){
+    const lb = document.getElementById('imgLightbox');
+    const image = document.getElementById('imgLightboxImg');
+    if(!lb || !image){ return; }
+    const state = lightboxOptionsFromSource(source, options);
+    sona3LightboxState.displayUrl = state.displayUrl;
+    sona3LightboxState.originalUrl = state.originalUrl;
+    sona3LightboxState.fileName = state.fileName;
+    sona3LightboxState.mimeType = state.mimeType;
+    sona3LightboxState.r2Key = state.r2Key;
+    sona3LightboxState.caseName = state.caseName;
+    sona3LightboxState.description = state.description;
+    image.src = state.displayUrl;
+    image.alt = state.description || state.fileName || "صورة";
+    const downloadButton = document.getElementById('imgLightboxDownload');
+    if(downloadButton){ downloadButton.disabled = !(state.originalUrl || state.displayUrl || state.r2Key); }
+    lb.classList.add('open');
+    pushSona3ImageHistory("image-lightbox");
+}
+
+function closeLightbox(fromHistory){
+    if(releaseSona3ImageHistory("image-lightbox", fromHistory === true)){ return; }
     const lb = document.getElementById('imgLightbox');
     if(lb){ lb.classList.remove('open'); }
+    const image = document.getElementById('imgLightboxImg');
+    if(image){ image.removeAttribute('src'); }
 }
+
+function sanitizeDownloadedImageName(value){
+    return window.SONA3_FILE_NAMES.sanitizePart(value,"صورة",{separator:" ",maxLength:140});
+}
+
+function extensionFromDownloadUrl(url){
+    try{
+        const path = new URL(url, window.location.href).pathname;
+        const match = path.match(/\.([a-zA-Z0-9]{2,5})$/);
+        return match ? match[1].toLowerCase() : "";
+    }catch(_){ return ""; }
+}
+
+function ensureDownloadedImageExtension(name, mime, url){
+    if(/\.[a-zA-Z0-9]{2,5}$/.test(name)) return name;
+    const ext = extensionFromDownloadUrl(url) || imageExtensionFromMime(mime);
+    return name + "." + ext;
+}
+
+async function downloadLightboxOriginal(){
+    let url = sona3LightboxState.originalUrl || sona3LightboxState.displayUrl;
+    if(sona3LightboxState.r2Key && window.SONA3_SECURE_IMAGES && typeof window.SONA3_SECURE_IMAGES.refreshUrlFor === "function"){
+        try{
+            const refreshed = await window.SONA3_SECURE_IMAGES.refreshUrlFor(sona3LightboxState.r2Key);
+            if(refreshed){ url = refreshed; }
+        }catch(_){ /* Keep the current original/signed URL as a safe fallback. */ }
+    }
+    if(!url){
+        if(typeof showToast === "function"){ showToast("لا يوجد ملف أصلي متاح للتنزيل", "warning", 4000); }
+        return;
+    }
+    const button = document.getElementById('imgLightboxDownload');
+    if(button){ button.disabled = true; }
+    try{
+        if(typeof showLoader === "function"){ showLoader("جاري تنزيل الصورة الأصلية..."); }
+        const response = await fetch(url, {method:"GET", credentials:"omit", cache:"no-store"});
+        if(!response.ok){ throw new Error("تعذر تنزيل الملف الأصلي"); }
+        const blob = await response.blob();
+        if(!blob || !blob.size){ throw new Error("الملف الأصلي فارغ"); }
+        const baseName = sanitizeDownloadedImageName(sona3LightboxState.fileName || [sona3LightboxState.caseName,sona3LightboxState.description].filter(Boolean).join(" - "));
+        const fileName = ensureDownloadedImageExtension(baseName, blob.type || sona3LightboxState.mimeType, url);
+        window.SONA3_EXPORT_MANAGER.downloadBlob(blob, fileName);
+        if(typeof showToast === "function"){ showToast("تم تنزيل الصورة الأصلية", "success", 3000); }
+    }catch(error){
+        if(typeof showToast === "function"){ showToast(error && error.message || "تعذر تنزيل الصورة الأصلية", "error", 5000); }
+    }finally{
+        if(button){ button.disabled = false; }
+        if(typeof hideLoader === "function"){ hideLoader(); }
+    }
+}
+window.downloadLightboxOriginal = downloadLightboxOriginal;
+window.SONA3_IMAGE_VIEWER = Object.freeze({
+    normalizeContext: lightboxOptionsFromSource,
+    open: openLightbox,
+    close: closeLightbox,
+    downloadOriginal: downloadLightboxOriginal
+});
+window.openLightbox = openLightbox;
+window.closeLightbox = closeLightbox;
 
 /* ===== Drive image URL helpers (shared with cases rendering) ===== */
 function cleanImageUrl(url){
@@ -1509,10 +1764,15 @@ function handleDriveImageError(img){
     img.title = "تعذر عرض الصورة — يرجى مراجعة صلاحية الصورة أو إعادة رفعها";
 }
 
-function caseImageThumbHtml(url){
+function caseImageThumbHtml(url, options){
     const directUrl = ensureDirectDriveLink(url);
     if(!directUrl){ return ""; }
+    options = options || {};
     const r2Key = window.__SONA3_SIGNED_IMAGE_KEYS__ && window.__SONA3_SIGNED_IMAGE_KEYS__.get(directUrl) || "";
+    const originalUrl = cleanImageUrl(options.originalUrl || url || directUrl);
+    const fileName = String(options.fileName || "صورة الحالة");
+    const mimeType = String(options.mimeType || "");
+    const description = String(options.description || "صورة الحالة");
 
-    return `<img class="case-img-thumb" src="${escapeText(directUrl)}" data-original-src="${escapeText(cleanImageUrl(url))}"${r2Key ? ` data-r2-key="${escapeText(r2Key)}"` : ""} data-fallback-index="0" loading="lazy" decoding="async" onerror="handleDriveImageError(this)" onclick="openLightbox(this.src)" title="عرض الصورة بالحجم الكامل" alt="صورة الحالة">`;
+    return `<img class="case-img-thumb" src="${escapeText(directUrl)}" data-original-src="${escapeText(originalUrl)}" data-download-url="${escapeText(originalUrl || directUrl)}" data-download-name="${escapeText(fileName)}" data-download-mime="${escapeText(mimeType)}"${r2Key ? ` data-r2-key="${escapeText(r2Key)}"` : ""} data-fallback-index="0" loading="lazy" decoding="async" onerror="handleDriveImageError(this)" onclick="openLightbox(this)" title="عرض الصورة بالحجم الكامل" alt="${escapeText(description)}">`;
 }

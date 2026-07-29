@@ -659,7 +659,7 @@
 	  function addFieldSearch(params, clean){
 	    if(!clean) return;
 	    const pattern = "*" + clean + "*";
-	    const fields = ["name", "national_id", "phone", "legacy_case_id", "volunteer_name", "notes"];
+	    const fields = ["name", "national_id", "phone", "legacy_case_id", "address", "social_status", "volunteer_name", "notes"];
 	    params.push("or=(" + fields.map(field => field + ".ilike." + enc(pattern)).join(",") + ")");
 	  }
 
@@ -884,6 +884,76 @@
 	    return toLegacyRow(item,0,images[item.id],dynamicValues[item.id]);
 	  }
 
+      function normalizedSearchComparable(value){
+        return String(value == null ? "" : value).trim().toLowerCase()
+          .replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي")
+          .replace(/[\u064B-\u065F\u0670]/g,"")
+          .replace(/\s+/g," ");
+      }
+
+      function searchReasonForLegacyRow(row, clean){
+        const q = normalizedSearchComparable(clean);
+        if(!q) return "";
+        const map = row && row.__dynamicMap || {};
+        const fields = [
+          ["الاسم",row && row[1]],
+          ["اسم الزوج/الزوجة",map.spouse_name],
+          ["الرقم القومي",row && row[2]],
+          ["رقم الموبايل",row && row[3]],
+          ["كود الحالة",row && row[10]],
+          ["المنطقة",row && row[8]],
+          ["العنوان",map.address],
+          ["الحالة الاجتماعية",map.social_status || row && row[5]]
+        ];
+        for(const pair of fields){
+          if(normalizedSearchComparable(pair[1]).includes(q)) return "مطابقة بـ " + pair[0];
+        }
+        return "";
+      }
+
+      async function supplementalSearchCaseIds(clean, limit){
+        const ids = new Set();
+        const safeLimit = Math.max(20, Math.min(Number(limit) || 100, 200));
+        try{
+          const fields = await loadCaseFieldsById();
+          const spouseFieldIds = Object.keys(fields || {}).filter(function(id){
+            const field = fields[id];
+            return field && field.key === "spouse_name";
+          });
+          if(spouseFieldIds.length){
+            const path = "/rest/v1/case_dynamic_values?select=case_id&field_id=in.(" + spouseFieldIds.map(enc).join(",") + ")&value_text=ilike." + enc("*"+clean+"*") + "&limit=" + safeLimit;
+            const values = await request(path,{headers:headers(true)});
+            (values || []).forEach(function(row){ if(row && row.case_id) ids.add(row.case_id); });
+          }
+        }catch(error){ console.warn("spouse-name supplemental search skipped", error && error.message || error); }
+
+        const q = normalizedSearchComparable(clean);
+        const regionIds = Object.keys(regionsById || {}).filter(function(id){
+          return normalizedSearchComparable(regionsById[id]).includes(q);
+        });
+        if(regionIds.length){
+          try{
+            const rows = await request("/rest/v1/cases?select=id&deleted_at=is.null&region_id=in.(" + regionIds.map(enc).join(",") + ")&limit=" + safeLimit,{headers:headers(true)});
+            (rows || []).forEach(function(row){ if(row && row.id) ids.add(row.id); });
+          }catch(error){ console.warn("region-name supplemental search skipped", error && error.message || error); }
+        }
+        return Array.from(ids).slice(0,safeLimit);
+      }
+
+      async function loadSupplementalCases(ids, clean){
+        ids = Array.from(new Set((ids || []).filter(Boolean)));
+        if(!ids.length) return [];
+        const items = await request("/rest/v1/cases?select=" + selectedColumns() + "&deleted_at=is.null&id=in.(" + ids.map(enc).join(",") + ")&order=created_at.desc",{headers:headers(true)});
+        const safeItems = Array.isArray(items) ? items : [];
+        const images = await loadImagesForCases(safeItems).catch(function(){ return {}; });
+        const dynamicValues = await loadDynamicValuesForCases(safeItems);
+        return safeItems.map(function(item,index){
+          const row = toLegacyRow(item,index,images[item.id],dynamicValues[item.id]);
+          row.__matchReason = searchReasonForLegacyRow(row,clean) || "مطابقة ببيانات إضافية";
+          return row;
+        });
+      }
+
 	  async function searchCasesFromSupabase(queryText, options){
     await ensureSupabaseSession();
     await loadRegionsMap();
@@ -891,12 +961,31 @@
     const clean = cleanSearchTerm(queryText);
     if(!clean) return [];
 
+        const requestedPage = options && options.page || 1;
+        const requestedSize = options && options.pageSize || options && options.limit || Number(CONFIG.caseResultsPageSize) || 50;
 	    const page = await listCasesPage({
 	      search: clean,
-	      page: options && options.page || 1,
-	      pageSize: options && options.pageSize || options && options.limit || Number(CONFIG.caseResultsPageSize) || 50,
+	      page: requestedPage,
+	      pageSize: requestedSize,
 	      filters: options && options.filters || {}
 	    });
+        page.rows.forEach(function(row){ row.__matchReason = searchReasonForLegacyRow(row,clean); });
+
+        if(Number(requestedPage) === 1){
+          const supplementalIds = await supplementalSearchCaseIds(clean,requestedSize);
+          const existing = new Set(page.rows.map(function(row){ return row && row.__supabaseId; }).filter(Boolean));
+          const missingIds = supplementalIds.filter(function(id){ return !existing.has(id); });
+          if(missingIds.length){
+            const extraRows = await loadSupplementalCases(missingIds,clean);
+            const merged = extraRows.concat(page.rows).filter(function(row,index,all){
+              const id = row && row.__supabaseId;
+              return id && all.findIndex(function(item){ return item && item.__supabaseId === id; }) === index;
+            });
+            page.rows = merged.slice(0,Math.max(Number(requestedSize)||50,10));
+            page.total = Math.max(Number(page.total)||0,page.rows.length);
+            page.supplementalMatches = extraRows.length;
+          }
+        }
 	    return options && options.returnPage ? page : page.rows;
 	  }
 

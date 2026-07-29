@@ -1,4 +1,4 @@
-/* Sona3 v6.1.9 Refresh Final Hotfix — safe PWA update lifecycle. */
+/* Sona3 v6.2.0 — safe PWA update lifecycle. */
 (function(){
   "use strict";
 
@@ -14,7 +14,7 @@
 
   var BUILD = String(
     (window.SONA3_CONFIG || {}).releaseCode ||
-    "v619-20260726-refresh-final-hotfix"
+    "v620-20260730-release"
   );
 
   function debug(stage, detail, level){

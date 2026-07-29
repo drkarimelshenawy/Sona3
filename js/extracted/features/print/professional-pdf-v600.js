@@ -8,8 +8,13 @@
     if(typeof value === "object"){ try{return JSON.stringify(value);}catch(_){return String(value);} }
     return String(value).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"").trim();
   }
-  function dateStamp(){return new Date().toISOString().slice(0,10);}
-  function fileName(name){return safeText(name || "تقرير_الحالات").replace(/[\\/:*?"<>|]+/g,"_").replace(/\s+/g,"_") + "_" + dateStamp() + ".pdf";}
+  function fileName(options){
+    options=options||{};
+    var parts=options.fileNameParts&&options.fileNameParts.length?options.fileNameParts:[options.fileName||options.title||"تقرير الحالات"];
+    return window.SONA3_FILE_NAMES.build(parts,"pdf");
+  }
+  function withoutPdfExtension(name){return String(name||"").replace(/\.pdf$/i,"");}
+  function stripDateSuffix(name){return String(name||"").replace(/(?:_|\s|-)+\d{4}-\d{2}-\d{2}$/u,"");}
   function toBytes(dataUrl){
     var binary=atob(String(dataUrl).split(",")[1] || ""), out=new Uint8Array(binary.length);
     for(var i=0;i<binary.length;i++) out[i]=binary.charCodeAt(i)&255;
@@ -123,8 +128,7 @@
     return {images:images,orientation:landscape};
   }
   function download(blob,name){
-    if(typeof window.downloadBlob==="function")return window.downloadBlob(blob,name);
-    var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);
+    return window.SONA3_EXPORT_MANAGER.downloadBlob(blob,name);
   }
   async function create(options){var rendered=await renderPages(options);return pdfFromJpegs(rendered.images,rendered.orientation);}
   function openPreviewShell(title){
@@ -139,11 +143,12 @@
   function bytesBlobUrl(bytes,type){return URL.createObjectURL(new Blob([bytes],{type:type||"image/jpeg"}));}
   async function createAndDeliver(options){
     options=options||{}; if(!options.rows||!options.rows.length)throw new Error("لا توجد بيانات لإصدار التقرير");
-    var previewWindow=options.preview?openPreviewShell(options.title||"معاينة PDF"):null;
+    var name=fileName(options);
+    var previewWindow=options.preview?openPreviewShell(withoutPdfExtension(name)):null;
     if(options.preview&&!previewWindow)throw new Error("المتصفح منع فتح نافذة المعاينة. اسمح بالنوافذ المنبثقة ثم أعد المحاولة.");
     try{
       var rendered=await renderPages(options);
-      var blob=pdfFromJpegs(rendered.images,rendered.orientation),name=fileName(options.fileName||options.title);
+      var blob=pdfFromJpegs(rendered.images,rendered.orientation);
       if(options.preview){
         var doc=previewWindow.document,status=doc.getElementById("pdfPreviewStatus"),pages=doc.getElementById("pdfPreviewPages"),downloadHost=doc.getElementById("pdfPreviewDownload");
         var pdfUrl=URL.createObjectURL(blob),imageUrls=[];
@@ -187,7 +192,7 @@
       var rows=manageRows();if(!rows.length)throw new Error("لا توجد نتائج معروضة للطباعة");
       if(typeof window.warnPartialCaseDataset==="function"&&!window.warnPartialCaseDataset(rows,"manageResults"))return;
       var headers=(typeof window.getExportHeaders==="function"?window.getExportHeaders():[]),body=rows.map(function(r,i){return [i+1].concat(r.slice(1,headers.length));});
-      await createAndDeliver({title:"كشف إدارة الحالات",fileName:"كشف_إدارة_الحالات",headers:["م"].concat(headers.slice(1)),rows:body,fontSize:14,preview:true});
+      await createAndDeliver({title:"كشف إدارة الحالات",fileNameParts:["إدارة الحالات","كشف إدارة الحالات"],headers:["م"].concat(headers.slice(1)),rows:body,fontSize:14,preview:true});
     });};
     window.exportSelectedCasesPDF=function(){return withUi(async function(){
       if(!permission()){if(typeof window.showPermissionDenied==="function")window.showPermissionDenied();return;}
@@ -195,7 +200,10 @@
       if(typeof window.confirmLegacyLocalExport==="function"&&!window.confirmLegacyLocalExport("PDF للحالات المختارة من النتائج المحملة حاليًا",selected,null))return;
       var table=currentExportTable();if(!table)return;
       var fs=parseInt(document.getElementById("exportPdfFontSize")&&document.getElementById("exportPdfFontSize").value||"14",10)||14;
-      await createAndDeliver({title:(typeof window.getExportFileBaseName==="function"?window.getExportFileBaseName().replace(/_/g," "):"تقرير الحالات"),fileName:(typeof window.getExportFileBaseName==="function"?window.getExportFileBaseName():"تقرير_الحالات"),headers:["م"].concat(table.headers||[]),rows:(table.body||[]).map(function(r,i){return [i+1].concat(r);}),fontSize:fs});
+      var exportBase=typeof window.getExportFileBaseName==="function"?window.getExportFileBaseName():"تقرير_الحالات";
+      var exportLabel=stripDateSuffix(exportBase).replace(/_/g," ")||"تقرير الحالات";
+      var singleSubject=selected.length===1?(selected[0][1]||selected[0][10]||""):"";
+      await createAndDeliver({title:exportLabel,fileNameParts:["استخراج البيانات",exportLabel,singleSubject],headers:["م"].concat(table.headers||[]),rows:(table.body||[]).map(function(r,i){return [i+1].concat(r);}),fontSize:fs});
     });};
     try{previewManagePDF=window.previewManagePDF;}catch(_){} try{exportSelectedCasesPDF=window.exportSelectedCasesPDF;}catch(_){}
   }
