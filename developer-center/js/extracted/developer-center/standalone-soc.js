@@ -2,6 +2,8 @@
 var currentUser = null;
 var appSettings = {};
 window.currentUser = null;
+window.__SONA3_DEV_OWNER_VERIFIED__ = false;
+window.__SONA3_DEV_CONTEXT__ = null;
 window.AZKAR_MAIN_APP_URL = window.AZKAR_MAIN_APP_URL || '../index.html';
 window.__SONA3_V510_DIRECT_DEV_EXIT__ = true;
 
@@ -17,17 +19,19 @@ function showLoader(message){var m=$('socLoaderMask');if(m){$('socLoaderText').t
 function hideLoader(){var m=$('socLoaderMask');if(m)m.style.display='none';}
 function safeParse(value){try{return JSON.parse(value||'null');}catch(_){return null;}}
 function normalizeRole(value){return String(value||'').toLowerCase().replace(/[\s-]+/g,'_').replace(/[^a-z0-9_]/g,'');}
-function isSuperAdminUser(user){var r=normalizeRole(user&&(user.roleCode||user.role_code||user.role));return r==='super_admin'||r==='superadmin'||r==='owner'||r==='system_owner';}
+function isSuperAdminUser(user){var r=normalizeRole(user&&(user.roleCode||user.role_code||user.role));return r==='super_admin'||r==='owner'||r==='system_owner';}
 function showLogin(message){
   if($('loginScreen'))$('loginScreen').style.display='flex';
-  if($('mainApp'))$('mainApp').style.display='none';
+  if($('mainApp')){$('mainApp').style.display='none';$('mainApp').hidden=true;$('mainApp').inert=true;}
+  if($('systemAdminCenter')){$('systemAdminCenter').hidden=true;$('systemAdminCenter').inert=true;}
   if($('loginError')){$('loginError').textContent=message||'يجب فتح مركز التشغيل من داخل المنظومة بعد تسجيل الدخول بصلاحية مالك النظام.';$('loginError').style.display='block';}
 }
 function formatSocUsername(user){var name=String(user&&(user.username||user.displayName)||'مستخدم');return name.length>12?'...'+name.slice(-9):name;}
 function getSocUserInitial(user){var name=String(user&&(user.username||user.displayName)||'K').trim();var ch=name.replace(/^\.+/,'').charAt(0)||'K';return ch.toUpperCase?ch.toUpperCase():ch;}
 function showApp(){
   if($('loginScreen'))$('loginScreen').style.display='none';
-  if($('mainApp'))$('mainApp').style.display='block';
+  if($('mainApp')){$('mainApp').hidden=false;$('mainApp').inert=false;$('mainApp').style.display='block';}
+  if($('systemAdminCenter')){$('systemAdminCenter').hidden=false;$('systemAdminCenter').inert=false;}
   var user=currentUser||{};
   if($('socCurrentUser'))$('socCurrentUser').textContent=formatSocUsername(user);
   if($('socCurrentUserAvatar'))$('socCurrentUserAvatar').textContent=getSocUserInitial(user);
@@ -35,7 +39,23 @@ function showApp(){
 }
 function clearLegacyBypass(){SOC_LEGACY_KEYS.forEach(function(key){try{localStorage.removeItem(key);}catch(_){}});}
 function getSession(){try{return safeParse(localStorage.getItem(SOC_SESSION_KEY));}catch(_){return null;}}
-function permission(context,key){var permissions=context&&context.permissions||{};return permissions[key]===true;}
+function permission(context,key){
+  var permissions=context&&context.permissions||{};
+  var snake=String(key||'').replace(/[A-Z]/g,function(ch){return '_'+ch.toLowerCase();});
+  return permissions[key]===true||permissions[snake]===true;
+}
+async function fetchCurrentContext(config,headers){
+  var names=['current_app_context_v612','current_app_context_v610','current_app_context_v609','current_app_context_v607','current_app_context'];
+  var lastError=null;
+  for(var i=0;i<names.length;i++){
+    var response=await fetch(config.supabaseUrl+'/rest/v1/rpc/'+names[i],{method:'POST',headers:headers,body:'{}',cache:'no-store'});
+    var text=await response.text(),data=null;
+    try{data=text?JSON.parse(text):null;}catch(_){}
+    if(response.ok&&data)return {context:data,version:names[i]};
+    lastError=new Error(data&&(data.message||data.error)||'تعذر التحقق من السياق');
+  }
+  throw lastError||new Error('تعذر التحقق من صلاحيات مركز التشغيل.');
+}
 async function validateOwnerSession(){
   var config=window.SONA3_CONFIG||{};
   var session=getSession();
@@ -44,25 +64,34 @@ async function validateOwnerSession(){
   var authResponse=await fetch(config.supabaseUrl+'/auth/v1/user',{headers:headers,cache:'no-store'});
   if(!authResponse.ok)throw new Error('انتهت جلسة الدخول. سجل الدخول من المنظومة مرة أخرى.');
   var authUser=await authResponse.json();
-  var contextResponse=await fetch(config.supabaseUrl+'/rest/v1/rpc/current_app_context',{method:'POST',headers:headers,body:'{}',cache:'no-store'});
-  var text=await contextResponse.text(),context=null;
-  try{context=text?JSON.parse(text):null;}catch(_){}
-  if(!contextResponse.ok||!context||!context.profile)throw new Error('تعذر التحقق من صلاحيات مركز التشغيل.');
+  var contextResult=await fetchCurrentContext(config,headers);
+  var context=contextResult.context;
+  if(!context||!context.profile)throw new Error('تعذر التحقق من صلاحيات مركز التشغيل.');
   var profile=context.profile;
+  var profileUserId=profile.user_id||profile.id||'';
+  if(profileUserId&&authUser.id&&String(profileUserId)!==String(authUser.id))throw new Error('بيانات الجلسة لا تطابق حساب مركز التشغيل.');
   if(profile.is_active!==true||profile.deleted_at)throw new Error('الحساب غير مفعل.');
   if(!isSuperAdminUser(profile)||!permission(context,'canManageSystem'))throw new Error('مركز التشغيل متاح لمالك النظام فقط.');
-  currentUser={id:authUser.id,username:profile.username,displayName:profile.display_name||profile.username,roleCode:profile.role_code,role:'SuperAdmin',roleLabel:context.role_label||'مالك النظام',isActive:true,canManageSystem:true};
+  currentUser={id:authUser.id,username:profile.username,displayName:profile.display_name||profile.username,roleCode:profile.role_code,role:'super_admin',roleLabel:context.role_label||'مالك النظام',isActive:true,canManageSystem:true};
   window.currentUser=currentUser;
+  window.__SONA3_DEV_CONTEXT__=Object.freeze({
+    profile:Object.freeze(Object.assign({},profile)),
+    permissions:Object.freeze(Object.assign({},context.permissions||{})),
+    contextVersion:contextResult.version,
+    permissionStamp:context.permission_stamp||context.permissionStamp||''
+  });
+  window.__SONA3_DEV_OWNER_VERIFIED__=true;
+  window.dispatchEvent(new CustomEvent('sona3:developer-owner-verified',{detail:{contextVersion:contextResult.version}}));
   return currentUser;
 }
 async function enterDeveloperCenter(){
   showLoader('جاري التحقق من جلسة المالك والصلاحيات...');
   try{clearLegacyBypass();await validateOwnerSession();showApp();showToast('تم فتح مركز التشغيل بصلاحية موثقة','success',2800);return true;}
-  catch(error){currentUser=null;window.currentUser=null;showLogin(error&&error.message);return false;}
+  catch(error){currentUser=null;window.currentUser=null;window.__SONA3_DEV_OWNER_VERIFIED__=false;window.__SONA3_DEV_CONTEXT__=null;showLogin(error&&error.message);return false;}
   finally{hideLoader();}
 }
 async function login(){return enterDeveloperCenter();}
-function clearSocSession(){currentUser=null;window.currentUser=null;clearLegacyBypass();}
+function clearSocSession(){currentUser=null;window.currentUser=null;window.__SONA3_DEV_OWNER_VERIFIED__=false;window.__SONA3_DEV_CONTEXT__=null;clearLegacyBypass();}
 function logout(){clearSocSession();openMainApp(false);}
 function doExitSystemAdminMode(){clearSocSession();openMainApp(false);return true;}
 function exitSystemAdminMode(){showSocConfirm('الخروج من وضع المطور','هل تريد الخروج من وضع المطور والعودة للمنظومة؟',doExitSystemAdminMode);return false;}
@@ -83,7 +112,7 @@ function openMainApp(newTab){var url=mainAppUrl();if(newTab===false){window.loca
 window.addEventListener('DOMContentLoaded',function(){
   clearLegacyBypass();
   if($('loginBtn'))$('loginBtn').addEventListener('click',enterDeveloperCenter);
-  ['loginUsername','loginPassword'].forEach(function(id){var el=$(id);if(el)el.addEventListener('keydown',function(e){if(e.key==='Enter')enterDeveloperCenter();});});
+  if($('returnToMainBtn'))$('returnToMainBtn').addEventListener('click',function(){openMainApp(false);});
   enterDeveloperCenter();
 });
 window.isSocSkipLoginEnabled=function(){return false;};

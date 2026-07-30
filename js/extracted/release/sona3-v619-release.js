@@ -5,7 +5,7 @@
   window.__SONA3_V619_RELEASE__ = true;
 
   var VERSION = "v6.2.0";
-  var BUILD = "v620-20260730-release";
+  var BUILD = "v620-20260730-remediation2";
   var hiddenSplash = false;
   var splashHideRequested = false;
   var splashCssWaitStartedAt = 0;
@@ -47,9 +47,8 @@
   }
 
   var REQUIRED_BOOT_CSS = [
-    "sona3-v081-inline-css.css",
-    "sona3-v618-release.css",
-    "sona3-v619-release.css"
+    "sona3-early-safety-v620.css",
+    "sona3-v620-runtime.css"
   ];
 
   function criticalCssLinks(){
@@ -246,7 +245,7 @@
   }
 
   function installDistribution(){
-    window.switchDeliveryTab=function(tab){
+    var uiSwitch=function(tab){
       ["manage","review","print","direct"].forEach(function(t){
         var panel=document.getElementById("dtPanel"+t.charAt(0).toUpperCase()+t.slice(1));
         var btn=document.getElementById("dtTab"+t.charAt(0).toUpperCase()+t.slice(1)+"Btn");
@@ -260,6 +259,11 @@
       }
       setTimeout(function(){applyRegionSelectScope(document.getElementById("distribution")||document);},0);
     };
+    if(window.SONA3_DISTRIBUTION && typeof window.SONA3_DISTRIBUTION.switchTab==="function"){
+      window.switchDeliveryTab=window.SONA3_DISTRIBUTION.switchTab;
+    }else{
+      window.switchDeliveryTab=uiSwitch;
+    }
     window.markDeliveryAllReceived=function(){runBulk("استلم","all");};
     window.markDeliveryAllPostponed=function(){runBulk("مؤجل","all");};
     window.markDeliveryAllNotReceived=function(){runBulk("لم يستلم","all");};

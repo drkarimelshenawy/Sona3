@@ -74,8 +74,7 @@
   }
 
   function currentUserObj(){
-    return safe(function(){ return window.currentUser || (typeof currentUser !== 'undefined' ? currentUser : null); }, null) ||
-      safe(function(){ return JSON.parse(localStorage.getItem('azkar.soc.currentUser') || localStorage.getItem('currentUser') || 'null'); }, null) || {};
+    return window.__SONA3_DEV_OWNER_VERIFIED__ === true ? (window.currentUser || {}) : {};
   }
   function currentUsername(){
     var u = currentUserObj();
@@ -86,10 +85,13 @@
     return String(u.role || u.Role || u.roleCode || u.RoleCode || '').trim();
   }
   function isSuperAdmin(){
-    var u = currentUserObj();
-    var role = String(u.role || u.Role || u.roleCode || u.RoleCode || '').trim().toLowerCase().replace(/[\s\-]+/g, '_');
-    var name = String(u.username || u.Username || '').trim().toLowerCase();
-    return role === 'super_admin' || role === 'superadmin' || role === 'super_admin_' || role === 'super' || role === 'owner' || role === 'system_owner' || name === 'super_admin' || name === 'superadmin';
+    var context = window.__SONA3_DEV_CONTEXT__ || {};
+    var profile = context.profile || {};
+    var permissions = context.permissions || {};
+    var role = String(profile.role_code || profile.roleCode || '').trim().toLowerCase().replace(/[\s\-]+/g, '_');
+    var canManage = permissions.canManageSystem === true || permissions.can_manage_system === true;
+    return window.__SONA3_DEV_OWNER_VERIFIED__ === true && canManage &&
+      (role === 'super_admin' || role === 'owner' || role === 'system_owner');
   }
   function savedSession(){ return safe(function(){ return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); }, null); }
   function accessToken(){ var s = savedSession(); return s && s.access_token || ''; }
@@ -101,6 +103,7 @@
     };
   }
   function supabaseRequest(path, options){
+    if(!isSuperAdmin()) return Promise.reject(new Error('لم يكتمل التحقق من صلاحية مالك النظام.'));
     if(!CONFIG.supabaseUrl) return Promise.reject(new Error('رابط التخزين الرئيسي غير مضبوط'));
     options = options || {};
     options.headers = Object.assign(supabaseHeaders(), options.headers || {});
@@ -439,18 +442,38 @@
   }
   function exportSystemConfigBackup(){
     return Promise.all([
-      supabaseRequest('/rest/v1/roles?select=*').catch(function(){ return []; }),
-      supabaseRequest('/rest/v1/permissions?select=*').catch(function(){ return []; }),
-      supabaseRequest('/rest/v1/settings?select=*').catch(function(){ return []; }),
-      supabaseRequest('/rest/v1/system_settings?select=*').catch(function(){ return []; }),
-      supabaseRequest('/rest/v1/case_form_sections?select=*').catch(function(){ return []; }),
-      supabaseRequest('/rest/v1/case_fields?select=*').catch(function(){ return []; }),
-      supabaseRequest('/rest/v1/lookup_lists?select=*').catch(function(){ return []; }),
-      supabaseRequest('/rest/v1/lookup_options?select=*').catch(function(){ return []; }),
-      supabaseRequest('/rest/v1/output_templates?select=*').catch(function(){ return []; }),
-      supabaseRequest('/rest/v1/output_template_fields?select=*').catch(function(){ return []; })
+      supabaseRequest('/rest/v1/roles?select=*'),
+      supabaseRequest('/rest/v1/permissions?select=*'),
+      supabaseRequest('/rest/v1/settings?select=*'),
+      supabaseRequest('/rest/v1/system_settings?select=*'),
+      supabaseRequest('/rest/v1/case_form_sections?select=*'),
+      supabaseRequest('/rest/v1/case_fields?select=*'),
+      supabaseRequest('/rest/v1/lookup_lists?select=*'),
+      supabaseRequest('/rest/v1/lookup_options?select=*'),
+      supabaseRequest('/rest/v1/output_templates?select=*'),
+      supabaseRequest('/rest/v1/output_template_fields?select=*')
     ]).then(function(parts){
-      return {success:true, fileName:'sona3_config_backup_' + new Date().toISOString().slice(0,10) + '.json', backup:{createdAt:nowIso(), roles:parts[0], permissions:parts[1], settings:parts[2], system_settings:parts[3], case_form_sections:parts[4], case_fields:parts[5], lookup_lists:parts[6], lookup_options:parts[7], output_templates:parts[8], output_template_fields:parts[9]}};
+      return {
+        success:true,
+        complete:true,
+        fileName:'Sona3_Settings_Backup_' + new Date().toISOString().slice(0,10) + '.json',
+        backup:{
+          format:'sona3-settings-backup-v1',
+          complete:true,
+          createdAt:nowIso(),
+          warning:'هذا الملف خاص بتهيئة النظام ولا يتضمن بيانات الحالات أو الصور.',
+          roles:parts[0],
+          permissions:parts[1],
+          settings:parts[2],
+          system_settings:parts[3],
+          case_form_sections:parts[4],
+          case_fields:parts[5],
+          lookup_lists:parts[6],
+          lookup_options:parts[7],
+          output_templates:parts[8],
+          output_template_fields:parts[9]
+        }
+      };
     });
   }
 
@@ -465,8 +488,7 @@
     if(action === 'updateSettings') return saveSettingsRows('settings', Object.keys(payload.settings || {}).map(function(k){ return {key:k, value:payload.settings[k]}; }));
     if(action === 'getSystemChangeLog'){
       return supabaseRequest('/rest/v1/audit_logs?select=*&order=created_at.desc&limit=' + (Number(payload.limit) || 60))
-        .then(function(rows){ return {success:true, logs:rows || []}; })
-        .catch(function(){ return {success:true, logs:[]}; });
+        .then(function(rows){ return {success:true, logs:rows || []}; });
     }
     if(action === 'getRolePermissionsBundle') return loadRolePermissionsBundle();
     if(action === 'saveRoleDefinition') return saveRoleDefinition(payload.role);
@@ -498,10 +520,31 @@
     if(action === 'reorderCaseFields'){
       return Promise.all(asArray(payload.orderedFieldIds).map(function(id,index){ return restWrite('/rest/v1/case_fields?id=eq.'+enc(id),'PATCH',{sort_order:(index+1)*10,updated_at:nowIso()}); })).then(function(){ return {success:true,message:'تم ترتيب الحقول'}; });
     }
+    if(action === 'reorderLookupOptions'){
+      return Promise.all(asArray(payload.orderedOptionIds).map(function(id,index){ return restWrite('/rest/v1/lookup_options?id=eq.'+enc(id),'PATCH',{sort_order:(index+1)*10,updated_at:nowIso()}); })).then(function(){ return {success:true,message:'تم ترتيب الاختيارات'}; });
+    }
+    if(action === 'reorderOutputTemplateFields'){
+      return Promise.all(asArray(payload.order).map(function(id,index){ return restWrite('/rest/v1/output_template_fields?id=eq.'+enc(id),'PATCH',{sort_order:(index+1)*10,updated_at:nowIso()}); })).then(function(){ return {success:true,message:'تم ترتيب بنود القالب'}; });
+    }
+    if(action === 'reorderOutputTemplates'){
+      return Promise.all(asArray(payload.order).map(function(id,index){ return restWrite('/rest/v1/output_templates?id=eq.'+enc(id),'PATCH',{sort_order:(index+1)*10,updated_at:nowIso()}); })).then(function(){ return {success:true,message:'تم ترتيب القوالب'}; });
+    }
     if(action === 'exportSystemConfigBackup') return exportSystemConfigBackup();
-    if(action === 'getSystemFinalAuditBundle') return Promise.resolve({success:true, checks:[{name:'Supabase-only runtime', status:'ok', message:'وضع المطور يستخدم Supabase router'}], generatedAt:nowIso()});
+    if(action === 'getSystemFinalAuditBundle'){
+      return runHealthChecks().then(function(){
+        var checks=asArray(state.data.health&&state.data.health.checks);
+        var summary={ok:0,warnings:0,unknown:0,errors:0};
+        checks.forEach(function(check){
+          if(check.status==='ok') summary.ok++;
+          else if(check.status==='warning') summary.warnings++;
+          else if(check.status==='unknown'||check.status==='blocked') summary.unknown++;
+          else summary.errors++;
+        });
+        return {success:true,checks:checks,summary:summary,generatedAt:nowIso()};
+      });
+    }
     if(/^setup|^seed|^reorder|^restore|^createSystemDriveBackup|^setupAdminToolsSchema/.test(action)){
-      return Promise.resolve({success:true, message:'هذه العملية أصبحت Supabase-only. الجداول تُجهز عبر SQL migration، والقراءة/الحفظ المباشر مفعلان من الواجهة.'});
+      return Promise.reject(Object.assign(new Error('العملية غير مفعلة لأنها تحتاج Migration أو خدمة خادم موثقة.'),{code:'UNSUPPORTED_SERVER_ACTION',blocked:true}));
     }
     if(action === 'setMaintenanceMode') return saveSettingsRows('system_settings', [
       {key:'maintenance.enabled', value:payload.enabled ? 'TRUE' : 'FALSE'},
@@ -564,7 +607,7 @@
     var systemName = map['identity.systemName'] || map['appName'] || '';
     var orgName = map['identity.orgName'] || '';
     var shortName = map['identity.shortName'] || orgName || '';
-    var version = String(map['identity.versionLabel'] || legacySetting('appVersion', '') || '').replace(/^الإصدار\s*/i,'').trim();
+    var version = String(CONFIG.appVersion || 'v6.2.0');
     var accent = map['design.accentColor'] || legacySetting('primaryColor', '') || map['primaryColor'] || '';
     var secondary = legacySetting('secondaryColor', '#2563eb') || '#2563eb';
     var loginTitle = map['texts.loginTitle'] || systemName;
@@ -700,6 +743,9 @@
       var on = b.getAttribute('data-section') === state.activeSection;
       b.classList.toggle('active', on);
       if(on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
+      if(on && typeof b.scrollIntoView === 'function'){
+        requestAnimationFrame(function(){ b.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'}); });
+      }
     });
   }
 
@@ -1246,13 +1292,13 @@
       '<div class="soc2-card-actions"><button type="submit" class="soc2-btn primary">حفظ شاشة الدخول</button></div></form>';
   }
   function renderOtherIdentityPane(){
-    var version = settingVal('identity.versionLabel', legacySetting('appVersion','v6.2.0'));
+    var version = String(CONFIG.appVersion || 'v6.2.0');
     var maintenanceTitle = settingVal('texts.maintenanceTitle','المنظومة في وضع الصيانة');
     var accessDenied = settingVal('texts.accessDenied','ليس لديك صلاحية لتنفيذ هذا الإجراء');
     var accessEditable = settingCanEdit('texts.accessDenied');
     return '<form id="soc2OtherIdentityForm" class="soc2-identity-pane" onsubmit="return SOC.saveOtherIdentitySettings()">'+
       '<div class="soc2-pane-head"><div><h3>أخرى</h3><p>رقم الإصدار والنصوص العامة فقط. تشغيل الصيانة نفسه موجود في قسم حماية وضع المطور.</p></div>'+badge('نصوص عامة','muted')+'</div>'+ 
-      textInput('versionLabel','رقم الإصدار', version, 'يتم تحديث رقم النسخة في شاشة الدخول والقائمة الجانبية وكل شارات الإصدار.')+
+      '<label class="soc2-field"><span>رقم الإصدار التنفيذي</span><input name="versionLabel" type="text" value="'+esc(version)+'" readonly aria-readonly="true"></label><p class="soc2-field-help">ثابت داخل البناء الحالي ولا يمكن تغييره من الإعدادات.</p>'+
       textInput('maintenanceTitle','عنوان الصيانة', maintenanceTitle, '')+
       textArea('accessDenied','رسالة رفض الوصول', accessDenied, accessEditable?'':'هذا الحقل مقفل في SystemSettings الحالي؛ سيتم حفظه في إعدادات الواجهة إن سمح الربط العام.')+
       '<section class="soc2-live-preview-block"><h4>معاينة النصوص</h4><div id="soc2OtherPreview" class="soc2-other-preview"><b>الإصدار: '+esc(version)+'</b><span>'+esc(maintenanceTitle)+'</span><small>'+esc(accessDenied)+'</small></div></section>'+ 
@@ -1293,7 +1339,7 @@
       mergeSettingsMap(localMap);
       updateLegacyLocalSettings(legacyMap || {});
       if(legacyMap && legacyMap.appVersion){
-        try{ localStorage.setItem('sona3.runtime.version',String(legacyMap.appVersion).replace(/^الإصدار\s*/i,'').trim()); }catch(_){}
+        try{ localStorage.removeItem('sona3.runtime.version'); }catch(_){}
         safe(function(){ if(window.SONA3_VERSION_SYNC&&window.SONA3_VERSION_SYNC.apply) window.SONA3_VERSION_SYNC.apply(legacyMap.appVersion,{persist:true,source:'soc-save'}); });
       }
       applySystemSettingsBridge();
@@ -1328,15 +1374,11 @@
   }
   function saveOtherIdentitySettings(){
     var f=$('#soc2OtherIdentityForm'); if(!f) return false;
-    var rawVersion=(f.elements.versionLabel.value||'').trim();
-    var versionCheck=window.SONA3_VERSION_SYNC&&window.SONA3_VERSION_SYNC.validate?window.SONA3_VERSION_SYNC.validate(rawVersion):{valid:/^v\d+\.\d+\.\d+$/.test(rawVersion),version:rawVersion,error:'اكتب رقم الإصدار بالصيغة v6.2.0'};
-    if(!versionCheck.valid){toast(versionCheck.error||'رقم الإصدار غير صحيح','warning');return false;}
-    var version=versionCheck.version; var maintenanceTitle=(f.elements.maintenanceTitle.value||'').trim(); var accessDenied=(f.elements.accessDenied.value||'').trim();
+    var maintenanceTitle=(f.elements.maintenanceTitle.value||'').trim(); var accessDenied=(f.elements.accessDenied.value||'').trim();
     return commitIdentitySettings([
-      {key:'identity.versionLabel', value:version},
       {key:'texts.maintenanceTitle', value:maintenanceTitle},
       {key:'texts.accessDenied', value:accessDenied}
-    ], {appVersion:version, maintenanceTitle:maintenanceTitle, accessDenied:accessDenied}, 'تم حفظ النصوص العامة ورقم الإصدار');
+    ], {maintenanceTitle:maintenanceTitle, accessDenied:accessDenied}, 'تم حفظ النصوص العامة');
   }
   function renderSettingCard(s){ return '<article class="soc2-setting-card"><div><span>'+esc(groupLabel(s.group))+'</span><h4>'+esc(s.label||s.key)+'</h4><p>'+esc(formatSettingValue(s))+'</p></div><div>'+(s.editable?badge('قابل للتعديل','ok'):badge('مغلق','muted'))+button('تعديل','tiny primary','SOC.openSettingModal(\''+esc(s.key)+'\')', s.editable?'':'disabled')+'</div></article>'; }
   function formatSettingValue(s){ if(s.type==='boolean') return bool(s.value)?'مفعل':'غير مفعل'; return String(s.value||'') || '—'; }
@@ -1417,41 +1459,53 @@
   /* Health */
   function runHealthChecks(){
     var checks = [
-      ['جلسة الدخول', function(){ return accessToken() ? Promise.resolve('جلسة فعالة') : Promise.reject(new Error('افتح المركز من التطبيق بعد تسجيل الدخول')); }],
-      ['إعدادات التطبيق', function(){ return CONFIG.supabaseUrl && CONFIG.supabaseAnonKey ? Promise.resolve('الإعدادات الأساسية موجودة') : Promise.reject(new Error('إعدادات الاتصال غير مكتملة')); }],
-      ['المستخدمون', function(){ return supabaseRequest('/rest/v1/profiles?select=id&limit=1').then(summaryFromResponse); }],
-      ['المناطق', function(){ return supabaseRequest('/rest/v1/regions?select=id,name&limit=1').then(summaryFromResponse); }],
-      ['الحالات', function(){ return supabaseRequest('/rest/v1/cases?select=id&limit=1').then(summaryFromResponse); }],
-      ['الإعدادات', function(){ return supabaseRequest('/rest/v1/settings?select=setting_key&limit=1').then(summaryFromResponse); }],
-      ['الخدمات الطبية', function(){ return supabaseRequest('/rest/v1/medical_requests?select=id&limit=1').then(summaryFromResponse); }],
-      ['R2 Worker', function(){ return CONFIG.r2WorkerUrl ? Promise.resolve('رابط رفع الصور مضبوط في الإعدادات') : Promise.reject(new Error('رابط رفع الصور غير مضبوط')); }]
+      {name:'جلسة المالك', run:function(){ return isSuperAdmin()&&accessToken() ? Promise.resolve({status:'ok',message:'تم التحقق من الحساب والصلاحية من الخادم.'}) : Promise.resolve({status:'failed',message:'لا توجد جلسة مالك موثقة.'}); }},
+      {name:'تطابق الإصدار', run:function(){
+        var expected='v6.2.0';
+        var actual=String(CONFIG.appVersion||'');
+        return Promise.resolve(actual===expected?{status:'ok',message:'الإصدار التنفيذي متطابق: '+expected}:{status:'failed',message:'عدم تطابق الإصدار التنفيذي.'});
+      }},
+      {name:'المستخدمون — قراءة', run:function(){ return supabaseRequest('/rest/v1/profiles?select=id&limit=1').then(readCheck); }},
+      {name:'المناطق — قراءة', run:function(){ return supabaseRequest('/rest/v1/regions?select=id,name&limit=1').then(readCheck); }},
+      {name:'الحالات — قراءة', run:function(){ return supabaseRequest('/rest/v1/cases?select=id&limit=1').then(readCheck); }},
+      {name:'الإعدادات — قراءة', run:function(){ return supabaseRequest('/rest/v1/settings?select=setting_key&limit=1').then(readCheck); }},
+      {name:'الخدمات الطبية — قراءة', run:function(){ return supabaseRequest('/rest/v1/medical_requests?select=id&limit=1').then(readCheck); }},
+      {name:'تخزين الصور والروابط الموقعة', run:function(){ return Promise.resolve(CONFIG.r2WorkerUrl?{status:'unknown',message:'الرابط مضبوط، لكن الرفع والتنزيل الفعلي لم يُختبرا في هذا الفحص الآمن.'}:{status:'warning',message:'رابط خدمة الصور غير مضبوط.'}); }},
+      {name:'مصفوفة RLS حسب الأدوار', run:function(){ return Promise.resolve({status:'unknown',message:'تحتاج بيئة Staging واختبارات مستخدمين حقيقية.'}); }},
+      {name:'الكتابة الذرية والتراجع', run:function(){ return Promise.resolve({status:'unknown',message:'لم تُنفذ كتابة اختبارية على بيانات الإنتاج.'}); }}
     ];
-    var promises = checks.map(function(c){ return c[1]().then(function(message){ return {name:c[0], status:'ok', message:message || 'سليم'}; }).catch(function(err){ return {name:c[0], status:'error', message:err.message}; }); });
+    var promises = checks.map(function(check){
+      return check.run().then(function(result){
+        result=result||{};
+        return {name:check.name,status:result.status||'ok',message:result.message||'تم الاختبار بنجاح.'};
+      }).catch(function(err){
+        return {name:check.name,status:'failed',message:err&&err.message||'تعذر تنفيذ الفحص.'};
+      });
+    });
     return Promise.all(promises).then(function(rows){ state.data.health = {checks:rows, generatedAt:new Date().toLocaleString('ar-EG')}; });
   }
-  function summaryFromResponse(res){ if(res && res.message) return res.message; if(Array.isArray(res)) return 'تم الوصول للجدول'; if(res && res.rows) return 'تم الوصول للبيانات'; return 'سليم'; }
-  function renderHealth(){ var h=state.data.health; var actions=button('إعادة الفحص','primary','SOC.reload(\'health\')'); return '<div class="soc2-section">'+sectionHead('فحص النظام','فحص النظام','فحص حالة الاتصال والبنية الأساسية بدون عرض روابط أو تفاصيل تقنية حساسة.',actions)+(h?'<div class="soc2-health-grid">'+h.checks.map(function(c){return '<article class="soc2-health-card '+c.status+'"><b>'+esc(c.name)+'</b><span>'+(c.status==='ok'?'سليم':'خطأ')+'</span><p>'+esc(c.message)+'</p></article>';}).join('')+'</div><p class="soc2-muted">آخر فحص: '+esc(h.generatedAt)+'</p>':empty('لم يتم الفحص بعد'))+'</div>'; }
+  function readCheck(){ return {status:'ok',message:'نجح اختبار القراءة بصلاحية المالك الحالية.'}; }
+  function healthLabel(status){
+    return {ok:'سليم',warning:'تحذير',unknown:'غير مُختبر',blocked:'محجوب',failed:'خطأ',error:'خطأ'}[status]||'غير معروف';
+  }
+  function renderHealth(){ var h=state.data.health; var actions=button('إعادة الفحص','primary','SOC.reload(\'health\')'); return '<div class="soc2-section">'+sectionHead('فحص النظام','فحص النظام','فحوصات قراءة آمنة مع تمييز ما لم يُختبر فعليًا، دون أي كتابة على بيانات الإنتاج.',actions)+(h?'<div class="soc2-health-grid">'+h.checks.map(function(c){return '<article class="soc2-health-card '+c.status+'"><b>'+esc(c.name)+'</b><span>'+esc(healthLabel(c.status))+'</span><p>'+esc(c.message)+'</p></article>';}).join('')+'</div><p class="soc2-muted">آخر فحص: '+esc(h.generatedAt)+'</p>':empty('لم يتم الفحص بعد'))+'</div>'; }
 
   /* Admin tools */
-  function loadAdminTools(){ return apps({action:'getSystemChangeLog',limit:60}).then(function(res){ state.data.adminTools.logs = asArray(res.logs); }).catch(function(){ state.data.adminTools.logs=[]; }); }
-  function renderAdminTools(){ var d=state.data.adminTools; var actions=button('تحديث السجل','light','SOC.reload()'); return '<div class="soc2-section">'+sectionHead('الفحص والنسخ الاحتياطي','إدارة الفحص والنسخ الاحتياطي','أدوات المالك للفحص النهائي والنسخ الاحتياطي وتصدير واسترجاع إعدادات المركز.',actions)+
+  function loadAdminTools(){ return apps({action:'getSystemChangeLog',limit:60}).then(function(res){ state.data.adminTools.logs = asArray(res.logs); state.data.adminTools.loadError=''; }).catch(function(error){ state.data.adminTools.logs=[]; state.data.adminTools.loadError=error&&error.message||'تعذر تحميل السجل.'; }); }
+  function renderAdminTools(){ var d=state.data.adminTools; var actions=button('تحديث السجل','light','SOC.reload()'); return '<div class="soc2-section">'+sectionHead('الفحص ونسخة الإعدادات','إدارة الفحص ونسخة الإعدادات','فحص قراءة آمن وتصدير نسخة تهيئة واضحة لا تشمل بيانات الحالات أو الصور.',actions)+
     '<div class="soc2-tools-grid">'+
-      toolCard('فحص نهائي شامل','يتحقق من جاهزية شيتات التهيئة والدوال المطلوبة.','SOC.runFinalAudit()','تشغيل الفحص')+
-      toolCard('نسخة احتياطية كاملة','إنشاء نسخة كاملة من ملف البيانات على Google Drive.','SOC.createDriveBackup()','إنشاء نسخة')+
-      toolCard('تصدير إعدادات المركز','تنزيل ملف JSON يحتوي إعدادات المركز فقط.','SOC.exportConfigBackup()','تصدير JSON')+
-      toolCard('استرجاع إعدادات','استرجاع إعدادات المركز من ملف JSON مع تأكيد أمان.','SOC.openRestoreModal()','استرجاع')+
+      toolCard('تقرير جاهزية آمن','يعرض نتائج فحوصات القراءة ويحدد بوضوح الاختبارات التي تحتاج Staging.','SOC.runFinalAudit()','تشغيل التقرير')+
+      toolCard('تصدير تهيئة النظام','تنزيل JSON لإعدادات المركز والقوائم والقوالب فقط، بدون الحالات أو الصور.','SOC.exportConfigBackup()','تصدير الإعدادات')+
     '</div>'+
-    '<section class="soc2-panel"><div class="soc2-panel-head"><b>آخر الإجراءات</b><span>'+d.logs.length+'</span></div><div class="soc2-log-list">'+(d.logs.length?d.logs.map(function(x){return '<div><b>'+esc(x.Action||x.action||x.changeAction||'إجراء')+'</b><span>'+esc(x.Timestamp||x.timestamp||x.CreatedAt||'')+' · '+esc(x.Details||x.details||x.Status||'')+'</span></div>';}).join(''):empty('لا يوجد سجل بعد'))+'</div></section>'+ 
+    '<section class="soc2-panel"><div class="soc2-panel-head"><b>آخر الإجراءات</b><span>'+d.logs.length+'</span></div>'+(d.loadError?'<div class="soc2-warning">'+esc(d.loadError)+'</div>':'')+'<div class="soc2-log-list">'+(d.logs.length?d.logs.map(function(x){return '<div><b>'+esc(x.Action||x.action||x.changeAction||'إجراء')+'</b><span>'+esc(x.Timestamp||x.timestamp||x.CreatedAt||'')+' · '+esc(x.Details||x.details||x.Status||'')+'</span></div>';}).join(''):empty(d.loadError?'تعذر تحميل السجل':'لا يوجد سجل بعد'))+'</div></section>'+ 
     '</div>'; }
   function setupAdminToolsSchema(){ return apps({action:'setupAdminToolsSchema'}, 120000).then(function(res){ toast(res.message || 'تم تجهيز أدوات الإدارة', 'success'); reload('adminTools'); }).catch(function(err){ toast(err.message, 'error'); }); }
   function toolCard(title,desc,onclick,label){return '<article class="soc2-tool-card"><h4>'+esc(title)+'</h4><p>'+esc(desc)+'</p><button type="button" class="soc2-btn primary" onclick="'+onclick+'">'+esc(label)+'</button></article>';}
   function runFinalAudit(){ return apps({action:'getSystemFinalAuditBundle'},120000).then(function(res){ state.data.adminTools.audit=res; openModal('نتيجة الفحص النهائي', renderAuditResult(res), [{label:'إغلاق',cls:'primary',action:closeModal}]); }); }
-  function renderAuditResult(res){ var sum=res.summary||{}; return '<div class="soc2-audit"><div>'+badge('سليم: '+(sum.ok||0),'ok')+badge('تحذيرات: '+(sum.warnings||0),'warn')+badge('أخطاء: '+(sum.errors||0),'danger')+'</div><div class="soc2-health-grid">'+asArray(res.configSheets).concat(asArray(res.runtimeSheets)).map(function(x){return '<article class="soc2-health-card '+(x.exists?(x.status||'ok'):'error')+'"><b>'+esc(x.name)+'</b><span>'+(x.exists?'موجود':'غير موجود')+'</span><p>'+esc(x.message||'')+'</p></article>';}).join('')+'</div></div>'; }
-  function createDriveBackup(){ confirmAction('إنشاء نسخة احتياطية كاملة؟','سيتم إنشاء نسخة كاملة من ملف البيانات على Google Drive.',function(){return apps({action:'createSystemDriveBackup'},180000).then(function(res){openModal('تم إنشاء النسخة','<div class="soc2-success"><h3>'+esc(res.message||'تم إنشاء نسخة احتياطية')+'</h3><p>'+esc(res.fileName||'')+'</p>'+(res.fileUrl?'<a class="soc2-btn primary" href="'+esc(res.fileUrl)+'" target="_blank" rel="noopener">فتح النسخة</a>':'')+'</div>',[{label:'إغلاق',cls:'light',action:closeModal}]);});}); }
+  function renderAuditResult(res){ var sum=res.summary||{}; return '<div class="soc2-audit"><div>'+badge('سليم: '+(sum.ok||0),'ok')+badge('تحذيرات: '+(sum.warnings||0),'warn')+badge('غير مُختبر: '+(sum.unknown||0),'muted')+badge('أخطاء: '+(sum.errors||0),'danger')+'</div><div class="soc2-health-grid">'+asArray(res.checks).map(function(x){return '<article class="soc2-health-card '+esc(x.status||'unknown')+'"><b>'+esc(x.name)+'</b><span>'+esc(healthLabel(x.status))+'</span><p>'+esc(x.message||'')+'</p></article>';}).join('')+'</div></div>'; }
+  function createDriveBackup(){ toast('النسخ الكامل إلى Google Drive غير مفعّل: يلزم موصل خادم موثّق أولًا. استخدم تصدير تهيئة النظام المتاح.', 'warning'); return false; }
   function exportConfigBackup(){ return apps({action:'exportSystemConfigBackup'},120000).then(function(res){ var blob=new Blob([JSON.stringify(res.backup||{},null,2)],{type:'application/json;charset=utf-8'}); var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=res.fileName||('Azkar_Config_Backup_'+Date.now()+'.json'); document.body.appendChild(a); a.click(); setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500); toast('تم تجهيز ملف التصدير','success'); }); }
-  function openRestoreModal(){ openModal('استرجاع إعدادات المركز','<form id="soc2ModalForm" class="soc2-form"><div class="soc2-warning">الاسترجاع يغيّر إعدادات المركز فقط ولا يلمس بيانات الحالات اليومية. يجب كتابة كلمة التأكيد.</div><label>رفع ملف JSON<input type="file" name="file" accept="application/json"></label><label>أو لصق JSON<textarea name="json" placeholder="الصق محتوى ملف النسخة الاحتياطية هنا"></textarea></label><label>اكتب كلمة التأكيد: استرجاع<input name="confirmText" required></label></form>',[
-      {label:'إلغاء',cls:'light',action:closeModal},{label:'استرجاع','cls':'danger',action:function(){ var form=$('#soc2ModalForm'); var confirmText=form.elements.confirmText.value; var jsonText=form.elements.json.value.trim(); var file=form.elements.file.files[0]; var read = file ? file.text() : Promise.resolve(jsonText); return read.then(function(txt){ var backup=JSON.parse(txt); return apps({action:'restoreSystemConfigBackup', backup:backup, confirmText:confirmText},180000); }).then(function(res){toast(res.message||'تم الاسترجاع','success'); closeModal(); state.loaded={}; renderActiveSection(true);}).catch(function(err){toast(err.message,'error');}); }}
-    ]); }
+  function openRestoreModal(){ toast('استرجاع الإعدادات غير مفعّل حتى تتوفر Migration وخدمة خادم موثّقتان؛ لن تُرسل أي بيانات.', 'warning'); return false; }
 
   /* Modal helpers */
   function openModal(title, bodyHtml, actions){
@@ -1494,7 +1548,7 @@
     }
   }
 
-  window.SOC = {
+  var socApi = {
     reload: reload,
     switchSection: switchSection,
     selectCaseSection: selectCaseSection,
@@ -1550,16 +1604,21 @@
     closeModal: closeModal
   };
 
-  window.openSystemAdminCenter = openCenter;
-  window.switchSystemAdminSection = switchSection;
-  window.soc2ExitCenter = exitCenter;
-  if(!window.__SONA3_V510_DIRECT_DEV_EXIT__) window.exitSystemAdminMode = exitCenter;
-  window.systemAdminComingSoon = function(message){ toast(message || 'تم استبدال هذا الجزء بواجهة تشغيل فعلية.', 'info'); };
-  safe(function(){ openSystemAdminCenter = window.openSystemAdminCenter; switchSystemAdminSection = window.switchSystemAdminSection; exitSystemAdminMode = window.exitSystemAdminMode; });
-
   document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && $('#soc2ModalBackdrop')) closeModal(); });
-  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install); else install();
+  function verifiedInstall(){
+    if(window.__SONA3_DEV_OWNER_VERIFIED__ !== true) return;
+    window.SOC = Object.freeze(socApi);
+    window.openSystemAdminCenter = openCenter;
+    window.switchSystemAdminSection = switchSection;
+    window.soc2ExitCenter = exitCenter;
+    if(!window.__SONA3_V510_DIRECT_DEV_EXIT__) window.exitSystemAdminMode = exitCenter;
+    window.systemAdminComingSoon = function(message){ toast(message || 'تم استبدال هذا الجزء بواجهة تشغيل فعلية.', 'info'); };
+    install();
+  }
+  if(window.__SONA3_DEV_OWNER_VERIFIED__ === true) verifiedInstall();
+  else window.addEventListener('sona3:developer-owner-verified',verifiedInstall,{once:true});
   window.addEventListener('load', function(){
+    if(window.__SONA3_DEV_OWNER_VERIFIED__ !== true) return;
     loadPublicSystemSettingsBridge();
     cleanupLegacyLayers();
     buildShell();

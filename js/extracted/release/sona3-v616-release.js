@@ -5,7 +5,7 @@
   window.__SONA3_V616_RELEASE__ = true;
 
   var VERSION = "v6.2.0";
-  var BUILD = "v620-20260730-release";
+  var BUILD = "v620-20260730-remediation2";
   var STORE_KEY = "sona3.medicalServices.v083";
   var MEDICAL_LOAD_KEY = "sona3.medical.v616.lastLoaded";
   var PRELOAD_PREFIX = "sona3.fullLoad.v616.";
@@ -113,7 +113,7 @@
       page.innerHTML='<div class="v613-medical-page" id="medicalPage">'+
         '<section class="v613-medical-stats-shell v613-medical-summary-card"><div class="v613-medical-summary-title"><h2>الخدمات الطبية</h2></div><div class="v613-medical-stats" id="v613MedicalStats"></div><div class="v613-export-row"><button type="button" class="v613-export-btn" id="medExportCsvBtn">CSV</button><button type="button" class="v613-export-btn" id="medExportPdfBtn">كشف PDF</button></div></section>'+
         '<section class="v613-medical-tools"><div class="v613-search-row"><input class="v613-search-input" id="medSearchInput" placeholder="بحث بالاسم أو الرقم القومي أو رقم الطلب"><button type="button" class="v613-primary-btn v613-search-btn" id="medSearchBtn">بحث</button></div>'+
-        '<div class="v613-filter-row"><button type="button" class="v613-filter-toggle" id="medExtraFilterBtn" title="فلاتر إضافية">☷</button><select id="medServiceFilter"><option value="">كل الخدمات</option>'+SERVICE_TYPES.map(function(v){return '<option value="'+esc(v)+'">'+esc(v)+'</option>';}).join("")+'</select><select id="medStatusFilter"><option value="">كل الحالات</option>'+STATUSES.map(function(v){return '<option value="'+esc(v)+'">'+esc(v)+'</option>';}).join("")+'</select></div>'+
+        '<div class="v613-filter-row"><button type="button" class="v613-filter-toggle" id="medExtraFilterBtn" title="فلاتر إضافية" aria-label="إظهار الفلاتر الإضافية">☷</button><select id="medServiceFilter" aria-label="فلتر نوع الخدمة الطبية"><option value="">كل الخدمات</option>'+SERVICE_TYPES.map(function(v){return '<option value="'+esc(v)+'">'+esc(v)+'</option>';}).join("")+'</select><select id="medStatusFilter" aria-label="فلتر حالة الطلب الطبي"><option value="">كل الحالات</option>'+STATUSES.map(function(v){return '<option value="'+esc(v)+'">'+esc(v)+'</option>';}).join("")+'</select></div>'+
         '<div class="v613-extra-filters" id="medExtraFilters"><select id="medRegionFilter"><option value="">كل المناطق</option></select><select id="medNatureFilter"><option value="">كل أنواع المتابعة</option>'+REQUEST_NATURE.map(function(v){return '<option value="'+esc(v)+'">'+esc(v)+'</option>';}).join("")+'</select></div>'+
         '<button type="button" class="v613-primary-btn v613-add-bar" id="medAddBar">＋ إضافة طلب خدمة طبية</button></section>'+
         '<div class="v613-med-list-head"><h3>الطلبات المسجلة</h3><span id="medVisibleCount">0 طلب</span></div><div class="v613-med-list" id="medRequestList"></div>'+

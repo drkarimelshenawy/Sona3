@@ -529,6 +529,8 @@ function openImageEditorModal(){
     imageEditorState.enhancedCache = null;
     imageEditorState.history = [];
     applyImageEditorContextUi();
+    refs.modal.hidden = false;
+    refs.modal.inert = false;
     refs.modal.style.display = "flex";
     refs.modal.setAttribute("aria-hidden", "false");
     pushSona3ImageHistory("image-editor");
@@ -548,6 +550,8 @@ function closeCropModalOnly(){
     if(refs.modal){
         refs.modal.style.display = "none";
         refs.modal.setAttribute("aria-hidden", "true");
+        refs.modal.inert = true;
+        refs.modal.hidden = true;
     }
     document.documentElement.classList.remove("azkar-image-editor-open");
     document.body.classList.remove("azkar-image-editor-open");
@@ -1396,7 +1400,7 @@ function showExistingImageInUploadZone(src, zoneId, previewId, placeholderId, wr
 
     if(!firstSrc){
         if(img){
-            img.src = "";
+            img.removeAttribute("src");
             img.style.display = "none";
             img.onerror = null;
             img.removeAttribute("data-original-src");
@@ -1430,7 +1434,7 @@ function clearUploadZone(e, inputId, zoneId, previewId, placeholderId, wrapId){
     });
     const img = document.getElementById(previewId);
     if(img){
-        img.src='';
+        img.removeAttribute("src");
         img.style.display='none';
         img.onerror = null;
         img.removeAttribute("data-original-src");

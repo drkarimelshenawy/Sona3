@@ -9,3 +9,51 @@ html.dark-mode label,html.dark-mode b{color:#f8fafc!important}
 html.dark-mode p,html.dark-mode small,html.dark-mode .soc2-muted{color:#b9c7dc!important}
 html.dark-mode input,html.dark-mode select,html.dark-mode textarea{background:#0b1323!important;color:#f8fafc!important;border-color:#334155!important}
 html.dark-mode .soc2-nav,html.dark-mode .soc2-section-head,html.dark-mode .soc2-item.active{background:#17243a!important;border-color:#334155!important}
+/* v6.2.0 remediation: keep developer security controls inside narrow screens. */
+.developer-center *,
+#systemAdminCenter *{box-sizing:border-box}
+#systemAdminCenter .soc2-grid > *,
+#systemAdminCenter .soc2-card,
+#systemAdminCenter .soc2-row{min-width:0;max-width:100%}
+#systemAdminCenter [data-setting-key],
+#systemAdminCenter code,
+#systemAdminCenter .soc2-badge{overflow-wrap:anywhere;word-break:break-word}
+#systemAdminCenter .soc2-nav{overflow-x:auto;scrollbar-width:thin;overscroll-behavior-inline:contain}
+#systemAdminCenter .soc2-nav{
+  scroll-padding-inline:28px;
+  -webkit-mask-image:linear-gradient(to left,transparent 0,#000 24px,#000 calc(100% - 24px),transparent 100%);
+  mask-image:linear-gradient(to left,transparent 0,#000 24px,#000 calc(100% - 24px),transparent 100%);
+}
+#systemAdminCenter .soc2-health-card.warning{border-color:#f59e0b;background:#fffbeb}
+#systemAdminCenter .soc2-health-card.unknown,
+#systemAdminCenter .soc2-health-card.blocked{border-color:#94a3b8;background:#f8fafc}
+#systemAdminCenter .soc2-health-card.failed,
+#systemAdminCenter .soc2-health-card.error{border-color:#ef4444;background:#fef2f2}
+#systemAdminCenter .soc2-health-card.warning span{color:#92400e}
+#systemAdminCenter .soc2-health-card.unknown span,
+#systemAdminCenter .soc2-health-card.blocked span{color:#475569}
+#systemAdminCenter .soc2-health-card.failed span,
+#systemAdminCenter .soc2-health-card.error span{color:#991b1b}
+#systemAdminCenter .soc2-setting-card > div{min-width:0;max-width:100%}
+#systemAdminCenter .soc2-setting-card > div:last-child{
+  display:flex;
+  flex:0 1 auto;
+  flex-wrap:wrap;
+  gap:6px;
+  justify-content:flex-end;
+}
+#systemAdminCenter .soc2-setting-card > div:first-child > span{color:#075985}
+#systemAdminCenter .soc2-badge.muted{background:#e2e8f0;color:#475569}
+#systemAdminCenter .soc2-list-row,
+#systemAdminCenter .soc2-btn.tiny{min-height:44px}
+@media (max-width:480px){
+  #systemAdminCenter .soc2-grid{grid-template-columns:minmax(0,1fr)}
+  #systemAdminCenter .soc2-row{flex-wrap:wrap}
+  #systemAdminCenter .soc2-setting-card{
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    width:100%;
+  }
+  #systemAdminCenter .soc2-setting-card > div:last-child{justify-content:flex-start}
+  #systemAdminCenter button,#systemAdminCenter .soc2-btn{min-height:44px}
+}

@@ -3,7 +3,7 @@
   "use strict";
   if(window.__SONA3_V618_RELEASE__) return;
   window.__SONA3_V618_RELEASE__=true;
-  var VERSION="v6.2.0",BUILD="v620-20260730-release";
+  var VERSION="v6.2.0",BUILD="v620-20260730-remediation2";
   function safe(fn){try{return fn();}catch(_){return undefined;}}
   function applyVersion(){
     if(window.__SONA3_V620_VERSION_OWNER__&&window.SONA3_VERSION_SYNC&&window.SONA3_VERSION_SYNC.apply){return window.SONA3_VERSION_SYNC.apply(window.SONA3_VERSION_SYNC.get(),{persist:true,source:"v618-compat"});}

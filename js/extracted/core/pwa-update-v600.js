@@ -14,7 +14,7 @@
 
   var BUILD = String(
     (window.SONA3_CONFIG || {}).releaseCode ||
-    "v620-20260730-release"
+    "v620-20260730-remediation2"
   );
 
   function debug(stage, detail, level){

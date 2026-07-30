@@ -135,6 +135,13 @@ function handleDeliveryAccordionToggle(current){
         if(item !== current){ item.open = false; }
     });
 }
+
+document.addEventListener("toggle", function(event){
+    var target = event.target;
+    if(target && target.matches && target.matches(".dt-collapse")){
+        handleDeliveryAccordionToggle(target);
+    }
+}, true);
 function openDeliveryFieldsModal(){
     const modal = document.getElementById("dtPrintFieldsModal");
     if(modal){ modal.style.display = "flex"; }

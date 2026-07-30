@@ -445,6 +445,10 @@ window.switchDeliveryTab = async function(tab){
         renderDeliveryTabContent(tab);
     }
 };
+window.SONA3_DISTRIBUTION = Object.freeze({
+    switchTab: window.switchDeliveryTab,
+    refresh: loadDeliveryCampaignsFromServer
+});
 
 try{
     window.initDistributionAndDelivery = initDistributionAndDelivery;
@@ -456,5 +460,5 @@ try{
     window.setDeliveryStatus = setDeliveryStatus;
     window.setDeliveryNote = setDeliveryNote;
     window.saveCurrentDeliverySilently = saveCurrentDeliverySilently;
-    window.switchDeliveryTab = switchDeliveryTab;
+    window.switchDeliveryTab = window.SONA3_DISTRIBUTION.switchTab;
 }catch(_){}

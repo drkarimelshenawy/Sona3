@@ -56,7 +56,6 @@
     }
     function bind(name, value){
         try{ window[name] = value; }catch(e){}
-        try{ eval(name + ' = window[name]'); }catch(e){}
     }
 
     window[CONTEXT_KEY] = {

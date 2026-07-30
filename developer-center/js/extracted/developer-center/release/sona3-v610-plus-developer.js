@@ -3,9 +3,11 @@
   "use strict";
   if(window.__SONA3_V610_DEVELOPER_CLEANUP__) return;
   window.__SONA3_V610_DEVELOPER_CLEANUP__ = true;
-  const unsupported = /SOC\.(?:setupSystemSettingsSchema|seed[A-Za-z]+|move(?:CaseSection|CaseField|LookupOption|OutputField)|runFinalAudit|createSystemDriveBackup|openRestoreModal|restore[A-Za-z]+)/;
+  const unsupported = /SOC\.(?:setup[A-Za-z]+|seed[A-Za-z]+|createSystemDriveBackup|openRestoreModal|restore[A-Za-z]+)/;
   function removeUnsupportedControls(root){
-    (root || document).querySelectorAll("[onclick]").forEach(function(node){
+    const scope = root && root.querySelectorAll ? root : document;
+    if(!scope || !scope.querySelectorAll) return;
+    scope.querySelectorAll("[onclick]").forEach(function(node){
       if(unsupported.test(String(node.getAttribute("onclick") || ""))){
         const card = node.closest("button, .soc2-mini-actions, .soc2-tool-card");
         if(card) card.remove();
@@ -13,8 +15,14 @@
     });
   }
   function normalizeVersionInput(){
-    const input = document.querySelector('[name="versionLabel"]');
-    if(input) input.value = String(input.value || "").replace(/^الإصدار\s*/i, "");
+    const doc = window.document;
+    if(!doc || !doc.querySelector) return;
+    const input = doc.querySelector('[name="versionLabel"]');
+    if(input){
+      input.value = String((window.SONA3_CONFIG && window.SONA3_CONFIG.appVersion) || "v6.2.0");
+      input.readOnly = true;
+      input.setAttribute("aria-readonly","true");
+    }
   }
   function applyStoredTheme(){
     try{
@@ -30,7 +38,14 @@
     applyStoredTheme();
     removeUnsupportedControls();
     normalizeVersionInput();
-    const observer = new MutationObserver(function(){ removeUnsupportedControls(); normalizeVersionInput(); });
-    observer.observe(document.body, {childList:true,subtree:true});
+    if(document.body){
+      const observer = new MutationObserver(function(){
+        const doc = window.document;
+        if(!doc || !doc.documentElement){ observer.disconnect(); return; }
+        removeUnsupportedControls(doc);
+        normalizeVersionInput();
+      });
+      observer.observe(document.body, {childList:true,subtree:true});
+    }
   });
 })();

@@ -188,6 +188,13 @@ function handleNotificationCenterToggle(box){
     });
 }
 
+document.addEventListener("toggle", function(event){
+    var target = event.target;
+    if(target && target.matches && target.matches(".notification-collapse")){
+        handleNotificationCenterToggle(target);
+    }
+}, true);
+
 function getNotificationFormData(){
     const idInput = document.getElementById('notificationFormId');
     const revInput = document.getElementById('notificationFormRevision');

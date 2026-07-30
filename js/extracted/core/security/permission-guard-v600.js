@@ -91,8 +91,8 @@
       var wrapped = function(){ if(!has(permission)) return false; return fn.apply(this,arguments); };
       wrapped.__sona3PermissionGuarded = true;
       wrapped.__sona3Original = fn;
+      if(fn.__sona3Owner) wrapped.__sona3Owner = fn.__sona3Owner;
       window[name] = wrapped;
-      try{ eval(name + " = window[name]"); }catch(_){}
     });
   }
   function refresh(){ apply(document); guardFunctions(); }

@@ -76,5 +76,5 @@
   document.addEventListener("sona3:data-refresh-success",clearConnectionState);
   window.addEventListener("online",function(){clearConnectionState();cleanupEmptyArtifacts();});
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot();
-  window.__SONA3_V612_BUILD__=Object.freeze({version:VERSION,releaseCode:"v620-20260730-release"});
+  window.__SONA3_V612_BUILD__=Object.freeze({version:VERSION,releaseCode:"v620-20260730-remediation2"});
 })();

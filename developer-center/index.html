@@ -38,10 +38,10 @@
   
   
   
-  <link rel="stylesheet" href="css/extracted/sona3-v082-inline-soc-css.css?build=v620prod1">
-  <link rel="stylesheet" href="css/release/sona3-v610-plus-developer.css?build=v620prod1">
-  <script src="../config/app-config.js?build=v620prod1"></script>
-  <script src="../js/extracted/release/sona3-v620-release.js?build=v620prod1"></script>
+  <link rel="stylesheet" href="css/extracted/sona3-v082-inline-soc-css.css?build=v620rem2">
+  <link rel="stylesheet" href="css/release/sona3-v610-plus-developer.css?build=v620rem2">
+  <script src="../config/app-config.js?build=v620rem2"></script>
+  <script src="../js/extracted/release/sona3-v620-release.js?build=v620rem2"></script>
 </head>
 <body>
   <div id="loginScreen" class="soc-login-screen">
@@ -50,23 +50,20 @@
       <div class="soc-dev-login-icon">⌘</div>
       <h1>وضع المطور</h1>
       <p>بوابة تشغيل وإدارة مخصصة لمالك النظام فقط. يتم التحقق من الهوية والصلاحيات قبل فتح مركز التشغيل.</p>
-      <label for="loginUsername">اسم المستخدم</label>
-      <input id="loginUsername" autocomplete="username" placeholder="اسم المستخدم">
-      <label for="loginPassword">كلمة المرور</label>
-      <input id="loginPassword" type="password" autocomplete="current-password" placeholder="كلمة المرور">
-      <button id="loginBtn" type="button">دخول وضع المطور</button>
+      <button id="loginBtn" type="button">إعادة التحقق من الجلسة</button>
+      <button id="returnToMainBtn" type="button">العودة إلى شاشة دخول المنظومة</button>
       <div id="loginError" class="soc-login-error"></div>
     </div>
   </div>
-  <div id="mainApp" class="soc-app-shell">
-    <main class="tab-content active" id="systemAdminCenter"></main>
+  <div id="mainApp" class="soc-app-shell" hidden inert>
+    <main class="tab-content active" id="systemAdminCenter" hidden inert></main>
   </div>
   <div id="socLoaderMask" class="soc-loader-mask"><div class="soc-loader-card" id="socLoaderText">جاري التنفيذ...</div></div>
-  <script src="js/extracted/inline-script-001.js?build=v620prod1"></script>
-  <script src="js/extracted/developer-center/core/api.js?build=v620prod1"></script>
-  <script src="js/extracted/developer-center/standalone-soc.js?build=v620prod1"></script>
-  <script src="js/extracted/developer-center/admin/system-operation-center-rebuild.js?build=v620prod1"></script>
-  <script src="js/extracted/developer-center/release/sona3-v610-plus-developer.js?build=v620prod1"></script>
-  <script src="js/extracted/inline-script-006.js?build=v620prod1"></script>
+  <script src="js/extracted/inline-script-001.js?build=v620rem2"></script>
+  <script src="js/extracted/developer-center/core/api.js?build=v620rem2"></script>
+  <script src="js/extracted/developer-center/standalone-soc.js?build=v620rem2"></script>
+  <script src="js/extracted/developer-center/admin/system-operation-center-rebuild.js?build=v620rem2"></script>
+  <script src="js/extracted/developer-center/release/sona3-v610-plus-developer.js?build=v620rem2"></script>
+  <script src="js/extracted/inline-script-006.js?build=v620rem2"></script>
 </body>
 </html>

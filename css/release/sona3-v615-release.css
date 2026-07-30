@@ -164,12 +164,12 @@ body.dark-mode .v613-request-top h3,body.dark-mode .ops-preload-section h3{color
 .v615-readiness-head button{height:34px;border:0;border-radius:9px;padding:0 10px;background:#e0f2fe;color:#075985;font-family:inherit;font-size:10px;font-weight:900;cursor:pointer}
 .v615-readiness-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
 .v615-readiness-item{background:#f8fafc;border:1px solid #e8eef1;border-radius:11px;padding:8px;min-width:0}
-.v615-readiness-item span{display:block;color:#64748b;font-size:9px}.v615-readiness-item strong{display:block;margin-top:4px;font-size:11px;color:#17232e;overflow-wrap:anywhere}
+.v615-readiness-item span{display:block;color:#475569;font-size:9px}.v615-readiness-item strong{display:block;margin-top:4px;font-size:11px;color:#17232e;overflow-wrap:anywhere}
 .v615-readiness-item.pass{border-inline-start:3px solid #22c55e}.v615-readiness-item.fail{border-inline-start:3px solid #ef4444}.v615-readiness-item.info{border-inline-start:3px solid #38bdf8}
 .v615-readiness-results{display:grid;gap:6px;margin-top:9px}
 .v615-test-row{display:grid;grid-template-columns:48px 1fr;gap:3px 8px;align-items:center;border-radius:9px;padding:7px 8px;background:#f8fafc;border:1px solid #e8eef1}
 .v615-test-row b{grid-row:1/3;font-size:9px;text-align:center;border-radius:999px;padding:4px}.v615-test-row.pass b{background:#dcfce7;color:#166534}.v615-test-row.fail b{background:#fee2e2;color:#991b1b}
-.v615-test-row span{font-size:11px;font-weight:900}.v615-test-row small{font-size:9px;color:#64748b}
+.v615-test-row span{font-size:11px;font-weight:900}.v615-test-row small{font-size:9px;color:#475569}
 
 /* Medical PDF: readable type, dense information, one full-width report below another */
 @media print{

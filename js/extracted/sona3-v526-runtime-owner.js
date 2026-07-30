@@ -451,6 +451,11 @@
     }
   }
 
+  var ownedDeliverySwitch = window.SONA3_DISTRIBUTION &&
+    typeof window.SONA3_DISTRIBUTION.switchTab === "function"
+      ? window.SONA3_DISTRIBUTION.switchTab
+      : switchDeliveryTab;
+
   Object.assign(window, {
     userHasPermission: userHasPermission,
     showToast: showToast,
@@ -463,7 +468,7 @@
     closeSidebar: closeSidebar,
     updateQuickNav: updateQuickNav,
     activateTab: activateTab,
-    switchDeliveryTab: switchDeliveryTab,
+    switchDeliveryTab: ownedDeliverySwitch,
     openSettingsSection: openSettingsSection,
     switchSettingsSection: switchSettingsSection,
     loadCSV: loadCSV,

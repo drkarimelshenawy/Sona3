@@ -61,7 +61,15 @@
 
   function verifyAtomicWriteOwner(){
     var names=["submitForm","saveEdit"];
-    var ok=names.every(function(name){return typeof window[name]==="function"&&window[name].__sona3Owner==="supabase-v069";});
+    function ownerOf(fn){
+      var cursor=fn,depth=0;
+      while(typeof cursor==="function"&&depth++<8){
+        if(cursor.__sona3Owner)return cursor.__sona3Owner;
+        cursor=cursor.__sona3Original;
+      }
+      return "";
+    }
+    var ok=names.every(function(name){var owner=ownerOf(window[name]);return owner==="supabase-v618"||owner==="supabase-v069";});
     if(!ok) console.error("V6.0.9 atomic case write owner was replaced by another runtime");
     return ok;
   }

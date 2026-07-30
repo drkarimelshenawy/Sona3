@@ -261,8 +261,18 @@ function switchExtractMainTab(kind){
 
     if(dataPanel){ dataPanel.classList.toggle("active", showData); }
     if(imagePanel){ imagePanel.classList.toggle("active", !showData); }
-    if(dataBtn){ dataBtn.classList.toggle("active", showData); }
-    if(imageBtn){ imageBtn.classList.toggle("active", !showData); }
+    if(dataPanel){ dataPanel.hidden = !showData; }
+    if(imagePanel){ imagePanel.hidden = showData; }
+    if(dataBtn){
+        dataBtn.classList.toggle("active", showData);
+        dataBtn.setAttribute("aria-selected", showData ? "true" : "false");
+        dataBtn.tabIndex = showData ? 0 : -1;
+    }
+    if(imageBtn){
+        imageBtn.classList.toggle("active", !showData);
+        imageBtn.setAttribute("aria-selected", showData ? "false" : "true");
+        imageBtn.tabIndex = showData ? -1 : 0;
+    }
 
     if(showData){
         renderDataExportList();

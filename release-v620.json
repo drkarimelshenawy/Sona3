@@ -1,9 +1,9 @@
 {
   "version": "v6.2.0",
   "release": "v6.2.0",
-  "build": "v620-20260730-release",
-  "cache_build_key": "sona3-v620-20260730-release",
-  "base": "v6.1.9 + Phase 1 UI + Phase 2 Developer Center fix",
+  "build": "v620-20260730-remediation2",
+  "cache_build_key": "sona3-v620-20260730-remediation2",
+  "base": "v6.2.0 audited source",
   "date": "2026-07-30",
   "production": true,
   "scope": [
@@ -12,7 +12,23 @@
     "version-format-validation",
     "v620-pwa-cache",
     "phase1-navigation-ui-preserved",
-    "developer-center-routing-fix-preserved"
+    "developer-center-routing-fix-preserved",
+    "developer-center-server-verified-bootstrap",
+    "developer-center-no-localstorage-authorization",
+    "developer-center-context-rpc-fallbacks",
+    "developer-center-unsupported-actions-blocked",
+    "immutable-runtime-version",
+    "cold-toggle-event-fix",
+    "case-write-owner-metadata-preserved",
+    "distribution-tab-owner-and-refresh-fix",
+    "developer-mobile-overflow-fix",
+    "static-inline-events-externalized",
+    "runtime-js-css-bundles",
+    "accessible-static-and-dynamic-controls",
+    "wcag-aa-contrast-fixes",
+    "pwa-atomic-offline-shell",
+    "mobile-touch-targets",
+    "unsupported-developer-tools-removed"
   ],
   "database_changes": false,
   "replacement_delivery": true

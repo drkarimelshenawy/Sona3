@@ -16,19 +16,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
 <title>منظومة حالات صناع الحياة أبو المطامير</title>
-<script>
-window.__SONA3_V526_EXPLICIT_RUNTIME_OWNER__ = true;
-window.__SONA3_V506_DISABLE_INTERMEDIATE_DISTRIBUTION_RENDERERS__ = true;
-window.__SONA3_V510_CLEAN_OWNER_BUILD__ = true;
-window.__SONA3_V510_OVERLAY_STACK_NORMALIZED__ = true;
-window.__SONA3_V510_SINGLE_DISTRIBUTION_OWNER__ = false;
-window.__SONA3_V510_SINGLE_SOC_OWNER__ = true;
-window.__SONA3_V511_SAFE_MODE__ = true;
-window.__SONA3_APP_VERSION__ = "v6.2.0";
-window.__SONA3_APP_VERSION_LABEL__ = "الإصدار v6.2.0";
-window.__SONA3_BUILD_TAG__ = "v620-20260730-release";
-</script>
-<script src="config/app-config.js?build=v620prod1"></script>
+<script src="js/extracted/core/bootstrap-flags-v620.js?build=v620rem2"></script>
+<script src="config/app-config.js?build=v620rem2"></script>
 
 <!-- PWA Meta Tags -->
 <meta name="theme-color" content="#082b5d">
@@ -39,7 +28,7 @@ window.__SONA3_BUILD_TAG__ = "v620-20260730-release";
 <meta name="description" content="نظام متكامل لإدارة وتتبع الحالات الاجتماعية">
 
 <!-- Manifest Link -->
-<link rel="manifest" href="manifest.json?build=v620prod1">
+<link rel="manifest" href="manifest.json?build=v620rem2">
 <link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="assets/icons/favicon-16.png" sizes="16x16" type="image/png">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" sizes="180x180">
@@ -53,56 +42,12 @@ window.__SONA3_BUILD_TAG__ = "v620-20260730-release";
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
 
-<link rel="stylesheet" href="css/extracted/sona3-v081-inline-css.css?build=v620prod1">
-<link rel="stylesheet" href="css/release/sona3-v600-release.css?build=v620prod1">
-<link rel="stylesheet" href="css/release/sona3-v603-release.css?build=v620prod1">
-<link rel="stylesheet" href="css/release/sona3-v605-release.css?build=v620prod1">
-<link rel="stylesheet" href="css/release/sona3-v606-release.css?build=v620prod1">
-<link rel="stylesheet" href="css/release/sona3-v607-release.css?build=v620prod1">
-<link rel="stylesheet" href="css/release/sona3-v608-release.css?build=v620prod1">
-<link rel="stylesheet" href="css/release/sona3-v610-plus-release.css?build=v620prod1">
-<link rel="stylesheet" href="css/release/sona3-v612-release.css?build=v620prod1">
-<link rel="stylesheet" href="css/release/sona3-v616-release.css?build=v620prod1">
-<link rel="stylesheet" href="css/release/sona3-v617-release.css?build=v620prod1">
-<link rel="stylesheet" href="css/release/sona3-v618-release.css?build=v620prod1">
-<link rel="stylesheet" href="css/release/sona3-v619-release.css?build=v620prod1">
-
-<!-- شاشة الإقلاع الداخلية الوحيدة: حركة 1.5 ثانية بلا صورة ثابتة وسيطة. -->
-<style id="sona3EarlySafetyCss">
-:root{--sona3-splash-blue:#082b5d;--sona3-splash-duration:1.5s}
-html,body{min-height:100%;min-height:100dvh}
-html{background:var(--sona3-splash-blue)}
-body{background:var(--sona3-splash-blue)}
-.sona3-app-splash{position:fixed;z-index:2147483647;inset:0;display:grid;place-items:center;overflow:hidden;width:100%;height:100vh;min-height:100vh;height:100dvh;min-height:100dvh;background:var(--sona3-splash-blue);padding:0;box-sizing:border-box;opacity:1;visibility:visible;isolation:isolate;transition:opacity .26s ease,visibility .26s ease}
-.sona3-app-splash::after{content:"";position:absolute;z-index:1;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 50%,transparent 42%,rgba(1,18,52,.16) 100%)}
-.sona3-app-splash-backdrop{position:absolute;z-index:0;inset:-2%;background:var(--sona3-splash-blue) url("assets/branding/splash-bg-v619.jpg") center/cover no-repeat;opacity:0;transform:scale(1.04);will-change:opacity,transform;animation:sona3SplashBackdrop var(--sona3-splash-duration) ease-out both}
-.sona3-app-splash-stage{position:relative;z-index:2;width:100%;height:100%;display:grid;place-items:center;transform:translateY(1.5%)}
-.sona3-app-splash-logo{position:absolute;display:block;width:min(72vw,390px);max-width:calc(100vw - 44px);max-height:62vh;height:auto;object-fit:contain;user-select:none;-webkit-user-drag:none;opacity:0;transform:scale(.76);filter:drop-shadow(0 8px 7px rgba(1,18,52,.42));will-change:opacity,transform,filter;animation:sona3SplashLogoIn var(--sona3-splash-duration) cubic-bezier(.18,.76,.22,1) both}
-.sona3-app-splash-glow{position:absolute;width:min(88vw,500px);aspect-ratio:1;border-radius:50%;opacity:0;transform:scale(.55);background:radial-gradient(circle,rgba(142,191,247,.38) 0%,rgba(86,146,216,.16) 36%,transparent 70%);filter:blur(9px);will-change:opacity,transform;animation:sona3SplashGlow var(--sona3-splash-duration) ease-out both}
-.sona3-app-splash-label{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
-.sona3-app-splash.is-hidden:not(.sona3-splash-release){opacity:1!important;visibility:visible!important;pointer-events:auto!important}
-.sona3-app-splash.sona3-splash-release.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
-@keyframes sona3SplashBackdrop{0%{opacity:0;transform:scale(1.04)}35%{opacity:.72}100%{opacity:1;transform:scale(1)}}
-@keyframes sona3SplashLogoIn{0%{opacity:0;transform:scale(.76);filter:drop-shadow(0 8px 7px rgba(1,18,52,.20)) blur(1.5px)}22%{opacity:.36;transform:scale(.84)}68%{opacity:1;transform:scale(1.028);filter:drop-shadow(0 10px 10px rgba(1,18,52,.44)) blur(0)}100%{opacity:1;transform:scale(1);filter:drop-shadow(0 8px 7px rgba(1,18,52,.42)) blur(0)}}
-@keyframes sona3SplashGlow{0%{opacity:0;transform:scale(.55)}58%{opacity:.82;transform:scale(1.045)}100%{opacity:.58;transform:scale(1)}}
-@media (orientation:landscape) and (max-height:620px){.sona3-app-splash-logo{width:auto;height:min(68vh,370px)}}
-@media (prefers-reduced-motion:reduce){.sona3-app-splash-backdrop,.sona3-app-splash-logo,.sona3-app-splash-glow{animation:none!important}.sona3-app-splash-backdrop{opacity:1;transform:none}.sona3-app-splash-logo{opacity:1;transform:none;filter:drop-shadow(0 8px 7px rgba(1,18,52,.42))}.sona3-app-splash-glow{opacity:.45;transform:none}}
-html:not(.sona3-css-ready) .modal-overlay,
-html:not(.sona3-css-ready) .azkar-image-editor-overlay,
-html:not(.sona3-css-ready) .global-loader-overlay,
-html:not(.sona3-css-ready) .side-overlay,
-html:not(.sona3-css-ready) dialog,
-html:not(.sona3-css-ready) [role="dialog"],
-html:not(.sona3-css-ready) .tab-content:not(.active),
-html:not(.sona3-css-ready) .hidden,
-html:not(.sona3-css-ready) [hidden]{display:none!important}
-</style>
-
-<script src="js/extracted/sona3-v081-no-sw-guard.js?build=v620prod1"></script>
+<link rel="stylesheet" href="css/core/sona3-early-safety-v620.css?build=v620rem2">
+<link rel="stylesheet" href="dist/sona3-v620-runtime.css?build=v620rem2">
+<script src="js/extracted/sona3-v081-no-sw-guard.js?build=v620rem2"></script>
 </head>
 <body>
 
-<script>window.__SONA3_SPLASH_STARTED_AT__=Date.now();</script>
 <div id="sona3AppSplash" class="sona3-app-splash is-animating" role="status" aria-label="جارٍ تشغيل صناع الحياة أبو المطامير">
     <div class="sona3-app-splash-backdrop" aria-hidden="true"></div>
     <div class="sona3-app-splash-stage" aria-hidden="true">
@@ -154,7 +99,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
             <label>اسم المستخدم</label>
             <div class="login-input-wrap">
                 <span class="login-field-icon">👤</span>
-                <input type="text" id="loginUsername" autocomplete="username" placeholder="اكتب اسم المستخدم" onkeydown="if(event.key==='Enter')document.getElementById('loginPassword').focus()">
+                <input type="text" id="loginUsername" autocomplete="username" placeholder="اكتب اسم المستخدم" data-sona3-onkeydown="h001" aria-label="اسم المستخدم">
             </div>
         </div>
 
@@ -162,8 +107,8 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
             <label>كلمة المرور</label>
             <div class="login-input-wrap has-toggle">
                 <span class="login-field-icon">🔒</span>
-                <input type="password" id="loginPassword" autocomplete="current-password" placeholder="اكتب كلمة المرور" onkeydown="if(event.key==='Enter')login()">
-                <button type="button" class="password-toggle-btn" onclick="toggleLoginPassword()" aria-label="إظهار أو إخفاء كلمة المرور">👁</button>
+                <input type="password" id="loginPassword" autocomplete="current-password" placeholder="اكتب كلمة المرور" data-sona3-onkeydown="h002" aria-label="كلمة المرور">
+                <button type="button" class="password-toggle-btn" data-sona3-onclick="h003" aria-label="إظهار أو إخفاء كلمة المرور">👁</button>
             </div>
         </div>
 
@@ -173,12 +118,12 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
             <small>يحفظ جلسة الدخول واسم المستخدم فقط، ولا يحفظ كلمة المرور.</small>
         </label>
 
-        <button class="btn btn-primary login-submit-btn" onclick="login()">دخول</button>
+        <button type="button" class="btn btn-primary login-submit-btn" data-sona3-onclick="h004">دخول</button>
         
 
         <!-- زر تثبيت PWA الجديد أسفل نموذج تسجيل الدخول -->
         <div style="text-align:center; margin:12px 0;">
-            <button id="installAppBtn" class="btn btn-primary" style="display:none;" onclick="installApp()">
+            <button type="button" id="installAppBtn" class="btn btn-primary" style="display:none;" data-sona3-onclick="h005">
 📲 تثبيت على جهازك
 </button>
         </div>
@@ -220,12 +165,12 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                 maxlength="128"
                 autocomplete="current-password"
                 placeholder="اكتب باسورد العملية"
-            >
+             aria-label="كلمة مرور الإجراء">
         </div>
 
         <div class="modal-actions">
-            <button class="btn btn-light" onclick="closePasswordModal()">إلغاء</button>
-            <button class="btn btn-primary" onclick="confirmPasswordModal()">موافقة</button>
+            <button type="button" class="btn btn-light" data-sona3-onclick="h006">إلغاء</button>
+            <button type="button" class="btn btn-primary" data-sona3-onclick="h007">موافقة</button>
         </div>
     </div>
 
@@ -240,7 +185,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
         <h2 class="modal-title" id="notificationModalTitle">عنوان الإشعار</h2>
         <p class="modal-note" id="notificationModalBody">نص الإشعار</p>
         <div class="modal-actions">
-            <button class="btn btn-primary" type="button" onclick="closeNotificationModal()">فهمت</button>
+            <button class="btn btn-primary" type="button" data-sona3-onclick="h008">فهمت</button>
         </div>
     </div>
 </div>
@@ -256,27 +201,27 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
         <div class="grid">
             <div class="field">
                 <label>الاسم</label>
-                <input type="text" id="editName" autocomplete="off">
+                <input type="text" id="editName" autocomplete="off" aria-label="اسم الحالة">
             </div>
 
             <div class="field">
                 <label>الرقم القومي</label>
-                <input type="text" id="editNationalId" class="number-validity-field" data-valid-length="14" autocomplete="off" inputmode="numeric" placeholder="تأكد أن الرقم القومي يتكون من 14 رقم">
+                <input type="text" id="editNationalId" class="number-validity-field" data-valid-length="14" autocomplete="off" inputmode="numeric" placeholder="تأكد أن الرقم القومي يتكون من 14 رقم" aria-label="الرقم القومي">
             </div>
 
             <div class="field">
                 <label>رقم الموبايل</label>
-                <input type="text" id="editPhone" class="number-validity-field" data-valid-length="11" autocomplete="off" inputmode="numeric" placeholder="تأكد أن رقم الموبايل يتكون من 11 رقم">
+                <input type="text" id="editPhone" class="number-validity-field" data-valid-length="11" autocomplete="off" inputmode="numeric" placeholder="تأكد أن رقم الموبايل يتكون من 11 رقم" aria-label="رقم الموبايل">
             </div>
 
             <div class="field">
                 <label>مصدر الدخل / العمل</label>
-                <input type="text" id="editJob">
+                <input type="text" id="editJob" aria-label="مصدر الدخل أو العمل">
             </div>
 
             <div class="field">
                 <label>الحالة الاجتماعية</label>
-                <select id="editStatus">
+                <select id="editStatus" aria-label="الحالة الاجتماعية">
                     <option>أرمل/ـة وتعول</option>
                     <option>متزوج/ـة وتعول</option>
                     <option>منفصل/ـة</option>
@@ -286,17 +231,17 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
 
             <div class="field">
                 <label>عدد الأسرة</label>
-                <input type="text" id="editFamily">
+                <input type="text" id="editFamily" aria-label="عدد أفراد الأسرة">
             </div>
 
             <div class="field">
                 <label>المنطقة</label>
-                <select id="editRegion"></select>
+                <select id="editRegion" aria-label="المنطقة"></select>
             </div>
 
             <div class="field">
                 <label>المتطوع المسؤول</label>
-                <input type="text" id="editVolunteer">
+                <input type="text" id="editVolunteer" aria-label="المتطوع المسؤول">
             </div>
         </div>
 
@@ -304,7 +249,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
 
         <div class="field">
             <label>الملاحظات</label>
-            <textarea id="editNotes"></textarea>
+            <textarea id="editNotes" aria-label="ملاحظات الحالة"></textarea>
         </div>
 
         <div class="images-section-card" style="margin-top:14px;">
@@ -313,26 +258,26 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
             <!-- صورة الوش - تعديل -->
             <div class="field">
                 <label style="margin-bottom:8px;font-weight:700;display:block;">الوجه الأمامي — اتركها فارغة إذا لا تريد التغيير</label>
-                <input type="file" id="editImage1" accept="image/*" style="display:none!important;">
-                <input type="file" id="editImage1Camera" accept="image/*" capture="environment" style="display:none!important;">
-                <div class="img-upload-zone" id="editUploadZone1" onclick="openGalleryUpload('editImage1', event)"
-                     ondragover="handleZoneDragOver(event,'editUploadZone1')"
-                     ondragleave="handleZoneDragLeave('editUploadZone1')"
-                     ondrop="handleZoneDrop(event,'editImage1','editUploadZone1','editPreview1')">
+                <input type="file" id="editImage1" accept="image/*" style="display:none!important;" aria-label="صورة وجه البطاقة من المعرض">
+                <input type="file" id="editImage1Camera" accept="image/*" capture="environment" style="display:none!important;" aria-label="صورة وجه البطاقة من الكاميرا">
+                <div class="img-upload-zone" id="editUploadZone1" data-sona3-onclick="h009"
+                     data-sona3-ondragover="h010"
+                     data-sona3-ondragleave="h011"
+                     data-sona3-ondrop="h012">
                     <div class="img-upload-placeholder" id="editPlaceholder1">
                         <div class="img-upload-icon">🪪</div>
                         <div class="img-upload-text">اختر طريقة إضافة الصورة</div>
                         <div class="upload-source-actions">
-                            <button type="button" class="upload-source-btn camera" onclick="openCameraUpload('editImage1', event)">📷 تصوير</button>
-                            <button type="button" class="upload-source-btn" onclick="openGalleryUpload('editImage1', event)">🖼 المعرض</button>
+                            <button type="button" class="upload-source-btn camera" data-sona3-onclick="h013">📷 تصوير</button>
+                            <button type="button" class="upload-source-btn" data-sona3-onclick="h009">🖼 المعرض</button>
                         </div>
                         <div class="img-upload-hint">أو اسحب الصورة هنا</div>
                         <div class="compression-note">سيتم ضغط الصورة تلقائيًا قبل الحفظ</div>
                     </div>
                     <div class="img-preview-wrap" id="editPreviewWrap1" style="display:none;">
-                        <img id="editPreview1" src="" alt="معاينة الوش">
-                        <button class="img-preview-edit" type="button" onclick="editExistingUploadImage(event,'editImage1')" title="تعديل الصورة الحالية">✎</button>
-                        <button class="img-preview-clear" type="button" onclick="clearUploadZone(event,'editImage1','editUploadZone1','editPreview1','editPlaceholder1','editPreviewWrap1')" title="إزالة الصورة">✕</button>
+                        <img id="editPreview1" alt="معاينة الوش">
+                        <button class="img-preview-edit" type="button" data-sona3-onclick="h014" title="تعديل الصورة الحالية">✎</button>
+                        <button class="img-preview-clear" type="button" data-sona3-onclick="h015" title="إزالة الصورة">✕</button>
                     </div>
                 </div>
             </div>
@@ -340,26 +285,26 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
             <!-- صورة الضهر - تعديل -->
             <div class="field">
                 <label style="margin-bottom:8px;font-weight:700;display:block;">الوجه الخلفي — اتركها فارغة إذا لا تريد التغيير</label>
-                <input type="file" id="editImage2" accept="image/*" style="display:none!important;">
-                <input type="file" id="editImage2Camera" accept="image/*" capture="environment" style="display:none!important;">
-                <div class="img-upload-zone" id="editUploadZone2" onclick="openGalleryUpload('editImage2', event)"
-                     ondragover="handleZoneDragOver(event,'editUploadZone2')"
-                     ondragleave="handleZoneDragLeave('editUploadZone2')"
-                     ondrop="handleZoneDrop(event,'editImage2','editUploadZone2','editPreview2')">
+                <input type="file" id="editImage2" accept="image/*" style="display:none!important;" aria-label="صورة ظهر البطاقة من المعرض">
+                <input type="file" id="editImage2Camera" accept="image/*" capture="environment" style="display:none!important;" aria-label="صورة ظهر البطاقة من الكاميرا">
+                <div class="img-upload-zone" id="editUploadZone2" data-sona3-onclick="h016"
+                     data-sona3-ondragover="h017"
+                     data-sona3-ondragleave="h018"
+                     data-sona3-ondrop="h019">
                     <div class="img-upload-placeholder" id="editPlaceholder2">
                         <div class="img-upload-icon">🪪</div>
                         <div class="img-upload-text">اختر طريقة إضافة الصورة</div>
                         <div class="upload-source-actions">
-                            <button type="button" class="upload-source-btn camera" onclick="openCameraUpload('editImage2', event)">📷 تصوير</button>
-                            <button type="button" class="upload-source-btn" onclick="openGalleryUpload('editImage2', event)">🖼 المعرض</button>
+                            <button type="button" class="upload-source-btn camera" data-sona3-onclick="h020">📷 تصوير</button>
+                            <button type="button" class="upload-source-btn" data-sona3-onclick="h016">🖼 المعرض</button>
                         </div>
                         <div class="img-upload-hint">أو اسحب الصورة هنا</div>
                         <div class="compression-note">سيتم ضغط الصورة تلقائيًا قبل الحفظ</div>
                     </div>
                     <div class="img-preview-wrap" id="editPreviewWrap2" style="display:none;">
-                        <img id="editPreview2" src="" alt="معاينة الضهر">
-                        <button class="img-preview-edit" type="button" onclick="editExistingUploadImage(event,'editImage2')" title="تعديل الصورة الحالية">✎</button>
-                        <button class="img-preview-clear" type="button" onclick="clearUploadZone(event,'editImage2','editUploadZone2','editPreview2','editPlaceholder2','editPreviewWrap2')" title="إزالة الصورة">✕</button>
+                        <img id="editPreview2" alt="معاينة الضهر">
+                        <button class="img-preview-edit" type="button" data-sona3-onclick="h021" title="تعديل الصورة الحالية">✎</button>
+                        <button class="img-preview-clear" type="button" data-sona3-onclick="h022" title="إزالة الصورة">✕</button>
                     </div>
                 </div>
             </div>
@@ -367,8 +312,8 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
         </div>
 
         <div class="modal-actions">
-            <button type="button" class="btn btn-light" onclick="closeEditModal()">إلغاء</button>
-            <button type="button" class="btn btn-primary" onclick="saveEdit()">حفظ التعديل</button>
+            <button type="button" class="btn btn-light" data-sona3-onclick="h023">إلغاء</button>
+            <button type="button" class="btn btn-primary" data-sona3-onclick="h024">حفظ التعديل</button>
         </div>
     </div>
 </div>
@@ -377,7 +322,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
 <!-- ============================================================
      SECTION 05 — FULL IMAGE EDITOR MODAL
      ============================================================ -->
-<div class="azkar-image-editor-overlay" id="cropModal" aria-hidden="true">
+<div class="azkar-image-editor-overlay" id="cropModal" aria-hidden="true" hidden inert>
     <div class="azkar-image-editor" id="cropEditor" role="dialog" aria-modal="true" aria-label="محرر صورة البطاقة">
         <div class="azkar-image-editor-topbar">
             <button class="azkar-editor-top-btn danger" id="cropCloseBtn" type="button" aria-label="إغلاق">×</button>
@@ -439,7 +384,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
 <div id="sideOverlay" class="side-overlay" data-az-click="closeSidebar"></div>
 <aside id="sidePanel" class="side-panel" aria-label="القائمة الجانبية">
     <div class="side-head">
-        <button class="side-close" data-az-click="closeSidebar">×</button>
+        <button type="button" class="side-close" data-az-click="closeSidebar">×</button>
         <button type="button" class="sidebar-dark-toggle" id="sidebarDarkToggle" data-az-click="toggleDarkMode" title="تبديل الوضع الداكن" aria-label="تبديل الوضع الداكن">🌙</button>
         <h3 id="sideUserName">اسم المستخدم</h3>
         <p id="sideUserRole">نوع الحساب</p>
@@ -451,11 +396,11 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
             <button type="button" class="side-toggle" data-az-click="toggleSideSubmenu" data-az-target="homeSubmenu">⌄</button>
         </div>
         <div class="side-submenu" id="homeSubmenu">
-            <button data-az-click="openTabFromSidebar" data-az-tab="search">🔍 بحث</button>
-            <button data-az-click="openTabFromSidebar" data-az-tab="add" id="sideAddItem">➕ إضافة حالة</button>
-            <button data-az-click="openTabFromSidebar" data-az-tab="manage">📊 إدارة الحالات</button>
-            <button data-az-click="openTabFromSidebar" data-az-tab="extract">📤 استخراج البيانات</button>
-            <button data-az-click="openTabFromSidebar" data-az-tab="distribution" id="sideDistributionItem">📦 التوزيع والتسليم</button>
+            <button type="button" data-az-click="openTabFromSidebar" data-az-tab="search">🔍 بحث</button>
+            <button type="button" data-az-click="openTabFromSidebar" data-az-tab="add" id="sideAddItem">➕ إضافة حالة</button>
+            <button type="button" data-az-click="openTabFromSidebar" data-az-tab="manage">📊 إدارة الحالات</button>
+            <button type="button" data-az-click="openTabFromSidebar" data-az-tab="extract">📤 استخراج البيانات</button>
+            <button type="button" data-az-click="openTabFromSidebar" data-az-tab="distribution" id="sideDistributionItem">📦 التوزيع والتسليم</button>
         </div>
 
         <button type="button" class="side-item" data-az-click="openTabFromSidebar" data-az-tab="detailedResearch" id="sideDetailedResearchItem">
@@ -471,12 +416,12 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                 <button type="button" class="side-toggle" data-az-click="toggleSideSubmenu" data-az-target="settingsSubmenu">⌄</button>
             </div>
             <div class="side-submenu" id="settingsSubmenu">
-                <button data-az-click="openSettingsSection" data-az-section="users">👥 إدارة المستخدمين</button>
-                <button data-az-click="openSettingsSection" data-az-section="notifications" id="sideNotificationsSettingsItem">📢 مركز الإشعارات</button>
-                <button data-az-click="openSettingsSection" data-az-section="passwords">🔐 إدارة كلمات المرور</button>
-                <button data-az-click="openSettingsSection" data-az-section="logs">🧾 سجل النشاطات</button>
-                <button data-az-click="openSettingsSection" data-az-section="regions">🗺️ إدارة المناطق</button>
-                <button data-az-click="openSettingsSection" data-az-section="design">🎨 التصميم</button>
+                <button type="button" data-az-click="openSettingsSection" data-az-section="users">👥 إدارة المستخدمين</button>
+                <button type="button" data-az-click="openSettingsSection" data-az-section="notifications" id="sideNotificationsSettingsItem">📢 مركز الإشعارات</button>
+                <button type="button" data-az-click="openSettingsSection" data-az-section="passwords">🔐 إدارة كلمات المرور</button>
+                <button type="button" data-az-click="openSettingsSection" data-az-section="logs">🧾 سجل النشاطات</button>
+                <button type="button" data-az-click="openSettingsSection" data-az-section="regions">🗺️ إدارة المناطق</button>
+                <button type="button" data-az-click="openSettingsSection" data-az-section="design">🎨 التصميم</button>
             </div>
         </div>
 
@@ -490,7 +435,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
         </button>
     </div>
 
-<button class="side-item side-logout" data-az-click="logout">
+<button type="button" class="side-item side-logout" data-az-click="logout">
         <span>🚪 تسجيل الخروج</span>
         <span>↩</span>
     </button>
@@ -500,7 +445,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
 <div class="container" id="mainApp" style="display:none;">
 
     <div class="app-shell-top">
-        <button class="menu-trigger" data-az-click="openSidebar" aria-label="فتح القائمة">☰</button>
+        <button type="button" class="menu-trigger" data-az-click="openSidebar" aria-label="فتح القائمة">☰</button>
         <div class="top-identity">
             <strong id="currentUserLabel">اسم المستخدم</strong>
             <span id="currentUserRoleLabel">نوع الحساب</span>
@@ -512,7 +457,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
         <p id="appSubtitleText">نظام متكامل لإدارة وتتبع الحالات الاجتماعية</p>
         <div class="total-cases-badge" id="totalCasesBadge" style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;">
             <span id="totalCasesBadgeText">إجمالي الحالات = 0 حالة</span>
-            <button data-az-click="loadCSVTrue" title="تحديث البيانات" style="background:rgba(255,255,255,.18);border:1.5px solid rgba(255,255,255,.35);color:#fff;border-radius:99px;padding:3px 12px;font-size:13px;font-family:'Cairo',sans-serif;cursor:pointer;font-weight:700;transition:.2s;" onmouseover="this.style.background='rgba(255,255,255,.28)'" onmouseout="this.style.background='rgba(255,255,255,.18)'">🔄 تحديث</button>
+            <button type="button" class="home-refresh-btn" data-az-click="loadCSVTrue" title="تحديث البيانات" data-sona3-onmouseover="h025" data-sona3-onmouseout="h026">🔄 تحديث</button>
         </div>
     </div>
 
@@ -579,9 +524,9 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
 
     <!-- شريط التنقل السريع - يظهر فقط عند فتح search/add/manage -->
     <div class="quick-nav-bar" id="quickNavBar">
-        <button class="quick-nav-btn" data-quick-tab="search" data-az-click="quickNavigate" data-az-tab="search">🔍 <span>بحث</span></button>
-        <button class="quick-nav-btn" id="quickAddBtn" data-quick-tab="add" data-az-click="quickNavigate" data-az-tab="add">➕ <span>إضافة</span></button>
-        <button class="quick-nav-btn" data-quick-tab="manage" data-az-click="quickNavigate" data-az-tab="manage">📊 <span>إدارة</span></button>
+        <button type="button" class="quick-nav-btn" data-quick-tab="search" data-az-click="quickNavigate" data-az-tab="search">🔍 <span>بحث</span></button>
+        <button type="button" class="quick-nav-btn" id="quickAddBtn" data-quick-tab="add" data-az-click="quickNavigate" data-az-tab="add">➕ <span>إضافة</span></button>
+        <button type="button" class="quick-nav-btn" data-quick-tab="manage" data-az-click="quickNavigate" data-az-tab="manage">📊 <span>إدارة</span></button>
     </div>
 
     <!-- شريط سياقي خاص بالبحث التفصيلي والخدمات الطبية -->
@@ -591,11 +536,11 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
     </nav>
 
     <div class="tabs main-actions">
-        <button class="tab-btn active" data-tab="search">🔍 بحث</button>
-        <button class="tab-btn" data-tab="add">➕ إضافة حالة جديدة</button>
-        <button class="tab-btn" data-tab="manage">📊 إدارة الحالات</button>
-        <button class="tab-btn" data-tab="extract">📤 استخراج البيانات</button>
-        <button class="tab-btn" data-tab="distribution">📦 التوزيع والتسليم</button>
+        <button type="button" class="tab-btn active" data-tab="search">🔍 بحث</button>
+        <button type="button" class="tab-btn" data-tab="add">➕ إضافة حالة جديدة</button>
+        <button type="button" class="tab-btn" data-tab="manage">📊 إدارة الحالات</button>
+        <button type="button" class="tab-btn" data-tab="extract">📤 استخراج البيانات</button>
+        <button type="button" class="tab-btn" data-tab="distribution">📦 التوزيع والتسليم</button>
     </div>
 
     <!-- ============================================================
@@ -611,15 +556,15 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                     type="text" 
                     id="globalSearch"
                     autocomplete="off"
-                    placeholder="ابحث بالاسم أو اسم الزوج/الزوجة أو الرقم القومي أو الموبايل أو كود الحالة أو المنطقة أو العنوان أو الحالة الاجتماعية">
+                    placeholder="ابحث بالاسم أو اسم الزوج/الزوجة أو الرقم القومي أو الموبايل أو كود الحالة أو المنطقة أو العنوان أو الحالة الاجتماعية" aria-label="البحث في الحالات">
             </div>
 
             <br>
 
-            <button class="btn btn-primary search-main-btn" id="mainSearchBtn" type="button" onclick="performSearch()" aria-live="polite">بحث</button>
+            <button class="btn btn-primary search-main-btn" id="mainSearchBtn" type="button" data-sona3-onclick="h027" aria-live="polite">بحث</button>
 
             <div class="export-box">
-                <button class="btn btn-success" id="exportSearchBtn" onclick="exportSearchCSV()">تصدير النتائج CSV</button>
+                <button type="button" class="btn btn-success" id="exportSearchBtn" data-sona3-onclick="h028">تصدير النتائج CSV</button>
             </div>
 
            <div class="results" id="searchResults"></div>
@@ -650,22 +595,22 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                 <div class="polish-grid">
                     <div class="field">
                         <label>الاسم</label>
-                        <input type="text" id="name" autocomplete="off" placeholder="اكتب اسم الحالة">
+                        <input type="text" id="name" autocomplete="off" placeholder="اكتب اسم الحالة" aria-label="اسم الحالة">
                     </div>
 
                     <div class="field">
                         <label>الرقم القومي</label>
-                        <input type="text" id="nationalId" class="number-validity-field" data-valid-length="14" autocomplete="off" inputmode="numeric" placeholder="تأكد أن الرقم القومي يتكون من 14 رقم">
+                        <input type="text" id="nationalId" class="number-validity-field" data-valid-length="14" autocomplete="off" inputmode="numeric" placeholder="تأكد أن الرقم القومي يتكون من 14 رقم" aria-label="الرقم القومي">
                     </div>
 
                     <div class="field">
                         <label>مصدر الدخل / العمل</label>
-                        <input type="text" id="job" placeholder="مثال: عامل / معاش / بدون">
+                        <input type="text" id="job" placeholder="مثال: عامل / معاش / بدون" aria-label="مصدر الدخل أو العمل">
                     </div>
 
                     <div class="field">
                         <label>الحالة الاجتماعية</label>
-                        <select id="status">
+                        <select id="status" aria-label="الحالة الاجتماعية">
                             <option value="" selected disabled>اختر الحالة الاجتماعية</option>
                             <option>أرمل/ـة وتعول</option>
                             <option>متزوج/ـة وتعول</option>
@@ -676,7 +621,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
 
                     <div class="field">
                         <label>عدد الأسرة</label>
-                        <input type="text" id="family" inputmode="numeric" placeholder="عدد أفراد الأسرة">
+                        <input type="text" id="family" inputmode="numeric" placeholder="عدد أفراد الأسرة" aria-label="عدد أفراد الأسرة">
                     </div>
                 </div>
             </div>
@@ -689,7 +634,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                 <div class="polish-grid">
                     <div class="field">
                         <label>رقم الموبايل</label>
-                        <input type="text" id="phone" class="number-validity-field" data-valid-length="11" autocomplete="off" inputmode="numeric" placeholder="تأكد أن رقم الموبايل يتكون من 11 رقم">
+                        <input type="text" id="phone" class="number-validity-field" data-valid-length="11" autocomplete="off" inputmode="numeric" placeholder="تأكد أن رقم الموبايل يتكون من 11 رقم" aria-label="رقم الموبايل">
                     </div>
                 </div>
             </div>
@@ -702,17 +647,17 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                 <div class="polish-grid">
                     <div class="field">
                         <label>المنطقة</label>
-                        <select id="region"></select>
+                        <select id="region" aria-label="المنطقة"></select>
                     </div>
 
                     <div class="field">
                         <label>المتطوع المسؤول</label>
-                        <input type="text" id="volunteer" placeholder="اسم المتطوع المسؤول">
+                        <input type="text" id="volunteer" placeholder="اسم المتطوع المسؤول" aria-label="المتطوع المسؤول">
                     </div>
                 </div>
                 <div class="field" style="margin-top:14px;">
                     <label>الملاحظات</label>
-                    <textarea id="notes" placeholder="اكتب أي ملاحظات إضافية"></textarea>
+                    <textarea id="notes" placeholder="اكتب أي ملاحظات إضافية" aria-label="ملاحظات الحالة"></textarea>
                 </div>
             </div>
 
@@ -727,52 +672,52 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
 
                     <div class="field">
                         <label style="margin-bottom:8px;font-weight:700;display:block;">الوجه الأمامي</label>
-                        <input type="file" id="image1" accept="image/*" style="display:none!important;">
-                        <input type="file" id="image1Camera" accept="image/*" capture="environment" style="display:none!important;">
-                        <div class="img-upload-zone" id="uploadZone1" onclick="openGalleryUpload('image1', event)" 
-                             ondragover="handleZoneDragOver(event,'uploadZone1')" 
-                             ondragleave="handleZoneDragLeave('uploadZone1')"
-                             ondrop="handleZoneDrop(event,'image1','uploadZone1','preview1')">
+                        <input type="file" id="image1" accept="image/*" style="display:none!important;" aria-label="صورة وجه البطاقة من المعرض">
+                        <input type="file" id="image1Camera" accept="image/*" capture="environment" style="display:none!important;" aria-label="صورة وجه البطاقة من الكاميرا">
+                        <div class="img-upload-zone" id="uploadZone1" data-sona3-onclick="h029" 
+                             data-sona3-ondragover="h030" 
+                             data-sona3-ondragleave="h031"
+                             data-sona3-ondrop="h032">
                             <div class="img-upload-placeholder" id="placeholder1">
                                 <div class="img-upload-icon">🪪</div>
                                 <div class="img-upload-text">الوجه الأمامي للبطاقة</div>
                                 <div class="upload-source-actions">
-                                    <button type="button" class="upload-source-btn camera" onclick="openCameraUpload('image1', event)">📷 تصوير بالكاميرا</button>
-                                    <button type="button" class="upload-source-btn" onclick="openGalleryUpload('image1', event)">🖼 اختيار من المعرض</button>
+                                    <button type="button" class="upload-source-btn camera" data-sona3-onclick="h033">📷 تصوير بالكاميرا</button>
+                                    <button type="button" class="upload-source-btn" data-sona3-onclick="h029">🖼 اختيار من المعرض</button>
                                 </div>
                                 <div class="img-upload-hint">JPG, PNG — ضغط تلقائي</div>
                                 <div class="compression-note">مناسب للتصوير المباشر من الموبايل</div>
                             </div>
                             <div class="img-preview-wrap" id="previewWrap1" style="display:none;">
-                                <img id="preview1" src="" alt="معاينة الوش">
-                                <button class="img-preview-edit" type="button" onclick="editExistingUploadImage(event,'image1')" title="تعديل الصورة الحالية" aria-label="تعديل الصورة الحالية">✎</button>
-                                <button class="img-preview-clear" type="button" onclick="clearUploadZone(event,'image1','uploadZone1','preview1','placeholder1','previewWrap1')" title="إزالة الصورة">✕</button>
+                        <img id="preview1" alt="معاينة الوش">
+                                <button class="img-preview-edit" type="button" data-sona3-onclick="h034" title="تعديل الصورة الحالية" aria-label="تعديل الصورة الحالية">✎</button>
+                                <button class="img-preview-clear" type="button" data-sona3-onclick="h035" title="إزالة الصورة">✕</button>
                             </div>
                         </div>
                     </div>
 
                     <div class="field">
                         <label style="margin-bottom:8px;font-weight:700;display:block;">الوجه الخلفي</label>
-                        <input type="file" id="image2" accept="image/*" style="display:none!important;">
-                        <input type="file" id="image2Camera" accept="image/*" capture="environment" style="display:none!important;">
-                        <div class="img-upload-zone" id="uploadZone2" onclick="openGalleryUpload('image2', event)"
-                             ondragover="handleZoneDragOver(event,'uploadZone2')"
-                             ondragleave="handleZoneDragLeave('uploadZone2')"
-                             ondrop="handleZoneDrop(event,'image2','uploadZone2','preview2')">
+                        <input type="file" id="image2" accept="image/*" style="display:none!important;" aria-label="صورة ظهر البطاقة من المعرض">
+                        <input type="file" id="image2Camera" accept="image/*" capture="environment" style="display:none!important;" aria-label="صورة ظهر البطاقة من الكاميرا">
+                        <div class="img-upload-zone" id="uploadZone2" data-sona3-onclick="h036"
+                             data-sona3-ondragover="h037"
+                             data-sona3-ondragleave="h038"
+                             data-sona3-ondrop="h039">
                             <div class="img-upload-placeholder" id="placeholder2">
                                 <div class="img-upload-icon">🪪</div>
                                 <div class="img-upload-text">الوجه الخلفي للبطاقة</div>
                                 <div class="upload-source-actions">
-                                    <button type="button" class="upload-source-btn camera" onclick="openCameraUpload('image2', event)">📷 تصوير بالكاميرا</button>
-                                    <button type="button" class="upload-source-btn" onclick="openGalleryUpload('image2', event)">🖼 اختيار من المعرض</button>
+                                    <button type="button" class="upload-source-btn camera" data-sona3-onclick="h040">📷 تصوير بالكاميرا</button>
+                                    <button type="button" class="upload-source-btn" data-sona3-onclick="h036">🖼 اختيار من المعرض</button>
                                 </div>
                                 <div class="img-upload-hint">JPG, PNG — ضغط تلقائي</div>
                                 <div class="compression-note">مناسب للتصوير المباشر من الموبايل</div>
                             </div>
                             <div class="img-preview-wrap" id="previewWrap2" style="display:none;">
-                                <img id="preview2" src="" alt="معاينة الضهر">
-                                <button class="img-preview-edit" type="button" onclick="editExistingUploadImage(event,'image2')" title="تعديل الصورة الحالية" aria-label="تعديل الصورة الحالية">✎</button>
-                                <button class="img-preview-clear" type="button" onclick="clearUploadZone(event,'image2','uploadZone2','preview2','placeholder2','previewWrap2')" title="إزالة الصورة">✕</button>
+                        <img id="preview2" alt="معاينة الضهر">
+                                <button class="img-preview-edit" type="button" data-sona3-onclick="h041" title="تعديل الصورة الحالية" aria-label="تعديل الصورة الحالية">✎</button>
+                                <button class="img-preview-clear" type="button" data-sona3-onclick="h042" title="إزالة الصورة">✕</button>
                             </div>
                         </div>
                     </div>
@@ -786,7 +731,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
 
 
             <div class="polish-save-wrap">
-                <button class="btn btn-primary" onclick="submitForm()">حفظ الحالة</button>
+                <button type="button" class="btn btn-primary" data-sona3-onclick="h043">حفظ الحالة</button>
             </div>
             <div id="msg"></div>
         </div>
@@ -798,21 +743,21 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
     <div class="tab-content" id="manage">
         <div class="card">
             <div class="manage-mode-tabs">
-                <button class="manage-mode-btn active" id="manageModeBrowseBtn" onclick="switchManageMode('browse')">📊 عرض وفلترة الحالات</button>
-                <button class="manage-mode-btn" id="manageModeStatsBtn" onclick="switchManageMode('stats')">📈 الإحصائيات</button>
-                <button class="manage-mode-btn" id="manageModeIncompleteBtn" onclick="switchManageMode('incomplete')">⚠️ بيانات غير مكتملة</button>
+                <button type="button" class="manage-mode-btn active" id="manageModeBrowseBtn" data-sona3-onclick="h044">📊 عرض وفلترة الحالات</button>
+                <button type="button" class="manage-mode-btn" id="manageModeStatsBtn" data-sona3-onclick="h045">📈 الإحصائيات</button>
+                <button type="button" class="manage-mode-btn" id="manageModeIncompleteBtn" data-sona3-onclick="h046">⚠️ بيانات غير مكتملة</button>
             </div>
 
             <div class="manage-panel" id="manageBrowsePanel">
                 <div class="filters-grid">
                     <div class="field">
                         <label>المنطقة</label>
-                        <select id="manageRegion"></select>
+                        <select id="manageRegion" aria-label="فلتر المنطقة"></select>
                     </div>
 
                     <div class="field">
                         <label>الحالة الاجتماعية</label>
-                        <select id="manageStatusFilter">
+                        <select id="manageStatusFilter" aria-label="فلتر الحالة الاجتماعية">
                             <option value="">كل الحالات الاجتماعية</option>
                             <option>أرمل/ـة وتعول</option>
                             <option>متزوج/ـة وتعول</option>
@@ -823,14 +768,14 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
 
                     <div class="field">
                         <label>المتطوع المسؤول</label>
-                        <select id="manageVolunteerFilter">
+                        <select id="manageVolunteerFilter" aria-label="فلتر المتطوع">
                             <option value="">كل المتطوعين</option>
                         </select>
                     </div>
 
                     <div class="field">
                         <label>حالة البيانات</label>
-                        <select id="manageDataStatusFilter">
+                        <select id="manageDataStatusFilter" aria-label="فلتر اكتمال البيانات">
                             <option value="">كل الحالات</option>
                             <option value="complete">بيانات مكتملة</option>
                             <option value="incomplete">بيانات ناقصة</option>
@@ -842,14 +787,14 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                 </div>
 
                 <div class="manage-main-buttons" style="margin-top:14px;">
-                    <button class="btn btn-primary manage-show-btn" onclick="loadRegionCases()">عرض البيانات</button>
-                    <button class="btn btn-light manage-clear-btn" onclick="clearManageFilters()">مسح الفلاتر</button>
+                    <button type="button" class="btn btn-primary manage-show-btn" data-sona3-onclick="h047">عرض البيانات</button>
+                    <button type="button" class="btn btn-light manage-clear-btn" data-sona3-onclick="h048">مسح الفلاتر</button>
                 </div>
 
                 <div class="export-actions manage-export-actions">
-                    <button class="btn btn-csv export-mini-btn" onclick="exportManageCSV()">تصدير CSV</button>
-                    <button class="btn btn-excel export-mini-btn" onclick="exportManageExcel()">تصدير Excel</button>
-                    <button class="btn btn-primary manage-pdf-preview-btn" onclick="previewManagePDF()">معاينة وعرض طباعة PDF</button>
+                    <button type="button" class="btn btn-csv export-mini-btn" data-sona3-onclick="h049">تصدير CSV</button>
+                    <button type="button" class="btn btn-excel export-mini-btn" data-sona3-onclick="h050">تصدير Excel</button>
+                    <button type="button" class="btn btn-primary manage-pdf-preview-btn" data-sona3-onclick="h051">معاينة وعرض طباعة PDF</button>
                 </div>
 
                 <div class="results" id="manageResults"></div>
@@ -859,10 +804,10 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                 <div class="stats-grid" id="statsCards"></div>
 
                 <div class="export-actions">
-                    <button class="btn btn-csv" onclick="exportAllCSV()">تصدير كل الحالات CSV</button>
-                    <button class="btn btn-excel" onclick="exportAllExcel()">تصدير كل الحالات Excel</button>
-                    <button class="btn btn-csv" onclick="exportMissingDataCSV()">تصدير ناقص البيانات CSV</button>
-                    <button class="btn btn-excel" onclick="exportMissingDataExcel()">تصدير ناقص البيانات Excel</button>
+                    <button type="button" class="btn btn-csv" data-sona3-onclick="h052">تصدير كل الحالات CSV</button>
+                    <button type="button" class="btn btn-excel" data-sona3-onclick="h053">تصدير كل الحالات Excel</button>
+                    <button type="button" class="btn btn-csv" data-sona3-onclick="h054">تصدير ناقص البيانات CSV</button>
+                    <button type="button" class="btn btn-excel" data-sona3-onclick="h055">تصدير ناقص البيانات Excel</button>
                 </div>
 
                 <div class="card" style="margin-top:16px;">
@@ -873,7 +818,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                 <div class="card">
                     <h3 style="margin-top:0;">بيانات غير مكتملة</h3>
                     <p class="small">تم نقل تحليل الحالات غير المكتملة إلى قسم مستقل يمكن فيه تحديد نوع النقص والمنطقة والبحث قبل التعديل أو الحذف.</p>
-                    <button class="btn btn-primary" onclick="switchManageMode('incomplete')">فتح بيانات غير مكتملة</button>
+                    <button type="button" class="btn btn-primary" data-sona3-onclick="h046">فتح بيانات غير مكتملة</button>
                 </div>
             </div>
 
@@ -889,7 +834,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                     <div class="filters-grid">
                         <div class="field">
                             <label>نوع النقص</label>
-                            <select id="incompleteTypeFilter" onchange="renderIncompleteCases()">
+                            <select id="incompleteTypeFilter" data-sona3-onchange="h056" aria-label="نوع البيانات الناقصة">
                                 <option value="core">البيانات المهمة الأساسية</option>
                                 <option value="nationalId">ناقص رقم قومي</option>
                                 <option value="phone">ناقص موبايل</option>
@@ -908,22 +853,22 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
 
                         <div class="field">
                             <label>المنطقة</label>
-                            <select id="incompleteRegionFilter" onchange="renderIncompleteCases()">
+                            <select id="incompleteRegionFilter" data-sona3-onchange="h056" aria-label="منطقة الحالات غير المكتملة">
                                 <option value="">كل المناطق</option>
                             </select>
                         </div>
 
                         <div class="field">
                             <label>بحث داخل النتائج</label>
-                            <input type="text" id="incompleteSearch" autocomplete="off" placeholder="ابحث بالاسم أو الرقم القومي أو الموبايل أو المتطوع" oninput="renderIncompleteCases()">
+                            <input type="text" id="incompleteSearch" autocomplete="off" placeholder="ابحث بالاسم أو الرقم القومي أو الموبايل أو المتطوع" data-sona3-oninput="h057" aria-label="البحث في الحالات غير المكتملة">
                         </div>
                     </div>
 
                     <div class="incomplete-summary-line">
                         <span class="incomplete-summary-badge" id="incompleteSummaryBadge">0 حالة غير مكتملة</span>
                         <div class="export-actions manage-export-actions" style="margin:0;">
-                            <button class="btn btn-csv export-mini-btn" onclick="exportIncompleteCSV()">تصدير CSV</button>
-                            <button class="btn btn-excel export-mini-btn" onclick="exportIncompleteExcel()">تصدير Excel</button>
+                            <button type="button" class="btn btn-csv export-mini-btn" data-sona3-onclick="h058">تصدير CSV</button>
+                            <button type="button" class="btn btn-excel export-mini-btn" data-sona3-onclick="h059">تصدير Excel</button>
                         </div>
                     </div>
                 </div>
@@ -945,11 +890,11 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
             </div>
 
             <div class="extract-main-tabs" role="tablist" aria-label="أقسام استخراج البيانات">
-                <button type="button" class="extract-main-tab active" id="extractTabDataBtn" onclick="switchExtractMainTab('data')">📄 استخراج كشوفات الحالات</button>
-                <button type="button" class="extract-main-tab" id="extractTabImagesBtn" onclick="switchExtractMainTab('images')">🪪 استخراج صور البطاقات</button>
+                <button type="button" role="tab" aria-selected="true" aria-controls="extractDataSection" tabindex="0" class="extract-main-tab active" id="extractTabDataBtn" data-sona3-onclick="h060">📄 استخراج كشوفات الحالات</button>
+                <button type="button" role="tab" aria-selected="false" aria-controls="extractImagesSection" tabindex="-1" class="extract-main-tab" id="extractTabImagesBtn" data-sona3-onclick="h061">🪪 استخراج صور البطاقات</button>
             </div>
 
-            <div class="extract-section extract-tab-panel active" id="extractDataSection">
+            <div class="extract-section extract-tab-panel active" id="extractDataSection" role="tabpanel" aria-labelledby="extractTabDataBtn">
                 <div class="extract-section-head compact-extract-head">
                     <div>
                         <h3>📄 استخراج كشوفات الحالات</h3>
@@ -961,17 +906,17 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                 <div class="extract-controls">
                     <div class="field">
                         <label>بحث داخل الحالات</label>
-                        <input type="text" id="dataExportSearch" placeholder="ابحث بالاسم أو الرقم القومي أو الموبايل" oninput="renderDataExportList()">
+                        <input type="text" id="dataExportSearch" placeholder="ابحث بالاسم أو الرقم القومي أو الموبايل" data-sona3-oninput="h062" aria-label="البحث في حالات التصدير">
                     </div>
                     <div class="field">
                         <label>فلتر المنطقة</label>
-                        <select id="dataExportRegion" onchange="onExtractionRegionChangedV610('data')"></select>
+                        <select id="dataExportRegion" data-sona3-onchange="h063" aria-label="منطقة حالات التصدير"></select>
                     </div>
                 </div>
 
                 <div class="extract-actions-line extract-actions-two">
-                    <button class="btn btn-light" onclick="selectVisibleDataExport(true)">تحديد الكل</button>
-                    <button class="btn btn-light" onclick="selectVisibleDataExport(false)">إلغاء التحديد</button>
+                    <button type="button" class="btn btn-light" data-sona3-onclick="h064">تحديد الكل</button>
+                    <button type="button" class="btn btn-light" data-sona3-onclick="h065">إلغاء التحديد</button>
                 </div>
 
                 <div class="extract-layout">
@@ -982,7 +927,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
 
                     <div class="extract-side-tools">
                         <div class="extract-template-box extract-collapsible-box">
-                            <button type="button" class="extract-collapse-head" onclick="toggleExtractBox('exportTemplatesBody', this)">
+                            <button type="button" class="extract-collapse-head" data-sona3-onclick="h066">
                                 <span>قوالب جاهزة للكشوفات</span>
                                 <span class="extract-collapse-icon">فتح</span>
                             </button>
@@ -990,16 +935,16 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                                 <div class="extract-template-grid">
                                     <div class="field">
                                         <label>اختيار قالب</label>
-                                        <select id="exportTemplateSelect" onchange="applyExportTemplateFromSelect()"></select>
+                                        <select id="exportTemplateSelect" data-sona3-onchange="h067" aria-label="قالب التصدير"></select>
                                     </div>
                                     <div class="extract-inline-form compact-template-form">
                                         <div class="field">
                                             <label>أضف قالب مخصص لك</label>
-                                            <input type="text" id="exportTemplateName" placeholder="مثال: كشف رمضان">
+                                            <input type="text" id="exportTemplateName" placeholder="مثال: كشف رمضان" aria-label="اسم قالب التصدير">
                                         </div>
                                         <div class="extract-template-actions">
-                                            <button class="btn btn-success" onclick="saveExportTemplate()">حفظ</button>
-                                            <button class="btn btn-danger" onclick="deleteExportTemplate()">حذف</button>
+                                            <button type="button" class="btn btn-success" data-sona3-onclick="h068">حفظ</button>
+                                            <button type="button" class="btn btn-danger" data-sona3-onclick="h069">حذف</button>
                                         </div>
                                     </div>
                                 </div>
@@ -1007,7 +952,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                         </div>
 
                         <div class="extract-fields-box extract-collapsible-box" style="margin-top:12px;">
-                            <button type="button" class="extract-collapse-head" onclick="toggleExtractBox('exportFieldsBody', this)">
+                            <button type="button" class="extract-collapse-head" data-sona3-onclick="h070">
                                 <span>اختيار البيانات المطلوبة</span>
                                 <span class="extract-collapse-icon">فتح</span>
                             </button>
@@ -1033,16 +978,16 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                                 </select>
                             </div>
                             <div class="extract-output-buttons compact-output-buttons">
-                                <button class="btn btn-csv" onclick="exportSelectedCasesCSV()">تصدير CSV</button>
-                                <button class="btn btn-excel" onclick="exportSelectedCasesExcel()">تصدير Excel</button>
-                                <button class="btn btn-primary" onclick="exportSelectedCasesPDF()">PDF للطباعة</button>
+                                <button type="button" class="btn btn-csv" data-sona3-onclick="h071">تصدير CSV</button>
+                                <button type="button" class="btn btn-excel" data-sona3-onclick="h072">تصدير Excel</button>
+                                <button type="button" class="btn btn-primary" data-sona3-onclick="h073">PDF للطباعة</button>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <div class="extract-section extract-tab-panel" id="extractImagesSection">
+            <div class="extract-section extract-tab-panel" id="extractImagesSection" role="tabpanel" aria-labelledby="extractTabImagesBtn" hidden>
                 <div class="extract-section-head compact-extract-head">
                     <div>
                         <h3>🪪 استخراج صور البطاقات</h3>
@@ -1054,17 +999,17 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                 <div class="extract-controls">
                     <div class="field">
                         <label>بحث داخل الحالات</label>
-                        <input type="text" id="imageExportSearch" placeholder="ابحث بالاسم أو الرقم القومي أو الموبايل" oninput="renderImageExportList()">
+                        <input type="text" id="imageExportSearch" placeholder="ابحث بالاسم أو الرقم القومي أو الموبايل" data-sona3-oninput="h074" aria-label="البحث في صور الحالات">
                     </div>
                     <div class="field">
                         <label>فلتر المنطقة</label>
-                        <select id="imageExportRegion" onchange="onExtractionRegionChangedV610('image')"></select>
+                        <select id="imageExportRegion" data-sona3-onchange="h075" aria-label="منطقة صور الحالات"></select>
                     </div>
                 </div>
 
                 <div class="extract-actions-line extract-actions-two">
-                    <button class="btn btn-light" onclick="selectVisibleImageExport(true)">تحديد الكل</button>
-                    <button class="btn btn-light" onclick="selectVisibleImageExport(false)">إلغاء التحديد</button>
+                    <button type="button" class="btn btn-light" data-sona3-onclick="h076">تحديد الكل</button>
+                    <button type="button" class="btn btn-light" data-sona3-onclick="h077">إلغاء التحديد</button>
                 </div>
 
                 <div class="extract-layout">
@@ -1076,13 +1021,13 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                     <div class="extract-output-box">
                         <h4 style="margin:0 0 8px;color:var(--secondary);">طريقة استخراج الصور</h4>
                         <div class="extract-mode-tabs">
-                            <button class="extract-mode-btn active" id="zipModeBtn" onclick="setImageExportMode('zip')">ملف أرشيف بالصور</button>
-                            <button class="extract-mode-btn" id="printModeBtn" onclick="setImageExportMode('print')">طباعة A4</button>
+                            <button type="button" class="extract-mode-btn active" id="zipModeBtn" data-sona3-onclick="h078">ملف أرشيف بالصور</button>
+                            <button type="button" class="extract-mode-btn" id="printModeBtn" data-sona3-onclick="h079">طباعة A4</button>
                         </div>
 
                         <div id="zipModePanel">
                             <p class="small">سيتم تسمية الصور بأول 7 أرقام من الرقم القومي + اسم الحالة + front/back.</p>
-                            <button class="btn btn-primary" style="width:100%;margin-top:10px;" onclick="exportCardsZip()">تجهيز ملف أرشيف</button>
+                            <button type="button" class="btn btn-primary" style="width:100%;margin-top:10px;" data-sona3-onclick="h080">تجهيز ملف أرشيف</button>
                             <div class="extract-note">ملاحظة: يتم تجهيز ملف أرشيف من خلال النظام، وقد يستغرق بعض الوقت حسب عدد الصور المختارة.</div>
                         </div>
 
@@ -1090,12 +1035,12 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                             <p class="small">اختر نوع طباعة صور البطاقات. الطباعة المزدوجة تفصل الأوجه في صفحة والظهور في الصفحة التالية بنفس الترتيب والمكان.</p>
                             <input type="hidden" id="cardsA4PrintMode" value="single">
                             <div class="extract-mode-switch cards-print-type-switch">
-                                <button type="button" class="extract-mode-btn active" id="singleSideModeBtn" onclick="setCardsA4PrintMode('single')">طباعة على جهة واحدة</button>
-                                <button type="button" class="extract-mode-btn" id="duplexModeBtn" onclick="setCardsA4PrintMode('duplex')">طباعة مزدوجة</button>
+                                <button type="button" class="extract-mode-btn active" id="singleSideModeBtn" data-sona3-onclick="h081">طباعة على جهة واحدة</button>
+                                <button type="button" class="extract-mode-btn" id="duplexModeBtn" data-sona3-onclick="h082">طباعة مزدوجة</button>
                             </div>
                             <div class="extract-pdf-options cards-print-options">
                                 <label for="cardsPerA4Page">عدد البطاقات في صفحة A4</label>
-                                <select id="cardsPerA4Page" onchange="updateCardsPerPageHint()">
+                                <select id="cardsPerA4Page" data-sona3-onchange="h083">
                                     <option value="3">3 حالات</option>
                                     <option value="4">4 حالات</option>
                                     <option value="5" selected>5 حالات</option>
@@ -1105,7 +1050,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                             </div>
                             <div class="extract-pdf-options cards-print-options" id="cardsDuplexOptions" style="display:none;">
                                 <label for="cardsDuplexFlipMode">إعداد قلب الورق في الطابعة</label>
-                                <select id="cardsDuplexFlipMode" onchange="updateCardsPerPageHint()">
+                                <select id="cardsDuplexFlipMode" data-sona3-onchange="h083">
                                     <option value="long-edge" selected>قلب على الحافة الطويلة</option>
                                     <option value="short-edge">قلب على الحافة القصيرة</option>
                                 </select>
@@ -1113,8 +1058,8 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                             </div>
                             <span class="cards-print-hint" id="cardsPerA4Hint">الافتراضي: طباعة على جهة واحدة — 5 حالات في الصفحة، كل حالة صف به صورة الوش وصورة الضهر بجوار بعض.</span>
                             <div class="extract-output-buttons">
-                                <button type="button" class="btn btn-light" onclick="previewCardsPrint()">معاينة الطباعة</button>
-                                <button type="button" class="btn btn-primary" onclick="printCardsA4()">طباعة / حفظ PDF</button>
+                                <button type="button" class="btn btn-light" data-sona3-onclick="h084">معاينة الطباعة</button>
+                                <button type="button" class="btn btn-primary" data-sona3-onclick="h085">طباعة / حفظ PDF</button>
                             </div>
                         </div>
                     </div>
@@ -1136,15 +1081,15 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
             </div>
 
             <div class="dt-tabbar" aria-label="تبويبات التوزيع والتسليم">
-                <button type="button" class="dt-subtab-btn" id="dtTabManageBtn" onclick="switchDeliveryTab('manage')">إدارة التوزيعات</button>
-                <button type="button" class="dt-subtab-btn" id="dtTabReviewBtn" onclick="switchDeliveryTab('review')">مراجعة التسليم</button>
-                <button type="button" class="dt-subtab-btn" id="dtTabPrintBtn" onclick="switchDeliveryTab('print')">تسليم بالكشف</button>
-                <button type="button" class="dt-subtab-btn" id="dtTabDirectBtn" onclick="switchDeliveryTab('direct')">تسليم مباشر</button>
+                <button type="button" class="dt-subtab-btn" id="dtTabManageBtn" data-sona3-onclick="h086">إدارة التوزيعات</button>
+                <button type="button" class="dt-subtab-btn" id="dtTabReviewBtn" data-sona3-onclick="h087">مراجعة التسليم</button>
+                <button type="button" class="dt-subtab-btn" id="dtTabPrintBtn" data-sona3-onclick="h088">تسليم بالكشف</button>
+                <button type="button" class="dt-subtab-btn" id="dtTabDirectBtn" data-sona3-onclick="h089">تسليم مباشر</button>
             </div>
 
             <div class="dt-panel" id="dtPanelManage">
                 <div class="dt-manage-stack">
-                    <details class="dt-section dt-main-collapse dt-previous-section" id="dtPreviousDistributionsBox" ontoggle="handleDeliveryManageToggle(this)">
+                    <details class="dt-section dt-main-collapse dt-previous-section" id="dtPreviousDistributionsBox" data-sona3-ontoggle="h090">
                         <summary>
                             <span>التوزيعات السابقة</span>
                             <small>فتح / تعديل التوزيعات المحفوظة</small>
@@ -1152,18 +1097,18 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                         <div class="dt-main-collapse-body">
                             <div class="dt-section-head compact-head-line">
                                 <div>
-                                    <h3></h3>
+                                    <h3>التوزيعات المحفوظة</h3>
                                     <p>افتح توزيعًا سابقًا لتعديل بياناته أو مراجعة حالاته.</p>
                                 </div>
                             </div>
                             <div class="dt-grid">
                                 <div class="field">
                                     <label>اختر توزيع محفوظ</label>
-                                    <select id="dtSavedSelect" onchange="openDeliveryFromSelect('dtSavedSelect')"></select>
+                                    <select id="dtSavedSelect" data-sona3-onchange="h091" aria-label="التوزيع المحفوظ"></select>
                                 </div>
                                 <div class="field">
                                     <label>&nbsp;</label>
-                                    <button class="btn btn-primary" onclick="openDeliveryFromSelect('dtSavedSelect')">فتح / تعديل التوزيع</button>
+                                    <button type="button" class="btn btn-primary" data-sona3-onclick="h092">فتح / تعديل التوزيع</button>
                                 </div>
                             </div>
                             <div class="dt-report-grid" id="dtSavedSummary"></div>
@@ -1171,7 +1116,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                         </div>
                     </details>
 
-                    <details class="dt-section dt-main-collapse dt-create-section" id="dtCreateDistributionBox" ontoggle="handleDeliveryManageToggle(this)">
+                    <details class="dt-section dt-main-collapse dt-create-section" id="dtCreateDistributionBox" data-sona3-ontoggle="h090">
                         <summary>
                             <span>إنشاء توزيع جديد</span>
                             <small>أنشئ يوم توزيع، حدد الحالات ، ثم احفظ التوزيع </small>
@@ -1180,39 +1125,39 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                         <div class="dt-main-collapse-body">
                             <div class="dt-section-head compact-head-line dt-create-head-pro">
                                 <div>
-                                    <h3></h3>
-                                    <p></p>
-                                    <button type="button" class="dt-inline-reset-btn" onclick="resetDeliveryBuilder()">الغاء البيانات وبدء توزيع جديد</button>
+                                    <h3>بيانات التوزيع الجديد</h3>
+                                    <p>أدخل بيانات التوزيع ثم أضف الحالات المرشحة واحفظ التوزيع.</p>
+                                    <button type="button" class="dt-inline-reset-btn" data-sona3-onclick="h093">الغاء البيانات وبدء توزيع جديد</button>
                                 </div>
                                 <span class="dt-summary-badge" id="dtSelectedCountBadge">0 حالة محددة</span>
                             </div>
 
                             <div class="dt-accordion" data-dt-accordion>
-                                <details class="dt-collapse" open ontoggle="handleDeliveryAccordionToggle(this)">
+                                <details class="dt-collapse" open>
                                     <summary>بيانات يوم التوزيع</summary>
                                     <div class="dt-collapse-body">
                                         <div class="dt-grid">
                                             <div class="field">
                                                 <label>اسم التوزيع</label>
-                                                <input type="text" id="dtName" autocomplete="off" placeholder="مثال: توزيع عيد الأضحى">
+                                                <input type="text" id="dtName" autocomplete="off" placeholder="مثال: توزيع عيد الأضحى" aria-label="اسم التوزيع">
                                             </div>
                                             <div class="field">
                                                 <label>نوع التوزيع</label>
-                                                <input type="text" id="dtType" autocomplete="off" placeholder="مثال: لحوم / شنط / بطاطين">
+                                                <input type="text" id="dtType" autocomplete="off" placeholder="مثال: لحوم / شنط / بطاطين" aria-label="نوع التوزيع">
                                             </div>
                                             <div class="field">
                                                 <label>تاريخ التوزيع</label>
-                                                <input type="date" id="dtDate">
+                                                <input type="date" id="dtDate" aria-label="تاريخ التوزيع">
                                             </div>
                                         </div>
                                         <div class="field" style="margin-top:12px;">
                                             <label>ملاحظات التوزيع</label>
-                                            <textarea id="dtNotes" placeholder="أي ملاحظات خاصة بهذا التوزيع"></textarea>
+                                            <textarea id="dtNotes" placeholder="أي ملاحظات خاصة بهذا التوزيع" aria-label="ملاحظات التوزيع"></textarea>
                                         </div>
                                     </div>
                                 </details>
 
-                                <details class="dt-collapse" ontoggle="handleDeliveryAccordionToggle(this)">
+                                <details class="dt-collapse">
                                     <summary>اختيار الحالات</summary>
                                     <div class="dt-collapse-body">
                                         <div class="dt-section-head compact-head-line">
@@ -1225,15 +1170,15 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                                         <div class="dt-grid">
                                             <div class="field">
                                                 <label>بحث</label>
-                                                <input type="text" id="dtCandidateSearch" placeholder="اسم / رقم قومي / موبايل / متطوع" oninput="renderDeliveryCandidates()">
+                                                <input type="text" id="dtCandidateSearch" placeholder="اسم / رقم قومي / موبايل / متطوع" data-sona3-oninput="h094" aria-label="البحث في مرشحي التوزيع">
                                             </div>
                                             <div class="field">
                                                 <label>المنطقة</label>
-                                                <select id="dtCandidateRegion" onchange="renderDeliveryCandidates()"></select>
+                                                <select id="dtCandidateRegion" data-sona3-onchange="h095" aria-label="منطقة مرشحي التوزيع"></select>
                                             </div>
                                             <div class="field">
                                                 <label>الحالة الاجتماعية</label>
-                                                <select id="dtCandidateStatus" onchange="renderDeliveryCandidates()">
+                                                <select id="dtCandidateStatus" data-sona3-onchange="h095" aria-label="حالة مرشحي التوزيع">
                                                     <option value="">كل الحالات</option>
                                                     <option>أرمل/ـة وتعول</option>
                                                     <option>متزوج/ـة وتعول</option>
@@ -1243,17 +1188,17 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                                             </div>
                                         </div>
                                         <div class="dt-actions two-buttons">
-                                            <button class="btn btn-light" onclick="setDeliveryCandidateChecks(true)">تحديد الظاهر</button>
-                                            <button class="btn btn-light" onclick="setDeliveryCandidateChecks(false)">إلغاء تحديد الظاهر</button>
+                                            <button type="button" class="btn btn-light" data-sona3-onclick="h096">تحديد الظاهر</button>
+                                            <button type="button" class="btn btn-light" data-sona3-onclick="h097">إلغاء تحديد الظاهر</button>
                                         </div>
                                         <div class="dt-actions add-selected-line">
-                                            <button class="btn btn-primary" onclick="addCheckedDeliveryCases()">إضافة المحدد</button>
+                                            <button type="button" class="btn btn-primary" data-sona3-onclick="h098">إضافة المحدد</button>
                                         </div>
                                         <div class="dt-list" id="dtCandidateList"></div>
                                     </div>
                                 </details>
 
-                                <details class="dt-collapse" ontoggle="handleDeliveryAccordionToggle(this)">
+                                <details class="dt-collapse">
                                     <summary>الحالات داخل التوزيع الحالي</summary>
                                     <div class="dt-collapse-body">
                                         <div class="dt-section-head compact-head-line">
@@ -1264,14 +1209,14 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                                         </div>
                                         <div class="dt-list" id="dtSelectedList"></div>
                                         <div class="dt-actions">
-                                            <button class="btn btn-danger" onclick="clearDeliverySelection()">مسح الاختيارات</button>
+                                            <button type="button" class="btn btn-danger" data-sona3-onclick="h099">مسح الاختيارات</button>
                                         </div>
                                     </div>
                                 </details>
                             </div>
 
                             <div class="dt-save-wide-wrap">
-                                <button class="btn btn-primary dt-save-wide" onclick="saveDeliveryCampaign()">حـفـــــظ التوزيع</button>
+                                <button type="button" class="btn btn-primary dt-save-wide" data-sona3-onclick="h100">حـفـــــظ التوزيع</button>
                             </div>
                         </div>
                     </details>
@@ -1290,19 +1235,19 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                     <div class="dt-grid">
                         <div class="field">
                             <label>اختر التوزيع</label>
-                            <select id="dtReviewCampaign" onchange="openDeliveryFromSelect('dtReviewCampaign'); renderDeliveryReviewList();"></select>
+                            <select id="dtReviewCampaign" data-sona3-onchange="h101" aria-label="توزيع مراجعة التسليم"></select>
                         </div>
                         <div class="field">
                             <label>بحث داخل التوزيع</label>
-                            <input type="text" id="dtReviewSearch" placeholder="اسم / رقم قومي / منطقة" oninput="renderDeliveryReviewList()">
+                            <input type="text" id="dtReviewSearch" placeholder="اسم / رقم قومي / منطقة" data-sona3-oninput="h102" aria-label="البحث في مراجعة التسليم">
                         </div>
                         <div class="field">
                             <label>فلتر المنطقة</label>
-                            <select id="dtReviewRegion" onchange="renderDeliveryReviewList()"></select>
+                            <select id="dtReviewRegion" data-sona3-onchange="h103" aria-label="منطقة مراجعة التسليم"></select>
                         </div>
                         <div class="field">
                             <label>حالة جماعية</label>
-                            <select id="dtBulkStatus">
+                            <select id="dtBulkStatus" aria-label="حالة التسليم الجماعية">
                                 <option value="استلم">استلم ✅</option>
                                 <option value="مؤجل">مؤجل ⏳</option>
                                 <option value="لم يستلم">لم يستلم ❌</option>
@@ -1312,15 +1257,15 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                     </div>
                     <div class="field dt-exception-picker" style="margin-top:10px;">
                         <label>استثناءات <span id="dtExceptionCount" class="dt-exception-count">0</span></label>
-                        <input type="search" id="dtExceptionSearch" autocomplete="off" placeholder="ابحث بالاسم أو CaseID أو الرقم القومي أو المنطقة أو الهاتف">
+                        <input type="search" id="dtExceptionSearch" autocomplete="off" placeholder="ابحث بالاسم أو CaseID أو الرقم القومي أو المنطقة أو الهاتف" aria-label="البحث في استثناءات التسليم">
                         <div id="dtExceptionSuggestions" class="dt-exception-suggestions" hidden></div>
                         <div id="dtExceptionChips" class="dt-exception-chips"></div>
                     </div>
                     <div class="dt-actions">
-                        <button class="btn btn-success" onclick="markDeliveryAllReceived()">الكل استلم ✅</button>
-                        <button class="btn btn-warning-soft" onclick="markDeliveryAllPostponed()">الكل مؤجل ⏳</button>
-                        <button class="btn btn-danger" onclick="markDeliveryAllNotReceived()">الكل لم يستلم ❌</button>
-                        <button class="btn btn-primary" onclick="applyDeliveryBulkToVisible()">تطبيق على الظاهر</button>
+                        <button type="button" class="btn btn-success" data-sona3-onclick="h104">الكل استلم ✅</button>
+                        <button type="button" class="btn btn-warning-soft" data-sona3-onclick="h105">الكل مؤجل ⏳</button>
+                        <button type="button" class="btn btn-danger" data-sona3-onclick="h106">الكل لم يستلم ❌</button>
+                        <button type="button" class="btn btn-primary" data-sona3-onclick="h107">تطبيق على الظاهر</button>
                     </div>
                     <div class="dt-list" id="dtReviewList"></div>
                 </div>
@@ -1337,15 +1282,15 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                     <div class="dt-grid">
                         <div class="field">
                             <label>اختر التوزيع</label>
-                            <select id="dtPrintCampaign" onchange="openDeliveryFromSelect('dtPrintCampaign'); renderDeliveryPrintPreview();"></select>
+                            <select id="dtPrintCampaign" data-sona3-onchange="h108" aria-label="توزيع كشف التسليم"></select>
                         </div>
                         <div class="field">
                             <label>المنطقة</label>
-                            <select id="dtPrintRegion" onchange="renderDeliveryPrintPreview()"></select>
+                            <select id="dtPrintRegion" data-sona3-onchange="h109" aria-label="منطقة كشف التسليم"></select>
                         </div>
                         <div class="field">
                             <label>نوع الكشف</label>
-                            <select id="dtPrintReportType" onchange="renderDeliveryPrintPreview()">
+                            <select id="dtPrintReportType" data-sona3-onchange="h109" aria-label="نوع تقرير التسليم">
                                 <option value="all">كل حالات التوزيع</option>
                                 <option value="received">استلم</option>
                                 <option value="notReceived">لم يستلم / مؤجل</option>
@@ -1354,11 +1299,11 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                         </div>
                     </div>
                     <div class="dt-actions">
-                        <button class="btn btn-light" onclick="openDeliveryFieldsModal()">اختيار أعمدة الكشف</button>
-                        <button class="btn btn-light" onclick="renderDeliveryPrintPreview()">معاينة الكشف</button>
-                        <button class="btn btn-primary" onclick="printDeliveryReport()">طباعة / PDF</button>
-                        <button class="btn btn-excel" onclick="exportDeliveryExcel()">Excel</button>
-                        <button class="btn btn-csv" onclick="exportDeliveryCSV()">CSV</button>
+                        <button type="button" class="btn btn-light" data-sona3-onclick="h110">اختيار أعمدة الكشف</button>
+                        <button type="button" class="btn btn-light" data-sona3-onclick="h111">معاينة الكشف</button>
+                        <button type="button" class="btn btn-primary" data-sona3-onclick="h112">طباعة / PDF</button>
+                        <button type="button" class="btn btn-excel" data-sona3-onclick="h113">Excel</button>
+                        <button type="button" class="btn btn-csv" data-sona3-onclick="h114">CSV</button>
                     </div>
                     <div class="dt-print-preview" id="dtPrintPreview"><div class="dt-empty">اختر توزيعًا لعرض معاينة الكشف.</div></div>
                 </div>
@@ -1376,15 +1321,15 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                     <div class="dt-grid">
                         <div class="field">
                             <label>اختر التوزيع</label>
-                            <select id="dtDirectCampaign" onchange="openDeliveryFromSelect('dtDirectCampaign'); renderDeliveryDirectList();"></select>
+                            <select id="dtDirectCampaign" data-sona3-onchange="h115" aria-label="توزيع التسليم المباشر"></select>
                         </div>
                         <div class="field">
                             <label>المنطقة</label>
-                            <select id="dtDirectRegion" onchange="renderDeliveryDirectList()"></select>
+                            <select id="dtDirectRegion" data-sona3-onchange="h116" aria-label="منطقة التسليم المباشر"></select>
                         </div>
                         <div class="field">
                             <label>بحث سريع</label>
-                            <input type="text" id="dtDirectSearch" placeholder="اسم / رقم قومي / موبايل" oninput="renderDeliveryDirectList()">
+                            <input type="text" id="dtDirectSearch" placeholder="اسم / رقم قومي / موبايل" data-sona3-oninput="h117" aria-label="البحث في التسليم المباشر">
                         </div>
                     </div>
                     <div class="dt-list auto-height" id="dtDirectList"></div>
@@ -1401,8 +1346,8 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
             <p class="modal-note">اختر البيانات التي تظهر في الطباعة والتصدير.</p>
             <div class="dt-field-grid" id="dtPrintFields"></div>
             <div class="modal-actions">
-                <button class="btn btn-light" onclick="closeDeliveryFieldsModal()">إغلاق</button>
-                <button class="btn btn-primary" onclick="closeDeliveryFieldsModal(); renderDeliveryPrintPreview();">تطبيق الاختيارات</button>
+                <button type="button" class="btn btn-light" data-sona3-onclick="h118">إغلاق</button>
+                <button type="button" class="btn btn-primary" data-sona3-onclick="h119">تطبيق الاختيارات</button>
             </div>
         </div>
     </div>
@@ -1414,7 +1359,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
         <div class="card">
             <div class="dt-empty">مركز الإشعارات أصبح داخل الإعدادات. افتح: الإعدادات ← مركز الإشعارات.</div>
             <div class="modal-actions">
-                <button type="button" class="btn btn-primary" onclick="openSettingsSection('notifications')">فتح داخل الإعدادات</button>
+                <button type="button" class="btn btn-primary" data-sona3-onclick="h120">فتح داخل الإعدادات</button>
             </div>
         </div>
     </div>
@@ -1432,12 +1377,12 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
 
         <div class="settings-layout">
             <aside class="settings-sidebar">
-                <button class="settings-nav" onclick="switchSettingsSection('users', this)">👥 المستخدمين</button>
-                <button class="settings-nav" data-v492-section="notifications" onclick="switchSettingsSection('notifications', this)">📢 مركز الإشعارات</button>
-                <button class="settings-nav" onclick="switchSettingsSection('passwords', this)">🔐 كلمات المرور</button>
-                <button class="settings-nav" onclick="switchSettingsSection('logs', this)">🧾 النشاطات</button>
-                <button class="settings-nav" onclick="switchSettingsSection('regions', this)">🗺️ المناطق</button>
-                <button class="settings-nav" onclick="switchSettingsSection('design', this)">🎨 التصميم</button>
+                <button type="button" class="settings-nav" data-sona3-onclick="h121">👥 المستخدمين</button>
+                <button type="button" class="settings-nav" data-v492-section="notifications" data-sona3-onclick="h122">📢 مركز الإشعارات</button>
+                <button type="button" class="settings-nav" data-sona3-onclick="h123">🔐 كلمات المرور</button>
+                <button type="button" class="settings-nav" data-sona3-onclick="h124">🧾 النشاطات</button>
+                <button type="button" class="settings-nav" data-sona3-onclick="h125">🗺️ المناطق</button>
+                <button type="button" class="settings-nav" data-sona3-onclick="h126">🎨 التصميم</button>
             </aside>
 
             <main class="settings-main">
@@ -1448,13 +1393,13 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                             <p>إضافة مستخدمين، تعديل الصلاحيات، تفعيل أو إيقاف الحسابات، وحذف المستخدمين.</p>
                         </div>
                         <div class="users-toolbar clean-toolbar">
-                            <button class="btn btn-primary" onclick="loadUsersForSettings()">👥 المستخدمين الحاليين</button>
-                            <button class="btn btn-success" onclick="resetUserForm()">➕ مستخدم جديد</button>
+                            <button type="button" class="btn btn-primary" data-sona3-onclick="h127">👥 المستخدمين الحاليين</button>
+                            <button type="button" class="btn btn-success" data-sona3-onclick="h128">➕ مستخدم جديد</button>
                         </div>
                     </div>
 
                     <div class="user-form-box compact-form" id="userFormBox" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="userFormTitle">
-                        <button type="button" class="v496-modal-close" aria-label="إغلاق نافذة المستخدم" onclick="hideUserForm()">×</button>
+                        <button type="button" class="v496-modal-close" aria-label="إغلاق نافذة المستخدم" data-sona3-onclick="h129">×</button>
                         <div class="form-header-line">
                             <h3 id="userFormTitle">إضافة مستخدم جديد</h3>
                             <span class="soft-badge">كلمة المرور اختيارية عند التعديل</span>
@@ -1464,17 +1409,17 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                         <div class="grid compact-grid">
                             <div class="field">
                                 <label>اسم المستخدم</label>
-                                <input type="text" id="userFormUsername" autocomplete="off">
+                                <input type="text" id="userFormUsername" autocomplete="off" aria-label="اسم المستخدم">
                             </div>
 
                             <div class="field">
                                 <label>كلمة المرور</label>
-                                <input type="password" id="userFormPassword" autocomplete="off" placeholder="اتركها فارغة عند التعديل">
+                                <input type="password" id="userFormPassword" autocomplete="off" placeholder="اتركها فارغة عند التعديل" aria-label="كلمة مرور المستخدم">
                             </div>
 
                             <div class="field">
                                 <label>نوع المستخدم</label>
-                                <select id="userFormRole" onchange="applyRolePreset()">
+                                <select id="userFormRole" data-sona3-onchange="h130" aria-label="دور المستخدم">
                                     <option value="super_admin">Owner</option>
                                     <option value="admin">Admin</option>
                                     <option value="general_supervisor">مشرف عام</option>
@@ -1486,18 +1431,18 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
 
                             <div class="field">
                                 <label>حالة المستخدم</label>
-                                <select id="userFormActive">
+                                <select id="userFormActive" aria-label="حالة المستخدم">
                                     <option value="TRUE">مفعل</option>
                                     <option value="FALSE">موقوف</option>
                                 </select>
                             </div>
                             <div class="field full-width" id="userAllowedRegionsField" style="display:none;">
                                 <label>نطاق المناطق المسموح بها <span class="required-mark">*</span></label>
-                                <label class="check-item v603-all-regions-check"><input type="checkbox" id="userFormAllowedAllRegions" onchange="updateUserAllowedRegionsVisibility()"> السماح بكل المناطق</label>
+                                <label class="check-item v603-all-regions-check"><input type="checkbox" id="userFormAllowedAllRegions" data-sona3-onchange="h131"> السماح بكل المناطق</label>
                                 <div class="region-picker-toolbar" id="userAllowedRegionsPickerToolbar">
-                                    <input type="search" id="userAllowedRegionsSearch" autocomplete="off" placeholder="ابحث باسم المنطقة" oninput="renderUserAllowedRegionsPicker()">
-                                    <button type="button" class="btn btn-light" onclick="selectVisibleUserRegions()">تحديد الظاهر</button>
-                                    <button type="button" class="btn btn-light" onclick="clearUserAllowedRegions()">مسح</button>
+                                    <input type="search" id="userAllowedRegionsSearch" autocomplete="off" placeholder="ابحث باسم المنطقة" data-sona3-oninput="h132" aria-label="البحث في مناطق المستخدم">
+                                    <button type="button" class="btn btn-light" data-sona3-onclick="h133">تحديد الظاهر</button>
+                                    <button type="button" class="btn btn-light" data-sona3-onclick="h134">مسح</button>
                                 </div>
                                 <div class="region-picker-list" id="userFormAllowedRegionsPicker"></div>
                                 <input type="hidden" id="userFormAllowedRegions">
@@ -1588,8 +1533,8 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                         </div>
 
                         <div class="form-actions-line">
-                            <button class="btn btn-light" onclick="hideUserForm()">إغلاق النافذة</button>
-                            <button class="btn btn-primary" id="saveUserButton" onclick="saveUserFromSettings()">حفظ المستخدم</button>
+                            <button type="button" class="btn btn-light" data-sona3-onclick="h129">إغلاق النافذة</button>
+                            <button type="button" class="btn btn-primary" id="saveUserButton" data-sona3-onclick="h135">حفظ المستخدم</button>
                         </div>
                     </div>
 
@@ -1604,11 +1549,11 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                             <p>إدارة الإشعارات التي تظهر للمستخدمين داخل المنظومة مع التحكم في نوعها وتكرارها ومكان ظهورها.</p>
                         </div>
                         <div class="clean-toolbar">
-                            <button class="btn btn-primary" type="button" onclick="loadAllNotificationsForCenter()">تحديث القائمة</button>
+                            <button class="btn btn-primary" type="button" data-sona3-onclick="h136">تحديث القائمة</button>
                         </div>
                     </div>
 
-                    <details class="notification-collapse" id="oldNotificationsBox" open ontoggle="handleNotificationCenterToggle(this)">
+                    <details class="notification-collapse" id="oldNotificationsBox" open>
                         <summary>إشعارات سابقة</summary>
                         <div class="notification-collapse-body">
                             <div class="notification-list" id="previousNotificationsList">
@@ -1617,7 +1562,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                         </div>
                     </details>
 
-                    <details class="notification-collapse" id="newNotificationBox" ontoggle="handleNotificationCenterToggle(this)">
+                    <details class="notification-collapse" id="newNotificationBox">
                         <summary>إضافة إشعار جديد</summary>
                         <div class="notification-collapse-body">
                             <input type="hidden" id="notificationFormId">
@@ -1625,11 +1570,11 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                             <div class="notification-form-grid">
                                 <div class="field">
                                     <label>عنوان الرسالة</label>
-                                    <input type="text" id="notificationTitle" autocomplete="off" placeholder="مثال: تحديث جديد">
+                                    <input type="text" id="notificationTitle" autocomplete="off" placeholder="مثال: تحديث جديد" aria-label="عنوان الإشعار">
                                 </div>
                                 <div class="field">
                                     <label>نوع الرسالة</label>
-                                    <select id="notificationType">
+                                    <select id="notificationType" aria-label="نوع الإشعار">
                                         <option value="toast">Toast</option>
                                         <option value="bar">شريط تنبيه</option>
                                         <option value="modal">نافذة</option>
@@ -1637,7 +1582,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                                 </div>
                                 <div class="field">
                                     <label>طريقة التكرار</label>
-                                    <select id="notificationRepeatMode">
+                                    <select id="notificationRepeatMode" aria-label="تكرار الإشعار">
                                         <option value="once">مرة واحدة لكل مستخدم</option>
                                         <option value="daily">مرة واحدة يوميًا</option>
                                         <option value="always">تظهر دائمًا</option>
@@ -1645,14 +1590,14 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                                 </div>
                                 <div class="field">
                                     <label>الظهور</label>
-                                    <select id="notificationPlacement">
+                                    <select id="notificationPlacement" aria-label="موضع الإشعار">
                                         <option value="beforeLogin">قبل تسجيل الدخول</option>
                                         <option value="afterLogin" selected>بعد تسجيل الدخول</option>
                                     </select>
                                 </div>
                                 <div class="field">
                                     <label>درجة الإشعار</label>
-                                    <select id="notificationLevel">
+                                    <select id="notificationLevel" aria-label="أولوية الإشعار">
                                         <option value="info">عادي</option>
                                         <option value="success">نجاح</option>
                                         <option value="warning">تحذير</option>
@@ -1661,7 +1606,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                                 </div>
                                 <div class="field">
                                     <label>حالة الإشعار</label>
-                                    <select id="notificationEnabled">
+                                    <select id="notificationEnabled" aria-label="حالة الإشعار">
                                         <option value="TRUE" selected>مفعل</option>
                                         <option value="FALSE">موقوف</option>
                                     </select>
@@ -1669,14 +1614,14 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                             </div>
                             <div class="field" style="margin-top:12px;">
                                 <label>نص الرسالة</label>
-                                <textarea id="notificationBody" placeholder="اكتب نص الإشعار الذي سيظهر للمستخدم"></textarea>
+                                <textarea id="notificationBody" placeholder="اكتب نص الإشعار الذي سيظهر للمستخدم" aria-label="نص الإشعار"></textarea>
                             </div>
                             <div class="notification-preview-area">
                                 ملاحظة: الإشعار الذي تم إغلاقه لن يظهر مرة أخرى على نفس الجهاز إذا كان نوعه مرة واحدة، إلا عند إعادة إرساله أو إنشاء إشعار جديد.
                             </div>
                             <div class="modal-actions">
-                                <button class="btn btn-light" type="button" onclick="resetNotificationForm()">تفريغ النموذج</button>
-                                <button class="btn btn-primary" type="button" onclick="saveNotificationFromCenter()">حفظ الإشعار</button>
+                                <button class="btn btn-light" type="button" data-sona3-onclick="h137">تفريغ النموذج</button>
+                                <button class="btn btn-primary" type="button" data-sona3-onclick="h138">حفظ الإشعار</button>
                             </div>
                         </div>
                     </details>
@@ -1689,8 +1634,8 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                             <p>تغيير باسوردات الإضافة والتعديل والحذف وتفعيلها أو إيقافها.</p>
                         </div>
                         <div class="clean-toolbar">
-                            <button class="btn btn-light" onclick="loadPasswordSettingsForm()">تحديث</button>
-                            <button class="btn btn-primary" onclick="savePasswordSettings()">حفظ الإعدادات</button>
+                            <button type="button" class="btn btn-light" data-sona3-onclick="h139">تحديث</button>
+                            <button type="button" class="btn btn-primary" data-sona3-onclick="h140">حفظ الإعدادات</button>
                         </div>
                     </div>
 
@@ -1721,7 +1666,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                             </div>
                             <div class="field">
                                 <label>الباسورد</label>
-                                <input type="password" id="setAddPassword" minlength="8" maxlength="128" autocomplete="new-password" placeholder="8 أحرف أو أرقام على الأقل — اتركه فارغًا للاحتفاظ بالحالي">
+                                <input type="password" id="setAddPassword" minlength="8" maxlength="128" autocomplete="new-password" placeholder="8 أحرف أو أرقام على الأقل — اتركه فارغًا للاحتفاظ بالحالي" aria-label="كلمة مرور الإضافة">
                             </div>
                         </div>
 
@@ -1738,7 +1683,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                             </div>
                             <div class="field">
                                 <label>الباسورد</label>
-                                <input type="password" id="setEditPassword" minlength="8" maxlength="128" autocomplete="new-password" placeholder="8 أحرف أو أرقام على الأقل — اتركه فارغًا للاحتفاظ بالحالي">
+                                <input type="password" id="setEditPassword" minlength="8" maxlength="128" autocomplete="new-password" placeholder="8 أحرف أو أرقام على الأقل — اتركه فارغًا للاحتفاظ بالحالي" aria-label="كلمة مرور التعديل">
                             </div>
                         </div>
 
@@ -1755,7 +1700,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                             </div>
                             <div class="field">
                                 <label>الباسورد</label>
-                                <input type="password" id="setDeletePassword" minlength="8" maxlength="128" autocomplete="new-password" placeholder="8 أحرف أو أرقام على الأقل — اتركه فارغًا للاحتفاظ بالحالي">
+                                <input type="password" id="setDeletePassword" minlength="8" maxlength="128" autocomplete="new-password" placeholder="8 أحرف أو أرقام على الأقل — اتركه فارغًا للاحتفاظ بالحالي" aria-label="كلمة مرور الحذف">
                             </div>
                         </div>
                     </div>
@@ -1772,7 +1717,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                             <h3>🧾 سجل النشاطات</h3>
                         </div>
                         <div class="clean-toolbar">
-                            <button class="btn btn-primary" onclick="loadLogsForSettings()">تحديث السجل</button>
+                            <button type="button" class="btn btn-primary" data-sona3-onclick="h141">تحديث السجل</button>
                         </div>
                     </div>
 
@@ -1780,11 +1725,11 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                         <div class="grid compact-grid">
                             <div class="field">
                                 <label>بحث باسم المستخدم أو التفاصيل</label>
-                                <input type="text" id="logSearchInput" autocomplete="off" placeholder="مثال: Dr-Karim أو حذف حالة" oninput="renderLogsList()">
+                                <input type="text" id="logSearchInput" autocomplete="off" placeholder="مثال: Dr-Karim أو حذف حالة" data-sona3-oninput="h142" aria-label="البحث في سجل النشاط">
                             </div>
                             <div class="field">
                                 <label>نوع العملية</label>
-                                <select id="logActionFilter" onchange="renderLogsList()">
+                                <select id="logActionFilter" data-sona3-onchange="h143" aria-label="فلتر نوع العملية">
                                     <option value="">كل العمليات</option>
                                     <option value="LOGIN">تسجيل دخول</option>
                                     <option value="FAILED_LOGIN">محاولة دخول فاشلة</option>
@@ -1818,8 +1763,8 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                             <h3>🗺️ إدارة المناطق</h3>
                         </div>
                         <div class="clean-toolbar">
-                            <button class="btn btn-primary" onclick="loadRegionsForSettings()">تحديث المناطق</button>
-                            <button class="btn btn-success" onclick="resetRegionForm()">➕ منطقة جديدة</button>
+                            <button type="button" class="btn btn-primary" data-sona3-onclick="h144">تحديث المناطق</button>
+                            <button type="button" class="btn btn-success" data-sona3-onclick="h145">➕ منطقة جديدة</button>
                         </div>
                     </div>
 
@@ -1833,13 +1778,13 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
                         <div class="grid compact-grid">
                             <div class="field">
                                 <label>اسم المنطقة</label>
-                                <input type="text" id="regionFormName" autocomplete="off" placeholder="اكتب اسم المنطقة">
+                                <input type="text" id="regionFormName" autocomplete="off" placeholder="اكتب اسم المنطقة" aria-label="اسم المنطقة">
                             </div>
                         </div>
 
                         <div class="form-actions-line">
-                            <button class="btn btn-light" onclick="hideRegionForm()">إغلاق النموذج</button>
-                            <button class="btn btn-primary" onclick="saveRegionFromSettings()">حفظ المنطقة</button>
+                            <button type="button" class="btn btn-light" data-sona3-onclick="h146">إغلاق النموذج</button>
+                            <button type="button" class="btn btn-primary" data-sona3-onclick="h147">حفظ المنطقة</button>
                         </div>
                     </div>
 
@@ -1860,37 +1805,37 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
     <div class="design-settings-grid">
         <div class="field">
             <label>اسم المنظومة</label>
-            <input type="text" id="designAppName" autocomplete="off">
+            <input type="text" id="designAppName" autocomplete="off" aria-label="اسم المنظومة">
         </div>
 
         <div class="field">
             <label>النص أسفل العنوان</label>
-            <input type="text" id="designAppSubtitle" autocomplete="off">
+            <input type="text" id="designAppSubtitle" autocomplete="off" aria-label="وصف المنظومة">
         </div>
 
         <div class="field">
             <label>اللون الأساسي</label>
-            <input type="color" id="designPrimaryColor" oninput="previewDesignSettings()">
+            <input type="color" id="designPrimaryColor" data-sona3-oninput="h148" aria-label="اللون الأساسي">
             <div class="color-preview" id="primaryColorPreview"></div>
         </div>
 
         <div class="field">
             <label>اللون الثانوي</label>
-            <input type="color" id="designSecondaryColor" oninput="previewDesignSettings()">
+            <input type="color" id="designSecondaryColor" data-sona3-oninput="h148" aria-label="اللون الثانوي">
             <div class="color-preview" id="secondaryColorPreview"></div>
         </div>
     </div>
 
         
         <div class="field">
-            <label>رقم النسخة</label>
-            <input type="text" id="designAppVersion" autocomplete="off" placeholder="مثال: v6.2.0">
-            <div class="design-version-note">يظهر رقم النسخة في صفحة تسجيل الدخول وأسفل القائمة الجانبية.</div>
+            <label>رقم النسخة التنفيذي</label>
+            <input type="text" id="designAppVersion" autocomplete="off" value="v6.2.0" readonly aria-readonly="true" aria-label="رقم النسخة التنفيذي">
+            <div class="design-version-note">ثابت داخل البناء الحالي ولا يتغير من إعدادات التصميم.</div>
         </div>
 
         <div class="field">
             <label>طريقة عرض كروت الحالات</label>
-            <select id="designCaseCardView" class="case-view-select">
+            <select id="designCaseCardView" class="case-view-select" aria-label="طريقة عرض كروت الحالات">
                 <option value="full">العرض الكامل - الافتراضي</option>
                 <option value="compact">العرض المختصر الاحترافي</option>
                 <option value="list">قائمة - List</option>
@@ -1901,7 +1846,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
         <div class="field v481-compact-header-setting">
             <label>الهيدر المصغر عند السكرول</label>
             <label class="switch-row v481-compact-switch">
-                <input type="checkbox" id="designCompactHeaderEnabled" onchange="if(window.v481ApplyCompactHeaderSettings){window.v481ApplyCompactHeaderSettings();}">
+                <input type="checkbox" id="designCompactHeaderEnabled" data-sona3-onchange="h149">
                 <span>تفعيل الكبسولة الزجاجية المصغرة</span>
             </label>
             <div class="settings-mini-note">عند النزول في الصفحة يتحول شريط المستخدم العلوي إلى كبسولة زجاجية أنحف.</div>
@@ -1909,7 +1854,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
 
         <div class="field v481-compact-header-title-setting">
             <label>العنوان الوسطي في الهيدر المصغر</label>
-            <input type="text" id="designCompactHeaderTitle" autocomplete="off" placeholder="صناع الحياة" oninput="if(window.v481ApplyCompactHeaderSettings){window.v481ApplyCompactHeaderSettings();}">
+            <input type="text" id="designCompactHeaderTitle" autocomplete="off" placeholder="صناع الحياة" data-sona3-oninput="h150" aria-label="عنوان الهيدر المصغر">
             <div class="settings-mini-note">الافتراضي: صناع الحياة. يظهر في منتصف الشريط عند السكرول.</div>
         </div>
 
@@ -1919,8 +1864,8 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
     </div>
 
     <div class="modal-actions">
-        <button class="btn btn-light" onclick="resetDesignSettingsForm()">استرجاع الافتراضي</button>
-        <button class="btn btn-primary" onclick="saveDesignSettings()">حفظ إعدادات التصميم</button>
+        <button type="button" class="btn btn-light" data-sona3-onclick="h151">استرجاع الافتراضي</button>
+        <button type="button" class="btn btn-primary" data-sona3-onclick="h152">حفظ إعدادات التصميم</button>
     </div>
 </section>
             </main>
@@ -1932,8 +1877,7 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
 <!-- ============================================================
      LOCAL LIBRARY — JSZip-compatible image archive fallback
      ============================================================ -->
-<script src="js/vendor/jszip-lite.js?build=v620prod1"></script>
-
+<script src="dist/sona3-v620-runtime.js?build=v620rem2"></script>
 <!-- ============================================================
      SCRIPT LOADER — V455
      ترتيب التحميل مقصود:
@@ -1943,78 +1887,13 @@ html:not(.sona3-css-ready) [hidden]{display:none!important}
      ============================================================ -->
 
 <!-- Structured source modules — exact code moved to domain folders -->
-<script src="js/extracted/core/auth-storage-v604.js?build=v620prod1"></script>
-<script src="js/extracted/core/api.js?build=v620prod1"></script>
-<script src="js/extracted/core/supabase-admin-bridge-v534.js?build=v620prod1"></script>
-<script src="js/extracted/core/auth.js?build=v620prod1"></script>
-<script src="js/extracted/core/sona3-shared-services.js?build=v620prod1"></script>
-<script src="js/extracted/features/images/images.js?build=v620prod1"></script>
-<script src="js/extracted/features/cases/cases.js?build=v620prod1"></script>
-<script src="js/extracted/features/cases/case-dynamic-fields-v535-plus.js?build=v620prod1"></script>
-<script src="js/extracted/admin/settings.js?build=v620prod1"></script>
-<script src="js/extracted/admin/users.js?build=v620prod1"></script>
-<script src="js/extracted/admin/users-v603.js?build=v620prod1"></script>
-<script src="js/extracted/admin/users-v604.js?build=v620prod1"></script>
-<script src="js/extracted/features/regions/regions.js?build=v620prod1"></script>
-<script src="js/extracted/features/reports/reports.js?build=v620prod1"></script>
-<script src="js/extracted/features/distribution/distribution-core-v534.js?build=v620prod1"></script>
-<script src="js/extracted/features/notifications/notifications.js?build=v620prod1"></script>
-<script src="js/extracted/features/detailed-research/detailed-research.js?build=v620prod1"></script>
-<script src="js/extracted/core/app/00-early-globals-loader.js?build=v620prod1"></script>
-<script src="js/extracted/core/app/01-permissions-sidebar-settings.js?build=v620prod1"></script>
-<script src="js/extracted/core/app/02-regions-loading.js?build=v620prod1"></script>
-<script src="js/extracted/core/supabase-auth-bridge-v068.js?build=v620prod1"></script>
-<script src="js/extracted/core/app/03-tabs-pwa-bootstrap.js?build=v620prod1"></script>
-<script src="js/extracted/core/app/04-distribution-supabase-v534.js?build=v620prod1"></script>
-
 <!-- Core/runtime modules -->
-<script src="js/extracted/core/00-build-info.js?build=v620prod1"></script>
-<script src="js/extracted/core/01-core-runtime.js?build=v620prod1"></script>
-<script src="js/extracted/ui/dark-mode.js?build=v620prod1"></script>
-<script src="js/extracted/core/04-user-role-preset.js?build=v620prod1"></script>
-
 <!-- Feature and compatibility modules -->
-<script src="js/extracted/features/print/mobile-print-preview.js?build=v620prod1"></script>
-<script src="js/extracted/features/recent-cases/recent-cases-print.js?build=v620prod1"></script>
-
 <!-- Stable helpers -->
-<script src="js/extracted/ui/events.js?build=v620prod1"></script>
-<script src="js/extracted/ui/single-header-compact-v483.js?build=v620prod1"></script>
-
 <!-- Data bridges -->
-<script src="js/extracted/core/supabase-read-bridge-v067.js?build=v620prod1"></script>
-<script src="js/extracted/core/supabase-write-bridge-v069.js?build=v620prod1"></script>
-
 <!-- Operations center -->
-<script src="js/extracted/sona3-v526-operations-center.js?build=v620prod1"></script>
-
 <!-- Medical services bridge -->
-<script src="js/extracted/sona3-v084-medical-services-polish.js?build=v620prod1"></script>
-<script src="js/extracted/sona3-v085-medical-supabase-bridge.js?build=v620prod1"></script>
-
 <!-- Single explicit runtime owner -->
-<script src="js/extracted/sona3-v526-runtime-owner.js?build=v620prod1"></script>
-<script src="js/extracted/core/professional-ui-sanitizer-v535.js?build=v620prod1"></script>
-
 <!-- Sona3 V6.0.6 stability modules -->
-<script src="js/extracted/core/error-manager-v600.js?build=v620prod1"></script>
-<script src="js/extracted/core/security/session-manager-v600.js?build=v620prod1"></script>
-<script src="js/extracted/core/security/secure-image-client-v600.js?build=v620prod1"></script>
-<script src="js/extracted/core/security/action-password-v600.js?build=v620prod1"></script>
-<script src="js/extracted/features/print/professional-pdf-v600.js?build=v620prod1"></script>
-<script src="js/extracted/core/navigation/navigation-manager-v600.js?build=v620prod1"></script>
-<script src="js/extracted/core/security/permission-guard-v600.js?build=v620prod1"></script>
-<script src="js/extracted/core/pwa-update-v600.js?build=v620prod1"></script>
-<script src="js/extracted/release/sona3-v607-release.js?build=v620prod1"></script>
-<script src="js/extracted/release/sona3-v608-release.js?build=v620prod1"></script>
-<script src="js/extracted/release/sona3-v609-release.js?build=v620prod1"></script>
-<script src="js/extracted/release/sona3-v610-plus-release.js?build=v620prod1"></script>
-<script src="js/extracted/release/sona3-v612-release.js?build=v620prod1"></script>
-<script src="js/extracted/release/sona3-v616-release.js?build=v620prod1"></script>
-<script src="js/extracted/release/sona3-v618-release.js?build=v620prod1"></script>
-<script src="js/extracted/core/runtime-interactivity-guard-v618-hf4.js?build=v620prod1"></script>
-<script src="js/extracted/release/sona3-v619-release.js?build=v620prod1"></script>
-<script src="js/extracted/release/sona3-v620-release.js?build=v620prod1"></script>
-
 </body>
 </html>

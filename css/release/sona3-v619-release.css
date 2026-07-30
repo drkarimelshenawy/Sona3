@@ -452,3 +452,75 @@ body.dark-mode .v613-medical-summary-title h2{color:#f8fafc}
   .v613-medical-summary-card .v613-medical-stats{padding:8px 8px 0}
   .v613-medical-summary-card .v613-export-row{margin:7px 8px 8px}
 }
+
+/* WCAG AA contrast corrections for small status text. */
+#dataVisibleCount,
+#medVisibleCount,
+#v615ReadinessSummary,
+.v615-readiness-item span,
+article[data-preload-card] > p,
+.ops-preload-status,
+.ops-empty,
+.search-recent-card .home-activity-head .small,
+#searchRecentCases .home-empty-note{color:#475569!important}
+body.dark-mode #dataVisibleCount,
+body.dark-mode #medVisibleCount,
+body.dark-mode #v615ReadinessSummary,
+body.dark-mode article[data-preload-card] > p,
+body.dark-mode .ops-preload-status,
+body.dark-mode .ops-empty,
+body.dark-mode .search-recent-card .home-activity-head .small,
+body.dark-mode #searchRecentCases .home-empty-note,
+body.dark-mode .number-validity-note,
+body.dark-mode .dt-version-footer,
+body.dark-mode .v615-readiness-item span,
+body.dark-mode .v615-test-row small{color:#cbd5e1}
+
+/* Touch targets and narrow-screen clipping corrections. */
+.home-refresh-btn{
+  min-width:88px;
+  min-height:44px;
+  border:1.5px solid rgba(255,255,255,.45);
+  border-radius:999px;
+  padding:8px 14px;
+  background:rgba(255,255,255,.18);
+  color:#fff;
+  font-family:"Cairo",sans-serif;
+  font-size:13px;
+  font-weight:800;
+  cursor:pointer;
+  transition:.2s;
+}
+.side-close,
+.sidebar-dark-toggle,
+.side-toggle{min-width:44px;min-height:44px}
+.side-main-link,
+.side-item,
+.ops-preload-btn,
+.v613-export-btn,
+.v613-filter-toggle,
+.v616-smart-refresh,
+#v615RunReadiness,
+.dt-subtab-btn,
+.upload-source-btn,
+#exportPdfFontSize,
+#medServiceFilter,
+#medStatusFilter{min-height:44px!important;height:auto!important}
+#sidePanel .side-main-link,
+#sidePanel .side-item,
+#sidePanel .side-parent-split .side-main-link{min-height:44px!important;height:auto!important}
+.compact-output-buttons{
+  grid-template-columns:repeat(auto-fit,minmax(128px,1fr));
+}
+.compact-output-buttons .btn{
+  min-width:0;
+  padding-inline:8px;
+  overflow:visible;
+  white-space:normal;
+  line-height:1.45;
+}
+.extract-actions .btn{white-space:normal;overflow:visible;line-height:1.45}
+.login-auth-appname{max-width:100%;white-space:normal;overflow:visible;overflow-wrap:anywhere}
+@media(max-width:430px){
+  .dt-hero h2{font-size:20px;overflow-wrap:anywhere;white-space:normal!important}
+}

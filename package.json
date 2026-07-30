@@ -1,0 +1,9 @@
+{
+  "name": "sona3-v6.2.0-remediation2",
+  "private": true,
+  "version": "6.2.0",
+  "scripts": {
+    "build": "node scripts/build-runtime-bundles.mjs",
+    "test": "node scripts/verify-release.mjs"
+  }
+}

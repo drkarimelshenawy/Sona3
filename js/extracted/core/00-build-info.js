@@ -1102,6 +1102,6 @@ window.__SONA3_V619_BUILD__ = Object.freeze({
 
 // المصدر التشخيصي الحالي للإصدار الإنتاجي v6.2.0.
 window.__SONA3_V620_BUILD__ = Object.freeze({
-  build:"SONA3_V620_PRODUCTION", version:"v6.2.0", releaseCode:"v620-20260730-release",
-  serviceWorkerVersion:"sona3-v620-20260730-release", scope:"central-version-owner-settings-developer-sync-phase1-phase2"
+  build:"SONA3_V620_PRODUCTION", version:"v6.2.0", releaseCode:"v620-20260730-remediation2",
+  serviceWorkerVersion:"sona3-v620-20260730-remediation2", scope:"central-version-owner-settings-developer-sync-phase1-phase2"
 });

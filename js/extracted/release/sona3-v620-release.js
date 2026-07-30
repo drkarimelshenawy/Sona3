@@ -5,7 +5,7 @@
   window.__SONA3_V620_VERSION_OWNER__ = true;
 
   var DEFAULT_VERSION = "v6.2.0";
-  var BUILD = "v620-20260730-release";
+  var BUILD = "v620-20260730-remediation2";
   var applying = false;
   var currentVersion = DEFAULT_VERSION;
 
@@ -33,29 +33,15 @@
   function validate(value){
     var version = normalize(value);
     if(!version) return {valid:false, version:"", error:"اكتب رقم الإصدار بالصيغة v6.2.0"};
-    if(compare(version, DEFAULT_VERSION) < 0){
-      return {valid:false, version:version, error:"رقم الإصدار لا يمكن أن يكون أقل من " + DEFAULT_VERSION};
-    }
-    return {valid:true, version:version, error:""};
+    if(version !== DEFAULT_VERSION) return {valid:false, version:version, error:"رقم الإصدار التنفيذي ثابت: " + DEFAULT_VERSION};
+    return {valid:true, version:DEFAULT_VERSION, error:""};
   }
   function candidates(){
-    var settings = safe(function(){ return window.appSettings || (typeof appSettings!=="undefined" ? appSettings : null) || {}; }, {}) || {};
-    return [
-      settings["identity.versionLabel"], settings.appVersion,
-      safe(function(){return localStorage.getItem("sona3.runtime.version");},""),
-      window.__SONA3_RUNTIME_VERSION__, window.__SONA3_APP_VERSION__,
-      window.SONA3_CONFIG && window.SONA3_CONFIG.appVersion,
-      DEFAULT_VERSION
-    ];
+    return [DEFAULT_VERSION];
   }
   function resolve(){
-    var best=DEFAULT_VERSION;
-    candidates().forEach(function(value){
-      var clean=normalize(value);
-      if(clean && compare(clean,DEFAULT_VERSION)>=0 && compare(clean,best)>0) best=clean;
-    });
-    currentVersion=best;
-    return best;
+    currentVersion=DEFAULT_VERSION;
+    return DEFAULT_VERSION;
   }
   function get(){ return resolve(); }
   function label(value){ return "الإصدار " + (normalize(value) || get()); }
@@ -97,7 +83,7 @@
         window.appSettings=Object.assign(window.appSettings||{}, {appVersion:version,"identity.versionLabel":version});
         if(typeof appSettings!=="undefined") appSettings=Object.assign(appSettings||{}, {appVersion:version,"identity.versionLabel":version});
       });
-      if(options.persist!==false) safe(function(){localStorage.setItem("sona3.runtime.version",version);});
+      safe(function(){localStorage.removeItem("sona3.runtime.version");});
       updateLabels(version);
       if(options.emit!==false){
         document.dispatchEvent(new CustomEvent("sona3:version-changed",{detail:{version:version,label:label(version),build:BUILD,source:options.source||"v620"}}));
@@ -114,12 +100,13 @@
   window.sona3GetAppVersion=get;
   window.sona3ApplyVersionLabels=applyLabels;
 
-  window.addEventListener("storage",function(event){
-    if(event.key==="sona3.runtime.version" && event.newValue) apply(event.newValue,{persist:false,source:"storage"});
-  });
   window.addEventListener("soc-settings-updated",function(event){
-    var detail=event&&event.detail||{}, settings=detail.settings||{}, legacy=detail.legacySettings||{};
-    apply(settings["identity.versionLabel"]||legacy.appVersion||get(),{persist:true,source:"developer-center"});
+    apply(DEFAULT_VERSION,{persist:false,source:"developer-center"});
+  });
+  window.addEventListener("storage",function(event){
+    if(event.key !== "sona3.runtime.version") return;
+    safe(function(){localStorage.removeItem("sona3.runtime.version");});
+    apply(DEFAULT_VERSION,{persist:false,source:"storage-lock"});
   });
   document.addEventListener("sona3:session-ready",function(){apply(get(),{persist:true,source:"session"});});
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",function(){apply(get(),{persist:true,source:"boot"});},{once:true});

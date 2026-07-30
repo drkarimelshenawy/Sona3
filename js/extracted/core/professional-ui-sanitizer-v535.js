@@ -8,6 +8,18 @@
   const TECH_RE = /(Supabase|Apps Script|Google Sheet|Google Drive|Edge Function|Edge Functions|R2|Worker|worker|bridge|schema|RLS|profiles|audit_logs|export_templates|notification_reads|settings|system_settings|public\.|\/rest\/v1|\/auth\/v1|rnliavliecgcfpocriya|script\.google|macros\/s|جوجل|سوبابيز|ابب\s*سكريبت|آب\s*سكريبت|قاعدة البيانات|جدول|الخادم|السكيما|الصلاحيات التقنية)/i;
   const LOGIN_RE = /(invalid login credentials|invalid credentials|jwt|token|فشل تسجيل الدخول|لم يتم تسجيل الدخول|كلمة مرور المستخدم|auth|session)/i;
   const LOADING_RE = /(جاري|تحميل|حفظ|حذف|تحديث|تجهيز|استعادة|فتح|إنشاء|انشاء|رفع|processing|loading|saving|deleting|updating)/i;
+  const FIELD_LABELS = Object.freeze({
+    caseAutoId:"رقم الحالة",
+    caseAge:"السن",
+    "dyn_fallback-address_add":"العنوان",
+    "dyn_fallback-income-value_add":"قيمة الدخل",
+    "dyn_fallback-assets_add":"الممتلكات",
+    "dyn_fallback-disease_add":"بيانات المرض",
+    "dyn_fallback-house-type_add":"نوع السكن",
+    "dyn_fallback-roof-type_add":"نوع السقف",
+    "dyn_fallback-has-debt_add":"هل توجد ديون",
+    "dyn_fallback-has-sick_add":"هل يوجد مريض في الأسرة"
+  });
 
   function stripTechnicalWords(text){
     return String(text || "")
@@ -104,6 +116,45 @@
     }catch(_){}
   }
 
+  function cleanAccessibleText(value){
+    return String(value || "").replace(/\s+/g, " ").replace(/[*:：]+$/g, "").trim().slice(0, 140);
+  }
+
+  function nearbyFieldLabel(field){
+    if(!field) return "";
+    if(field.id && FIELD_LABELS[field.id]) return FIELD_LABELS[field.id];
+    if(field.getAttribute("placeholder")) return cleanAccessibleText(field.getAttribute("placeholder"));
+    var wrapped = field.closest && field.closest("label");
+    if(wrapped) return cleanAccessibleText(wrapped.textContent);
+    var parent = field.parentElement;
+    if(parent){
+      var label = null;
+      try{ label = parent.querySelector(":scope > label, :scope > .field-label, :scope > .form-label"); }catch(_){}
+      if(label) return cleanAccessibleText(label.textContent);
+      var wrap = field.closest && field.closest("[data-case-field-wrap],.field,.form-group,.filter-field");
+      if(wrap){
+        var candidate = wrap.querySelector("label,.field-label,.form-label,[data-field-label]");
+        if(candidate && candidate !== field) return cleanAccessibleText(candidate.textContent || candidate.getAttribute("data-field-label"));
+        var explicit = wrap.getAttribute("data-field-label");
+        if(explicit) return cleanAccessibleText(explicit);
+      }
+    }
+    return "";
+  }
+
+  function enhanceAccessibility(root){
+    var scope = root && root.querySelectorAll ? root : document;
+    if(!scope || !scope.querySelectorAll) return;
+    scope.querySelectorAll("input:not([type=hidden]),select,textarea").forEach(function(field){
+      if(field.getAttribute("aria-label") || field.getAttribute("aria-labelledby") || field.title) return;
+      var label = nearbyFieldLabel(field);
+      if(label) field.setAttribute("aria-label", label);
+    });
+    scope.querySelectorAll("button:not([type])").forEach(function(button){
+      if(!button.closest("form")) button.type = "button";
+    });
+  }
+
   let sanitizerObserver = null;
   const pendingRoots = new Set();
   let sanitizeScheduled = false;
@@ -116,7 +167,7 @@
       sanitizeScheduled = false;
       const roots = Array.from(pendingRoots);
       pendingRoots.clear();
-      roots.slice(0, 40).forEach(function(node){ sanitizeTree(node); });
+      roots.slice(0, 40).forEach(function(node){ sanitizeTree(node); enhanceAccessibility(node); });
       roots.slice(40).forEach(function(node){ pendingRoots.add(node); });
       if(pendingRoots.size) scheduleSanitize();
     };
@@ -132,6 +183,7 @@
     installLoaderWrapper();
     if(sanitizerObserver) return;
     sanitizeTree(document.body);
+    enhanceAccessibility(document);
     try{
       sanitizerObserver = new MutationObserver(function(mutations){
         mutations.forEach(function(m){
