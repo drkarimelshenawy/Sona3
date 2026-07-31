@@ -1,5 +1,5 @@
 /* Sona3 v6.2.0 — blocking splash and pre-CSS safety layer. */
-:root{--sona3-splash-blue:#082b5d;--sona3-splash-duration:1.5s}
+:root{--sona3-splash-blue:#082b5d;--sona3-splash-duration:2s}
 html,body{min-height:100%;min-height:100dvh}
 html{background:var(--sona3-splash-blue)}
 body{background:var(--sona3-splash-blue)}

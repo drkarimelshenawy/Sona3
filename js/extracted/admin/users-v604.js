@@ -21,6 +21,22 @@
     window.renderSettingsUsers();
   };
 
+  function userActionsHtml(user,id,deleted,compact){
+    const buttons = [
+      `<button type="button" class="mini-btn" onclick="viewUserPermissionsV603('${id}')">عرض الصلاحيات</button>`
+    ];
+    if(deleted){
+      if(isOwner()) buttons.push(`<button type="button" class="mini-btn mini-success" onclick="restoreUserV610('${id}')">استعادة المستخدم</button>`);
+      else buttons.push('<span class="v604-user-archived-note">محفوظ للسجلات فقط</span>');
+    }else{
+      buttons.push(`<button type="button" class="mini-btn mini-edit" onclick="editUserInForm('${id}')">تعديل المستخدم والصلاحيات</button>`);
+      buttons.push(`<button type="button" class="mini-btn ${user.active?"mini-warn":"mini-success"}" onclick="toggleUserActivationV603('${id}')">${user.active?"تعطيل":"تفعيل"}</button>`);
+      if(isOwner()) buttons.push(`<button type="button" class="mini-btn mini-delete" onclick="safeDeleteUserV603('${id}')">حذف آمن</button>`);
+    }
+    if(!compact) return `<div class="v603-user-actions">${buttons.join("")}</div>`;
+    return `<details class="v620-user-actions-menu"><summary aria-label="إجراءات المستخدم" title="الإجراءات">⋮</summary><div class="v620-user-actions-popover">${buttons.join("")}</div></details>`;
+  }
+
   window.renderSettingsUsers=function(){
     const box=document.getElementById("usersResults");if(!box)return;
     const users=rows().slice().sort((a,b)=>String(a.username||"").localeCompare(String(b.username||""),"ar"));
@@ -32,16 +48,21 @@
       `<button type="button" class="v606-user-filter ${key} ${activeFilter===key?"is-active":""}" onclick="setUsersStatusFilterV606('${key}')" aria-pressed="${activeFilter===key}"><span>${labels[key]}</span><strong>${counts[key]}</strong></button>`
     ).join("")+'</div>';
     const visible=filteredUsers(users);
-    const body=visible.map(user=>{
+    const tableRows=[];
+    const cards=[];
+    visible.forEach(user=>{
       const id=esc(user.userId||user.id||"");
       const role=roleCode(user.roleCode||user.role||"");
+      const roleLabel=ROLE_LABELS[role]||role||"-";
       const status=statusOf(user);
       const scope=user.allowedAllRegions?"كل المناطق":(regionsOf(user).join("، ")||"بدون مناطق محددة");
       const deleted=status.key==="deleted";
-      return `<tr class="v604-user-row ${deleted?"is-deleted":""}" data-user-status="${status.key}"><td><strong>${esc(user.username||"-")}</strong>${user.displayName&&user.displayName!==user.username?`<small>${esc(user.displayName)}</small>`:""}</td><td><span class="v603-role-badge">${esc(ROLE_LABELS[role]||role||"-")}</span></td><td>${esc(scope)}</td><td><span class="v603-status ${status.key}">${esc(status.label)}</span></td><td><div class="v603-user-actions"><button type="button" class="mini-btn" onclick="viewUserPermissionsV603('${id}')">عرض الصلاحيات</button>${deleted?(isOwner()?`<button type="button" class="mini-btn mini-success" onclick="restoreUserV610('${id}')">استعادة المستخدم</button>`:'<span class="v604-user-archived-note">محفوظ للسجلات فقط</span>'):`<button type="button" class="mini-btn mini-edit" onclick="editUserInForm('${id}')">تعديل المستخدم والصلاحيات</button><button type="button" class="mini-btn ${user.active?"mini-warn":"mini-success"}" onclick="toggleUserActivationV603('${id}')">${user.active?"تعطيل":"تفعيل"}</button>${isOwner()?`<button type="button" class="mini-btn mini-delete" onclick="safeDeleteUserV603('${id}')">حذف آمن</button>`:""}`}</div></td></tr>`;
-    }).join("");
+      const displayName=user.displayName&&user.displayName!==user.username?user.displayName:"";
+      tableRows.push(`<tr class="v604-user-row ${deleted?"is-deleted":""}" data-user-status="${status.key}"><td><strong>${esc(user.username||"-")}</strong>${displayName?`<small>${esc(displayName)}</small>`:""}</td><td><span class="v603-role-badge">${esc(roleLabel)}</span></td><td>${esc(scope)}</td><td><span class="v603-status ${status.key}">${esc(status.label)}</span></td><td>${userActionsHtml(user,id,deleted,false)}</td></tr>`);
+      cards.push(`<article class="v620-user-card ${deleted?"is-deleted":""}" data-user-status="${status.key}"><div class="v620-user-card-head"><div class="v620-user-identity"><strong>${esc(user.username||"-")}</strong>${displayName?`<small>${esc(displayName)}</small>`:""}</div>${userActionsHtml(user,id,deleted,true)}</div><div class="v620-user-card-meta"><span class="v603-role-badge">${esc(roleLabel)}</span><span class="v603-status ${status.key}">${esc(status.label)}</span></div><dl><div><dt>نطاق المناطق</dt><dd>${esc(scope)}</dd></div></dl></article>`);
+    });
     const empty=`<div class="result-card v606-filter-empty">لا يوجد مستخدمون ضمن فلتر «${labels[activeFilter]}»</div>`;
-    box.innerHTML=summary+(visible.length?`<div class="v603-users-table-wrap"><table class="v603-users-table"><thead><tr><th>المستخدم</th><th>النوع</th><th>نطاق المناطق</th><th>الحالة</th><th>الإجراءات</th></tr></thead><tbody>${body}</tbody></table></div>`:empty);
+    box.innerHTML=summary+(visible.length?`<div class="v603-users-table-wrap v620-users-desktop"><table class="v603-users-table"><thead><tr><th>المستخدم</th><th>النوع</th><th>نطاق المناطق</th><th>الحالة</th><th>الإجراءات</th></tr></thead><tbody>${tableRows.join("")}</tbody></table></div><div class="v620-users-cards" aria-label="قائمة المستخدمين">${cards.join("")}</div>`:empty);
   };
 
   const originalEdit=window.editUserInForm;

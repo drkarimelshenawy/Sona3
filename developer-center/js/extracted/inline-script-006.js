@@ -23,9 +23,8 @@
 
   function mainUrl(){
     try{
-      var url = new URL("../index.html", window.location.href);
+      var url = new URL("/index.html", window.location.origin);
       url.searchParams.set("fromDeveloper", "1");
-      url.searchParams.set("_", String(Date.now()));
       return url.href;
     }catch(_){
       return "../index.html?fromDeveloper=1";
@@ -36,12 +35,8 @@
     closeTransientUi();
     clearSessionSoft();
     var url = mainUrl();
-    try{
-      window.location.replace(url);
-      setTimeout(function(){ window.location.href = url; }, 350);
-    }catch(_){
-      window.location.href = url;
-    }
+    try{ window.location.replace(url); }
+    catch(_){ window.location.href = url; }
     return true;
   }
 

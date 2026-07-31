@@ -106,8 +106,8 @@ function showSocConfirm(title,message,onConfirm){
 }
 function activateTab(id){document.querySelectorAll('.tab-content').forEach(function(el){el.classList.remove('active');});var el=$(id);if(el)el.classList.add('active');}
 function closeSidebar(){}
-function mainAppUrl(){var target=window.AZKAR_MAIN_APP_URL||'../index.html',url;try{url=new URL(target,window.location.href);}catch(_){url=new URL('../index.html',window.location.href);}url.searchParams.set('fromDeveloper','1');url.searchParams.set('_',String(Date.now()));return url.href;}
-function openMainApp(newTab){var url=mainAppUrl();if(newTab===false){window.location.replace(url);setTimeout(function(){window.location.href=url;},350);}else window.open(url,'_blank');}
+function mainAppUrl(){var url;try{url=new URL('/index.html',window.location.origin);}catch(_){url=new URL('../index.html',window.location.href);}url.searchParams.set('fromDeveloper','1');return url.href;}
+function openMainApp(newTab){var url=mainAppUrl();if(newTab===false)window.location.replace(url);else window.open(url,'_blank','noopener');}
 
 window.addEventListener('DOMContentLoaded',function(){
   clearLegacyBypass();

@@ -20,6 +20,8 @@
   var currentResearchImages = {front:null, back:null};
   var removedResearchImageSides = new Set();
   var DETAILS_LAYER_KEY = "detailed-research-details";
+  var activeDetailsId = "";
+  var activeDetailsSnapshot = null;
 
   var EDUCATION = ["أمي","يقرأ ويكتب","ابتدائي","إعدادي","ثانوي","جامعي","أخرى"];
   var MARITAL = ["أعزب","متزوج","مطلق","أرمل","منفصل"];
@@ -915,17 +917,22 @@
     modal.id = "drDetailsModal";
     modal.className = "dr-details-modal";
     modal.setAttribute("aria-hidden", "true");
-    modal.innerHTML = '<div class="dr-details-backdrop" data-dr-close-details></div><div class="dr-details-dialog" role="dialog" aria-modal="true" aria-labelledby="drDetailsTitle"><header class="dr-details-header"><div><span class="dr-details-kicker">بحث حالة تفصيلي</span><h2 id="drDetailsTitle">تفاصيل البحث</h2></div><button type="button" class="dr-details-close" data-dr-close-details aria-label="إغلاق">×</button></header><div id="drDetailsBody" class="dr-details-body"><div class="dr-empty">جاري تحميل التفاصيل...</div></div></div>';
+    modal.innerHTML = '<div class="dr-details-backdrop" data-dr-close-details></div><div class="dr-details-dialog" role="dialog" aria-modal="true" aria-labelledby="drDetailsTitle"><header class="dr-details-header"><div><span class="dr-details-kicker">بحث حالة تفصيلي</span><h2 id="drDetailsTitle">تفاصيل البحث</h2></div><button type="button" class="dr-details-close" data-dr-close-details aria-label="إغلاق">×</button></header><div id="drDetailsBody" class="dr-details-body"><div class="dr-empty">جاري تحميل التفاصيل...</div></div><footer class="dr-details-footer"><button class="dr-btn" id="drViewEdit">تعديل</button><button class="dr-btn" id="drViewPrint">طباعة PDF</button><button class="dr-btn primary" id="drViewMedical">إضافة خدمة طبية</button></footer></div>';
     document.body.appendChild(modal);
     modal.querySelectorAll("[data-dr-close-details]").forEach(function(element){ element.addEventListener("click", closeDetailedResearchDetails); });
     return modal;
   }
   function hideDetailedResearchDetails(){
+    var snapshot = activeDetailsSnapshot;
     var modal = $("drDetailsModal");
-    if(!modal) return;
-    modal.classList.remove("is-open");
-    modal.setAttribute("aria-hidden", "true");
+    if(modal){
+      modal.classList.remove("is-open");
+      modal.setAttribute("aria-hidden", "true");
+    }
     document.body.classList.remove("dr-details-open");
+    activeDetailsId = "";
+    activeDetailsSnapshot = null;
+    if(snapshot) setTimeout(function(){ window.scrollTo({top:Number(snapshot.scrollY)||0,left:0,behavior:"auto"}); },0);
   }
   function closeDetailedResearchDetails(){
     var modal = $("drDetailsModal");
@@ -936,21 +943,32 @@
     window.SONA3_LAYER_HISTORY.close(DETAILS_LAYER_KEY,{reason:"navigate",afterClose:callback});
   }
   window.closeDetailedResearchDetails = closeDetailedResearchDetails;
-  function openDetailsModalLoading(id){
+  function openDetailsModalLoading(id, options){
+    options = options || {};
     var modal = ensureDetailsModal();
     var body = $("drDetailsBody");
     if(body) body.innerHTML = '<div class="dr-empty">جاري تحميل كل تفاصيل البحث...</div>';
+    activeDetailsId = String(id || "");
+    activeDetailsSnapshot = {
+      scrollY: options.scrollY == null ? window.scrollY : Number(options.scrollY),
+      id: activeDetailsId
+    };
     modal.classList.add("is-open");
     modal.setAttribute("aria-hidden", "false");
     document.body.classList.add("dr-details-open");
-    window.SONA3_LAYER_HISTORY.open({
-      key:DETAILS_LAYER_KEY,
-      id:String(id || ""),
-      onClose:hideDetailedResearchDetails,
-      closeOnEscape:true,
-      canCloseOnEscape:detailsLayerCanCloseOnEscape,
-      state:{sona3:true,tab:"detailedResearch"}
-    });
+    if(!options.fromHistory){
+      var snapshot = Object.assign({},activeDetailsSnapshot);
+      window.SONA3_LAYER_HISTORY.open({
+        key:DETAILS_LAYER_KEY,
+        id:activeDetailsId,
+        onClose:hideDetailedResearchDetails,
+        onRestore:function(){ openView(activeDetailsId || snapshot.id,{fromHistory:true,scrollY:snapshot.scrollY}); },
+        closeOnEscape:true,
+        canCloseOnEscape:detailsLayerCanCloseOnEscape,
+        state:{sona3:true,tab:"detailedResearch",scrollY:snapshot.scrollY},
+        snapshot:snapshot
+      });
+    }
     return modal;
   }
   function buildFullDetailsHtml(row, viewImages){
@@ -1000,8 +1018,7 @@
       viewItem("تاريخ الإنشاء", fmtDate(row.created_at), true)+
       viewItem("آخر من عدّل", profileLabel(row.updated_by), !!row.updated_by)+
       viewItem("تاريخ آخر تعديل", fmtDate(row.updated_at), !!row.updated_at);
-    return '<div class="dr-details-actions"><button class="dr-btn" id="drViewEdit">تعديل</button><button class="dr-btn" id="drViewPrint">طباعة PDF</button><button class="dr-btn primary" id="drViewMedical">إضافة خدمة طبية</button></div>'+
-      viewSection("البيانات الأساسية", basic)+
+    return viewSection("البيانات الأساسية", basic)+
       viewSection("الحالة الاجتماعية", social)+
       viewTable("أفراد الأسرة", [
         {key:"name",label:"الاسم"},{key:"relation",label:"الصلة"},{key:"age",label:"السن"},{key:"education",label:"التعليم"},{key:"health_note",label:"الحالة الصحية / ملاحظة"}
@@ -1016,10 +1033,11 @@
       '<section class="dr-details-section"><h3>صور البطاقة الشخصية</h3>'+researchImagesViewHtml(viewImages,row)+'</section>'+
       viewSection("معلومات السجل", meta);
   }
-  async function openView(id){
+  async function openView(id, options){
+    options = options || {};
     currentMode = "view";
     ensureStyles(); ensureSection();
-    openDetailsModalLoading(id);
+    openDetailsModalLoading(id, options);
     var result = await Promise.all([loadOne(id), loadResearchImages(id)]).catch(function(error){
       var body = $("drDetailsBody");
       if(body) body.innerHTML = '<div class="dr-empty">'+esc(describeError(error))+'</div>';
@@ -1034,13 +1052,14 @@
     if(title) title.textContent = (row.beneficiary_name || "تفاصيل البحث") + " — " + (row.research_code || "");
     var body = $("drDetailsBody");
     if(body) body.innerHTML = buildFullDetailsHtml(row, viewImages);
-    $("drViewEdit").addEventListener("click", function(){ leaveDetailedResearchDetails(function(){ openForm(row.id); }); });
-    $("drViewPrint").addEventListener("click", function(){
+    var editButton = $("drViewEdit"), printButton = $("drViewPrint"), medicalButton = $("drViewMedical");
+    if(editButton) editButton.onclick = function(){ leaveDetailedResearchDetails(function(){ openForm(row.id); }); };
+    if(printButton) printButton.onclick = function(){
       if(!can("canExportPDF")){ toast("ليس لديك صلاحية تصدير PDF", "warning"); return; }
       var printWindow = openPrintShell();
       if(printWindow) printResearch(row, printWindow, viewImages);
-    });
-    $("drViewMedical").addEventListener("click", function(){ leaveDetailedResearchDetails(function(){ openMedicalFromResearch(row); }); });
+    };
+    if(medicalButton) medicalButton.onclick = function(){ leaveDetailedResearchDetails(function(){ openMedicalFromResearch(row); }); };
   }
   async function printById(id, printWindow){
     try{

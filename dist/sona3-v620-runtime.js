@@ -1461,6 +1461,7 @@ window.SONA3_LEGACY_AUTH = Object.assign(window.SONA3_LEGACY_AUTH || {}, {
   /* ---------------- Unified history owner for modal/detail layers ---------------- */
   var layerCounter = 0;
   var activeLayer = null;
+  var layerRecords = Object.create(null);
   var LAYER_STATE_KEY = "__sona3Layer";
   function layerMarker(state){ return state && state[LAYER_STATE_KEY] || null; }
   function buildLayerUrl(key, id, options){
@@ -1475,6 +1476,18 @@ window.SONA3_LEGACY_AUTH = Object.assign(window.SONA3_LEGACY_AUTH || {}, {
     record.hidden = true;
     try{ if(typeof record.onClose === "function") record.onClose(meta || {}); }
     catch(error){ console.error("SONA3 layer close failed", error); }
+  }
+  function callLayerRestore(record, meta){
+    if(!record) return;
+    record.hidden = false;
+    record.closing = false;
+    if(typeof record.onRestore !== "function") return;
+    setTimeout(function(){
+      var marker = layerMarker(history.state);
+      if(activeLayer !== record || !marker || marker.token !== record.token || marker.key !== record.key) return;
+      try{ record.onRestore(Object.assign({id:record.id,key:record.key,fromHistory:true}, meta || {})); }
+      catch(error){ console.error("SONA3 layer restore failed", error); }
+    }, 0);
   }
   function runAfterClose(record){
     if(!record) return;
@@ -1503,9 +1516,12 @@ window.SONA3_LEGACY_AUTH = Object.assign(window.SONA3_LEGACY_AUTH || {}, {
     if(existing && existing.key === key){
       existing.id = id;
       existing.onClose = typeof options.onClose === "function" ? options.onClose : existing.onClose;
+      existing.onRestore = typeof options.onRestore === "function" ? options.onRestore : existing.onRestore;
       existing.closeOnEscape = options.closeOnEscape !== false;
       existing.canCloseOnEscape = typeof options.canCloseOnEscape === "function" ? options.canCloseOnEscape : existing.canCloseOnEscape;
       existing.hidden = false;
+      existing.closing = false;
+      existing.snapshot = Object.assign({}, existing.snapshot || {}, options.snapshot || {});
       var replacementState = Object.assign({}, history.state || {}, options.state || {});
       replacementState[LAYER_STATE_KEY] = {key:key,id:id,token:existing.token};
       if(window.history && typeof history.replaceState === "function") history.replaceState(replacementState, "", buildLayerUrl(key,id,options));
@@ -1516,13 +1532,16 @@ window.SONA3_LEGACY_AUTH = Object.assign(window.SONA3_LEGACY_AUTH || {}, {
       id:id,
       token:String(++layerCounter),
       onClose:typeof options.onClose === "function" ? options.onClose : null,
+      onRestore:typeof options.onRestore === "function" ? options.onRestore : null,
       closeOnEscape:options.closeOnEscape !== false,
       canCloseOnEscape:typeof options.canCloseOnEscape === "function" ? options.canCloseOnEscape : null,
+      snapshot:Object.assign({}, options.snapshot || {}),
       hidden:false,
       closing:false,
       afterClose:[]
     };
     activeLayer = record;
+    layerRecords[record.token] = record;
     if(window.history && typeof history.pushState === "function"){
       var state = Object.assign({}, history.state || {}, options.state || {});
       state[LAYER_STATE_KEY] = {key:key,id:id,token:record.token};
@@ -1554,11 +1573,16 @@ window.SONA3_LEGACY_AUTH = Object.assign(window.SONA3_LEGACY_AUTH || {}, {
     return openLayer(options);
   }
   window.addEventListener("popstate", function(){
-    var record = activeLayer;
-    if(!record) return;
     var marker = layerMarker(history.state);
-    if(marker && marker.key === record.key && marker.token === record.token) return;
-    finishLayer(record, {reason:"back", fromHistory:true});
+    var record = activeLayer;
+    if(record && marker && marker.key === record.key && marker.token === record.token) return;
+    if(record) finishLayer(record, {reason:"back", fromHistory:true});
+    if(!marker || !marker.token) return;
+    var restored = layerRecords[String(marker.token)];
+    if(!restored || restored.key !== marker.key) return;
+    restored.id = String(marker.id == null ? restored.id : marker.id);
+    activeLayer = restored;
+    callLayerRestore(restored, {reason:"forward", state:history.state || {}});
   });
   document.addEventListener("keydown", function(event){
     if(event.key !== "Escape" || !activeLayer || activeLayer.closeOnEscape === false) return;
@@ -1571,7 +1595,7 @@ window.SONA3_LEGACY_AUTH = Object.assign(window.SONA3_LEGACY_AUTH || {}, {
     replace: replaceLayerId,
     closeCurrent: function(options){ return closeLayer(activeLayer && activeLayer.key, options); },
     isActive: function(key){ return !!activeLayer && (!key || activeLayer.key === String(key)); },
-    active: function(){ return activeLayer ? {key:activeLayer.key,id:activeLayer.id,closing:activeLayer.closing} : null; },
+    active: function(){ return activeLayer ? {key:activeLayer.key,id:activeLayer.id,closing:activeLayer.closing,snapshot:Object.assign({},activeLayer.snapshot||{})} : null; },
     buildUrl: buildLayerUrl
   });
 
@@ -3432,6 +3456,10 @@ function caseImageThumbHtml(url, options){
 // Note: allRows, lastSearchResults, lastManageResults, renderedResultsCache,
 //       lastIncompleteResults, selectedRowForEdit are declared in app.js
 
+const CASE_DETAILS_LAYER_KEY = "case-details";
+let activeCaseDetailsContext = null;
+window.__SONA3_MAIN_SEARCH_ACTIVE_TAB__ = window.__SONA3_MAIN_SEARCH_ACTIVE_TAB__ || "normal";
+
 /* ===== B07) Data parsing / sorting / cache loading ===== */
 function parseCSVText(text){
     const lines = String(text || "").trim().split("\n");
@@ -3876,6 +3904,32 @@ function openDetailedResearchMainResult(id){
 }
 window.openDetailedResearchMainResult = openDetailedResearchMainResult;
 
+function setUnifiedMainSearchTab(tab, options){
+    options = options || {};
+    const host = document.querySelector(".sona3-unified-search");
+    if(!host) return false;
+    const detailedButton = host.querySelector('[data-search-tab="detailed"]');
+    const requested = tab === "detailed" && detailedButton ? "detailed" : "normal";
+    window.__SONA3_MAIN_SEARCH_ACTIVE_TAB__ = requested;
+    host.querySelectorAll("[data-search-tab]").forEach(button => {
+        const active = button.getAttribute("data-search-tab") === requested;
+        button.classList.toggle("is-active", active);
+        button.setAttribute("aria-selected", active ? "true" : "false");
+        button.tabIndex = active ? 0 : -1;
+    });
+    host.querySelectorAll("[data-search-panel]").forEach(panel => {
+        const active = panel.getAttribute("data-search-panel") === requested;
+        panel.hidden = !active;
+        panel.classList.toggle("is-active", active);
+    });
+    if(options.focus){
+        const button = host.querySelector('[data-search-tab="'+requested+'"]');
+        if(button) button.focus();
+    }
+    return true;
+}
+window.setUnifiedMainSearchTab = setUnifiedMainSearchTab;
+
 function renderUnifiedMainSearch(caseRows, detailedState){
     const host = document.getElementById("searchResults");
     if(!host) return;
@@ -3888,31 +3942,32 @@ function renderUnifiedMainSearch(caseRows, detailedState){
     const caseMeta = window.__SONA3_SERVER_PAGE_META__ && window.__SONA3_SERVER_PAGE_META__.searchCasesResults;
     const caseTotal = caseMeta ? Number(caseMeta.total) || caseRows.length : caseRows.length;
     const canSeeDetailed = typeof userHasPermission !== "function" || userHasPermission("canDetailedSearch");
+    const detailedTotal = canSeeDetailed ? (Number(detailedState.total) || detailedRows.length) : 0;
+    const overallTotal = caseTotal + detailedTotal;
+    const activeTab = window.__SONA3_MAIN_SEARCH_ACTIVE_TAB__ === "detailed" && canSeeDetailed ? "detailed" : "normal";
+
     host.innerHTML = `
-        <div class="sona3-unified-search">
+        <div class="sona3-unified-search" data-active-search-tab="${activeTab}">
             <div class="sona3-unified-search-overview">
                 <strong>نتائج البحث</strong>
-                <span>الحالات العادية: ${caseTotal}${canSeeDetailed ? ` · البحث التفصيلي المعروض: ${detailedRows.length}` : ``}</span>
+                <span class="sona3-unified-total">${overallTotal.toLocaleString("ar-EG")}</span>
             </div>
-            <section class="sona3-unified-search-section normal-cases">
-                <div class="sona3-unified-search-heading">
-                    <div><span class="sona3-record-type-badge normal">حالة عادية</span><h3>الحالات العادية</h3></div>
-                    <span class="sona3-unified-search-count">${caseTotal}</span>
-                </div>
+            <div class="sona3-search-tabs" role="tablist" aria-label="أنواع نتائج البحث">
+                <button type="button" role="tab" data-search-tab="normal" onclick="setUnifiedMainSearchTab('normal',{focus:true})">
+                    <span>حالات البحث السريع</span><b>${caseTotal.toLocaleString("ar-EG")}</b>
+                </button>
+                ${canSeeDetailed ? `<button type="button" role="tab" data-search-tab="detailed" onclick="setUnifiedMainSearchTab('detailed',{focus:true})"><span>حالات البحث التفصيلي</span><b>${detailedTotal.toLocaleString("ar-EG")}</b></button>` : ``}
+            </div>
+            <section class="sona3-search-panel" data-search-panel="normal" role="tabpanel">
                 <div id="searchCasesResults"></div>
             </section>
-            ${canSeeDetailed ? `
-            <section class="sona3-unified-search-section detailed-researches">
-                <div class="sona3-unified-search-heading">
-                    <div><span class="sona3-record-type-badge detailed">بحث حالة تفصيلي</span><h3>حالات البحث التفصيلي</h3></div>
-                    <span class="sona3-unified-search-count">${detailedRows.length}</span>
-                </div>
-                <div id="searchDetailedResults">${detailedMainSearchResultsHtml(detailedRows, caseRows, detailedState)}</div>
-            </section>` : ``}
+            ${canSeeDetailed ? `<section class="sona3-search-panel" data-search-panel="detailed" role="tabpanel"><div id="searchDetailedResults">${detailedMainSearchResultsHtml(detailedRows, caseRows, detailedState)}</div></section>` : ``}
         </div>`;
 
     renderResults(caseRows, "searchCasesResults");
+    setUnifiedMainSearchTab(activeTab);
 }
+
 
 let mainSearchInFlight = false;
 function setMainSearchButtonLoading(loading){
@@ -4069,9 +4124,10 @@ function resultSummaryHtml(containerId){
     const options = CASE_RESULTS_PAGE_SIZE_OPTIONS.map(size =>
         `<option value="${size}" ${size === meta.pageSize ? "selected" : ""}>${size}</option>`
     ).join("");
+    const searchCompact = containerId === "searchCasesResults";
     return `
-        <div class="result-card sona3-results-summary">
-            <div><strong>عدد النتائج:</strong> ${meta.total}</div>
+        <div class="${searchCompact ? "sona3-results-controls" : "result-card sona3-results-summary"}">
+            ${searchCompact ? `` : `<div><strong>عدد النتائج:</strong> ${meta.total}</div>`}
             <div class="sona3-results-page-info">المعروض ${meta.startLabel}-${meta.endLabel} من ${meta.total}</div>
             <label class="sona3-page-size-label">لكل صفحة
                 <select onchange="changeResultsPageSize('${containerId}', this.value)">${options}</select>
@@ -4176,8 +4232,10 @@ function localizedCaseDisplayValue(value){
     return Object.prototype.hasOwnProperty.call(map,key) ? map[key] : raw;
 }
 
-function normalizedCaseDetailValues(row, mode){
-    mode = mode === "print" ? "print" : "view";
+function normalizedCaseDetailValues(row, modeOrOptions){
+    const detailOptions = typeof modeOrOptions === "object" && modeOrOptions ? modeOrOptions : {mode:modeOrOptions};
+    const mode = detailOptions.mode === "print" ? "print" : "view";
+    const includeEmpty = detailOptions.includeEmpty === true;
     const canonicalizer = window.SONA3_CASE_FIELD_CANONICALIZER;
     const rawValues = Array.isArray(row && row.__dynamicValues) ? row.__dynamicValues : [];
     const seen = new Set();
@@ -4188,7 +4246,7 @@ function normalizedCaseDetailValues(row, mode){
             const visible = mode === "print"
                 ? item.showPrint !== false && options.showInPrint !== false
                 : item.showView !== false && options.showInView !== false;
-            return visible && (String(item.value == null ? "" : item.value).trim() !== "" || item.schemaPlaceholder === true);
+            return visible && (includeEmpty || String(item.value == null ? "" : item.value).trim() !== "" || item.schemaPlaceholder === true);
         })
         .map(item => {
             const rawKey = item.key || item.fieldId || item.label || "";
@@ -4222,7 +4280,7 @@ function normalizedCaseDetailValues(row, mode){
 
 function caseDynamicDetailsHtml(row, options){
     options = options || {};
-    const values = normalizedCaseDetailValues(row, options.mode || "view");
+    const values = normalizedCaseDetailValues(row, options);
 
     const grouped = new Map();
     values.forEach(item => {
@@ -4304,159 +4362,161 @@ window.sona3RecentCaseDetailsHtml = recentCaseDetailsHtml;
 
 function renderResultsList(results,containerId){
     const container = document.getElementById(containerId);
-
-    if(results.length === 0){
-        container.innerHTML = `<div class="result-card">لا توجد نتائج</div>`;
-        return;
-    }
-
+    if(results.length === 0){ container.innerHTML = `<div class="result-card">لا توجد نتائج</div>`; return; }
     let html = resultSummaryHtml(containerId) + `<div class="case-list-view">`;
-
-    html += results.map((row,index)=>{
-        const detailsId = `${containerId}_list_details_${index}`;
-        const editButton = `<button class="icon-btn edit-btn${lockedClass("canEdit")}" title="تعديل" onclick="requestEdit('${containerId}', ${index})">✍️</button>`;
-        const deleteButton = `<button class="icon-btn delete-btn${deleteLockedClass()}" title="حذف" onclick="requestDelete('${containerId}', ${index})">🗑️</button>`;
-
-        return `
-            <div class="case-list-item">
-                <div class="case-list-row">
-                    <div class="case-list-main">
-                        <strong>${escapeText(row[1] || "-")}</strong>
-                        <span>📍 ${escapeText(row[8] || "بدون منطقة")} · 👤 ${escapeText(row[9] || "بدون متطوع")}</span>
-                        ${caseMatchBadgeHtml(row,containerId)}
-                    </div>
-                    <div class="case-list-actions">
-                        <button class="case-list-open" onclick="toggleCaseDetails('${detailsId}', this)">تفاصيل</button>
-                        ${editButton}
-                        ${deleteButton}
-                    </div>
+    html += results.map((row,index)=>`
+        <article class="case-list-item">
+            <div class="case-list-row">
+                <div class="case-list-main">
+                    <strong>${escapeText(row[1] || "-")}</strong>
+                    <span>📍 ${escapeText(row[8] || "بدون منطقة")} · 👤 ${escapeText(row[9] || "بدون متطوع")}</span>
+                    ${caseMatchBadgeHtml(row,containerId)}
                 </div>
-                <div class="case-list-details" id="${detailsId}" data-case-container="${escapeText(containerId)}" data-case-index="${index}">
-                    ${caseDynamicDetailsHtml(row) || '<div class="result-card">اضغط لعرض كل التفاصيل</div>'}
+                <div class="case-list-actions single-action">
+                    <button class="case-list-open" onclick="openCaseDetailsModal('${containerId}', ${index})">تفاصيل</button>
                 </div>
-            </div>`;
-    }).join("");
-
-    html += `</div>` + resultPagerHtml(containerId);
-    container.innerHTML = html;
+            </div>
+        </article>`).join("");
+    container.innerHTML = html + `</div>` + resultPagerHtml(containerId);
 }
 
 function renderResultsCompact(results,containerId){
     const container = document.getElementById(containerId);
-
-    if(results.length === 0){
-        container.innerHTML = `<div class="result-card">لا توجد نتائج</div>`;
-        return;
-    }
-
+    if(results.length === 0){ container.innerHTML = `<div class="result-card">لا توجد نتائج</div>`; return; }
     const cardsHtml = results.map((row,index)=>{
-        const detailsId = `${containerId}_compact_details_${index}`;
-        const missingNational = !row[2];
-        const missingPhone = !row[3];
-        const missingData = missingNational || missingPhone;
-
-        const editButton = `<button class="icon-btn edit-btn${lockedClass("canEdit")}" title="تعديل" onclick="requestEdit('${containerId}', ${index})">✍️</button>`;
-        const deleteButton = `<button class="icon-btn delete-btn${deleteLockedClass()}" title="حذف" onclick="requestDelete('${containerId}', ${index})">🗑️</button>`;
-
+        const missingData = !row[2] || !row[3];
         return `
-            <div class="result-card case-card-compact-pro">
+            <article class="result-card case-card-compact-pro">
                 <div class="case-pro-head">
                     <div class="case-pro-title">
                         <h3>${escapeText(row[1] || "-")}</h3>
-
                         <div class="case-pro-meta">
                             <span class="case-pro-pill primary">📍 ${escapeText(row[8] || "بدون منطقة")}</span>
-                            <span class="case-pro-pill">📱 ${escapeText(row[3] || "لا يوجد موبايل")}</span>
                             <span class="case-pro-pill">👤 ${escapeText(row[9] || "بدون متطوع")}</span>
-                            <span class="case-pro-pill">👪 ${escapeText(row[5] || "غير محدد")}</span>
-                            ${missingData ? `<span class="case-pro-pill warning">⚠️ بيانات ناقصة</span>` : `<span class="case-pro-pill">✅ مكتملة</span>`}
+                            ${missingData ? `<span class="case-pro-pill warning">⚠️ بيانات ناقصة</span>` : ``}
                             ${caseMatchBadgeHtml(row,containerId)}
                         </div>
                     </div>
-
-                    <div class="case-pro-actions">
-                        <button class="case-details-toggle" onclick="toggleCaseDetails('${detailsId}', this)">عرض التفاصيل</button>
-                        ${editButton}
-                        ${deleteButton}
+                    <div class="case-pro-actions single-action">
+                        <button class="case-details-toggle" onclick="openCaseDetailsModal('${containerId}', ${index})">تفاصيل</button>
                     </div>
                 </div>
-
-                <div class="case-pro-details" id="${detailsId}" data-case-container="${escapeText(containerId)}" data-case-index="${index}">
-                    ${caseDynamicDetailsHtml(row) || '<div class="result-card">اضغط لعرض كل التفاصيل</div>'}
-                </div>
-            </div>
-        `;
+            </article>`;
     }).join("");
-
     container.innerHTML = resultSummaryHtml(containerId) + cardsHtml + resultPagerHtml(containerId);
 }
 
-async function hydrateCaseDetailsBox(box){
-    if(!box || box.dataset.caseDetailsLoaded === "1" || box.dataset.caseDetailsLoading === "1") return;
-    const containerId = box.dataset.caseContainer || "";
-    const index = Number(box.dataset.caseIndex);
-    let row = Number.isFinite(index) ? getRowByRenderedIndex(containerId,index) : null;
-    if(!row) return;
-    box.dataset.caseDetailsLoading = "1";
-    const previous = box.innerHTML;
-    box.innerHTML = '<div class="result-card">جاري تحميل كل تفاصيل الحالة...</div>';
-    try{
-        const bridge = window.SONA3_V067_SUPABASE_READ_BRIDGE;
-        if(row.__supabaseId && bridge && typeof bridge.getCaseById === "function"){
-            const fresh = await bridge.getCaseById(row.__supabaseId);
-            if(fresh){
-                row = fresh;
-                if(renderedResultsCache && renderedResultsCache[containerId]) renderedResultsCache[containerId][index] = fresh;
-                if((containerId === "searchResults" || containerId === "searchCasesResults") && Array.isArray(lastSearchResults)) lastSearchResults[index] = fresh;
-                if(containerId === "manageResults" && Array.isArray(lastManageResults)) lastManageResults[index] = fresh;
-                if(containerId === "missingDataResults" && Array.isArray(lastIncompleteResults)) lastIncompleteResults[index] = fresh;
-            }
+function ensureCaseDetailsModal(){
+    let modal = document.getElementById("caseDetailsModal");
+    if(modal) return modal;
+    modal = document.createElement("div");
+    modal.id = "caseDetailsModal";
+    modal.className = "case-details-modal";
+    modal.setAttribute("aria-hidden","true");
+    modal.innerHTML = `<div class="case-details-backdrop" data-case-details-close></div><div class="case-details-dialog" role="dialog" aria-modal="true" aria-labelledby="caseDetailsTitle"><header><div><small>تفاصيل الحالة</small><h2 id="caseDetailsTitle">جاري التحميل...</h2><p id="caseDetailsMeta"></p></div><button type="button" data-case-details-close aria-label="إغلاق">×</button></header><main id="caseDetailsBody"><div class="result-card">جاري تحميل كل تفاصيل الحالة...</div></main><footer><button type="button" class="edit" data-case-details-edit>تعديل</button><button type="button" class="delete" data-case-details-delete>حذف</button><button type="button" data-case-details-close>إغلاق</button></footer></div>`;
+    document.body.appendChild(modal);
+    modal.addEventListener("click", event => {
+        if(event.target.closest("[data-case-details-close]")){ window.SONA3_LAYER_HISTORY.close(CASE_DETAILS_LAYER_KEY,{reason:"close-button"}); return; }
+        const context = activeCaseDetailsContext;
+        if(!context) return;
+        if(event.target.closest("[data-case-details-edit]")){
+            window.SONA3_LAYER_HISTORY.close(CASE_DETAILS_LAYER_KEY,{reason:"edit",afterClose:()=>requestEdit(context.containerId,context.index)});
+            return;
         }
-        box.innerHTML = caseDynamicDetailsHtml(row) || '<div class="result-card">لا توجد تفاصيل مسجلة لهذه الحالة</div>';
-        box.dataset.caseDetailsLoaded = "1";
-    }catch(error){
-        console.warn("تعذر تحميل تفاصيل الحالة كاملة",error);
-        box.innerHTML = previous || '<div class="result-card">تعذر تحميل التفاصيل</div>';
-        if(typeof showToast === "function") showToast(error && error.message || "تعذر تحميل تفاصيل الحالة","error",4500);
-    }finally{
-        delete box.dataset.caseDetailsLoading;
+        if(event.target.closest("[data-case-details-delete]")){
+            window.SONA3_LAYER_HISTORY.close(CASE_DETAILS_LAYER_KEY,{reason:"delete",afterClose:()=>requestDelete(context.containerId,context.index)});
+        }
+    });
+    return modal;
+}
+
+function hideCaseDetailsModal(){
+    const context = activeCaseDetailsContext;
+    const modal = document.getElementById("caseDetailsModal");
+    if(modal){ modal.classList.remove("is-open"); modal.setAttribute("aria-hidden","true"); }
+    document.body.classList.remove("case-details-open");
+    activeCaseDetailsContext = null;
+    if(context){
+        if(context.searchTab) setUnifiedMainSearchTab(context.searchTab);
+        setTimeout(()=>window.scrollTo({top:Number(context.scrollY)||0,left:0,behavior:"auto"}),0);
     }
 }
 
-async function toggleCaseDetails(detailsId,btn){
-    const box = document.getElementById(detailsId);
-    if(!box) return;
-    const willOpen = !box.classList.contains("open");
-    box.classList.toggle("open",willOpen);
-    if(btn) btn.textContent = willOpen ? "إخفاء التفاصيل" : "عرض التفاصيل";
-    if(willOpen) await hydrateCaseDetailsBox(box);
+async function fetchFullCaseDetails(row, containerId, index){
+    let fullRow = row;
+    const bridge = window.SONA3_V067_SUPABASE_READ_BRIDGE;
+    if(row && row.__supabaseId && bridge && typeof bridge.getCaseById === "function"){
+        const fresh = await bridge.getCaseById(row.__supabaseId);
+        if(fresh){
+            fullRow = fresh;
+            if(renderedResultsCache && renderedResultsCache[containerId]) renderedResultsCache[containerId][index] = fresh;
+            const fullCache = window.__SONA3_RESULT_FULL_CACHE__ && window.__SONA3_RESULT_FULL_CACHE__[containerId];
+            if(Array.isArray(fullCache)){
+                const original = fullCache.findIndex(item=>String(item && (item.__supabaseId || item[10]))===String(row.__supabaseId || row[10]));
+                if(original >= 0) fullCache[original] = fresh;
+            }
+        }
+    }
+    return fullRow;
 }
-window.hydrateCaseDetailsBox = hydrateCaseDetailsBox;
+
+async function openCaseDetailsModal(containerId,index,options){
+    options = options || {};
+    let row = getRowByRenderedIndex(containerId,Number(index));
+    if(!row){ if(typeof showToast === "function") showToast("لم يتم العثور على الحالة","error"); return; }
+    const snapshot = {
+        containerId:String(containerId), index:Number(index),
+        scrollY:options.scrollY == null ? window.scrollY : Number(options.scrollY),
+        searchTab:options.searchTab || window.__SONA3_MAIN_SEARCH_ACTIVE_TAB__ || "normal"
+    };
+    activeCaseDetailsContext = Object.assign(snapshot,{row});
+    const modal = ensureCaseDetailsModal();
+    document.getElementById("caseDetailsTitle").textContent = row[1] || "تفاصيل الحالة";
+    document.getElementById("caseDetailsMeta").textContent = [row[10],row[8]].filter(Boolean).join(" • ");
+    document.getElementById("caseDetailsBody").innerHTML = '<div class="result-card">جاري تحميل كل تفاصيل الحالة...</div>';
+    modal.classList.add("is-open"); modal.setAttribute("aria-hidden","false"); document.body.classList.add("case-details-open");
+    if(!options.fromHistory){
+        window.SONA3_LAYER_HISTORY.open({
+            key:CASE_DETAILS_LAYER_KEY,
+            id:String(row.__supabaseId || row[10] || index),
+            onClose:hideCaseDetailsModal,
+            onRestore:()=>openCaseDetailsModal(containerId,index,{fromHistory:true,scrollY:snapshot.scrollY,searchTab:snapshot.searchTab}),
+            closeOnEscape:true,
+            state:{sona3:true,tab:(history.state && history.state.tab)||"search",caseContainer:containerId,caseIndex:Number(index),scrollY:snapshot.scrollY,searchTab:snapshot.searchTab},
+            snapshot:snapshot
+        });
+    }
+    try{
+        row = await fetchFullCaseDetails(row,containerId,Number(index));
+        if(!activeCaseDetailsContext || activeCaseDetailsContext.containerId!==String(containerId) || activeCaseDetailsContext.index!==Number(index)) return;
+        activeCaseDetailsContext.row = row;
+        document.getElementById("caseDetailsTitle").textContent = row[1] || "تفاصيل الحالة";
+        document.getElementById("caseDetailsMeta").textContent = [row[10],row[8]].filter(Boolean).join(" • ");
+        document.getElementById("caseDetailsBody").innerHTML = caseDynamicDetailsHtml(row,{mode:"view",includeEmpty:true}) || '<div class="result-card">لا توجد تفاصيل مسجلة لهذه الحالة</div>';
+        const edit = modal.querySelector("[data-case-details-edit]");
+        const del = modal.querySelector("[data-case-details-delete]");
+        if(edit) edit.disabled = typeof userHasPermission === "function" && !userHasPermission("canEdit");
+        if(del) del.disabled = !canAttemptCaseDelete();
+    }catch(error){
+        console.warn("تعذر تحميل تفاصيل الحالة كاملة",error);
+        document.getElementById("caseDetailsBody").innerHTML = '<div class="result-card">تعذر تحميل تفاصيل الحالة</div>';
+        if(typeof showToast === "function") showToast(error && error.message || "تعذر تحميل تفاصيل الحالة","error",4500);
+    }
+}
+window.openCaseDetailsModal = openCaseDetailsModal;
+window.toggleCaseDetails = function(detailsId,btn){
+    const box=document.getElementById(detailsId); if(!box) return;
+    return openCaseDetailsModal(box.dataset.caseContainer,Number(box.dataset.caseIndex));
+};
 
 function renderResultsFull(results,containerId){
     const container = document.getElementById(containerId);
-
-    if(results.length === 0){
-        container.innerHTML = `<div class="result-card">لا توجد نتائج</div>`;
-        return;
-    }
-
+    if(results.length === 0){ container.innerHTML = `<div class="result-card">لا توجد نتائج</div>`; return; }
     const cardsHtml = results.map((row,index)=>`
-        <div class="result-card">
-
-            <div class="card-actions">
-                <button class="icon-btn edit-btn${lockedClass("canEdit")}" title="تعديل" onclick="requestEdit('${containerId}', ${index})">✍️</button>
-                <button class="icon-btn delete-btn${deleteLockedClass()}" title="حذف" onclick="requestDelete('${containerId}', ${index})">🗑️</button>
-            </div>
-
-            <h3>${escapeText(row[1] || "-")}</h3>
-            ${caseMatchBadgeHtml(row,containerId)}
-
-            ${caseDynamicDetailsHtml(row)}
-
-        </div>
-    `).join("");
-
+        <article class="result-card case-full-summary-card">
+            <div class="case-full-summary-main"><h3>${escapeText(row[1] || "-")}</h3>${caseMatchBadgeHtml(row,containerId)}<p>📍 ${escapeText(row[8] || "بدون منطقة")} · 👤 ${escapeText(row[9] || "بدون متطوع")}</p></div>
+            <button type="button" class="case-details-toggle" onclick="openCaseDetailsModal('${containerId}', ${index})">عرض كل التفاصيل</button>
+        </article>`).join("");
     container.innerHTML = resultSummaryHtml(containerId) + cardsHtml + resultPagerHtml(containerId);
 }
 
@@ -7122,6 +7182,22 @@ function getChecked(id){
     window.renderSettingsUsers();
   };
 
+  function userActionsHtml(user,id,deleted,compact){
+    const buttons = [
+      `<button type="button" class="mini-btn" onclick="viewUserPermissionsV603('${id}')">عرض الصلاحيات</button>`
+    ];
+    if(deleted){
+      if(isOwner()) buttons.push(`<button type="button" class="mini-btn mini-success" onclick="restoreUserV610('${id}')">استعادة المستخدم</button>`);
+      else buttons.push('<span class="v604-user-archived-note">محفوظ للسجلات فقط</span>');
+    }else{
+      buttons.push(`<button type="button" class="mini-btn mini-edit" onclick="editUserInForm('${id}')">تعديل المستخدم والصلاحيات</button>`);
+      buttons.push(`<button type="button" class="mini-btn ${user.active?"mini-warn":"mini-success"}" onclick="toggleUserActivationV603('${id}')">${user.active?"تعطيل":"تفعيل"}</button>`);
+      if(isOwner()) buttons.push(`<button type="button" class="mini-btn mini-delete" onclick="safeDeleteUserV603('${id}')">حذف آمن</button>`);
+    }
+    if(!compact) return `<div class="v603-user-actions">${buttons.join("")}</div>`;
+    return `<details class="v620-user-actions-menu"><summary aria-label="إجراءات المستخدم" title="الإجراءات">⋮</summary><div class="v620-user-actions-popover">${buttons.join("")}</div></details>`;
+  }
+
   window.renderSettingsUsers=function(){
     const box=document.getElementById("usersResults");if(!box)return;
     const users=rows().slice().sort((a,b)=>String(a.username||"").localeCompare(String(b.username||""),"ar"));
@@ -7133,16 +7209,21 @@ function getChecked(id){
       `<button type="button" class="v606-user-filter ${key} ${activeFilter===key?"is-active":""}" onclick="setUsersStatusFilterV606('${key}')" aria-pressed="${activeFilter===key}"><span>${labels[key]}</span><strong>${counts[key]}</strong></button>`
     ).join("")+'</div>';
     const visible=filteredUsers(users);
-    const body=visible.map(user=>{
+    const tableRows=[];
+    const cards=[];
+    visible.forEach(user=>{
       const id=esc(user.userId||user.id||"");
       const role=roleCode(user.roleCode||user.role||"");
+      const roleLabel=ROLE_LABELS[role]||role||"-";
       const status=statusOf(user);
       const scope=user.allowedAllRegions?"كل المناطق":(regionsOf(user).join("، ")||"بدون مناطق محددة");
       const deleted=status.key==="deleted";
-      return `<tr class="v604-user-row ${deleted?"is-deleted":""}" data-user-status="${status.key}"><td><strong>${esc(user.username||"-")}</strong>${user.displayName&&user.displayName!==user.username?`<small>${esc(user.displayName)}</small>`:""}</td><td><span class="v603-role-badge">${esc(ROLE_LABELS[role]||role||"-")}</span></td><td>${esc(scope)}</td><td><span class="v603-status ${status.key}">${esc(status.label)}</span></td><td><div class="v603-user-actions"><button type="button" class="mini-btn" onclick="viewUserPermissionsV603('${id}')">عرض الصلاحيات</button>${deleted?(isOwner()?`<button type="button" class="mini-btn mini-success" onclick="restoreUserV610('${id}')">استعادة المستخدم</button>`:'<span class="v604-user-archived-note">محفوظ للسجلات فقط</span>'):`<button type="button" class="mini-btn mini-edit" onclick="editUserInForm('${id}')">تعديل المستخدم والصلاحيات</button><button type="button" class="mini-btn ${user.active?"mini-warn":"mini-success"}" onclick="toggleUserActivationV603('${id}')">${user.active?"تعطيل":"تفعيل"}</button>${isOwner()?`<button type="button" class="mini-btn mini-delete" onclick="safeDeleteUserV603('${id}')">حذف آمن</button>`:""}`}</div></td></tr>`;
-    }).join("");
+      const displayName=user.displayName&&user.displayName!==user.username?user.displayName:"";
+      tableRows.push(`<tr class="v604-user-row ${deleted?"is-deleted":""}" data-user-status="${status.key}"><td><strong>${esc(user.username||"-")}</strong>${displayName?`<small>${esc(displayName)}</small>`:""}</td><td><span class="v603-role-badge">${esc(roleLabel)}</span></td><td>${esc(scope)}</td><td><span class="v603-status ${status.key}">${esc(status.label)}</span></td><td>${userActionsHtml(user,id,deleted,false)}</td></tr>`);
+      cards.push(`<article class="v620-user-card ${deleted?"is-deleted":""}" data-user-status="${status.key}"><div class="v620-user-card-head"><div class="v620-user-identity"><strong>${esc(user.username||"-")}</strong>${displayName?`<small>${esc(displayName)}</small>`:""}</div>${userActionsHtml(user,id,deleted,true)}</div><div class="v620-user-card-meta"><span class="v603-role-badge">${esc(roleLabel)}</span><span class="v603-status ${status.key}">${esc(status.label)}</span></div><dl><div><dt>نطاق المناطق</dt><dd>${esc(scope)}</dd></div></dl></article>`);
+    });
     const empty=`<div class="result-card v606-filter-empty">لا يوجد مستخدمون ضمن فلتر «${labels[activeFilter]}»</div>`;
-    box.innerHTML=summary+(visible.length?`<div class="v603-users-table-wrap"><table class="v603-users-table"><thead><tr><th>المستخدم</th><th>النوع</th><th>نطاق المناطق</th><th>الحالة</th><th>الإجراءات</th></tr></thead><tbody>${body}</tbody></table></div>`:empty);
+    box.innerHTML=summary+(visible.length?`<div class="v603-users-table-wrap v620-users-desktop"><table class="v603-users-table"><thead><tr><th>المستخدم</th><th>النوع</th><th>نطاق المناطق</th><th>الحالة</th><th>الإجراءات</th></tr></thead><tbody>${tableRows.join("")}</tbody></table></div><div class="v620-users-cards" aria-label="قائمة المستخدمين">${cards.join("")}</div>`:empty);
   };
 
   const originalEdit=window.editUserInForm;
@@ -10151,6 +10232,8 @@ async function deleteNotificationFromCenter(notificationId){
   var currentResearchImages = {front:null, back:null};
   var removedResearchImageSides = new Set();
   var DETAILS_LAYER_KEY = "detailed-research-details";
+  var activeDetailsId = "";
+  var activeDetailsSnapshot = null;
 
   var EDUCATION = ["أمي","يقرأ ويكتب","ابتدائي","إعدادي","ثانوي","جامعي","أخرى"];
   var MARITAL = ["أعزب","متزوج","مطلق","أرمل","منفصل"];
@@ -11046,17 +11129,22 @@ async function deleteNotificationFromCenter(notificationId){
     modal.id = "drDetailsModal";
     modal.className = "dr-details-modal";
     modal.setAttribute("aria-hidden", "true");
-    modal.innerHTML = '<div class="dr-details-backdrop" data-dr-close-details></div><div class="dr-details-dialog" role="dialog" aria-modal="true" aria-labelledby="drDetailsTitle"><header class="dr-details-header"><div><span class="dr-details-kicker">بحث حالة تفصيلي</span><h2 id="drDetailsTitle">تفاصيل البحث</h2></div><button type="button" class="dr-details-close" data-dr-close-details aria-label="إغلاق">×</button></header><div id="drDetailsBody" class="dr-details-body"><div class="dr-empty">جاري تحميل التفاصيل...</div></div></div>';
+    modal.innerHTML = '<div class="dr-details-backdrop" data-dr-close-details></div><div class="dr-details-dialog" role="dialog" aria-modal="true" aria-labelledby="drDetailsTitle"><header class="dr-details-header"><div><span class="dr-details-kicker">بحث حالة تفصيلي</span><h2 id="drDetailsTitle">تفاصيل البحث</h2></div><button type="button" class="dr-details-close" data-dr-close-details aria-label="إغلاق">×</button></header><div id="drDetailsBody" class="dr-details-body"><div class="dr-empty">جاري تحميل التفاصيل...</div></div><footer class="dr-details-footer"><button class="dr-btn" id="drViewEdit">تعديل</button><button class="dr-btn" id="drViewPrint">طباعة PDF</button><button class="dr-btn primary" id="drViewMedical">إضافة خدمة طبية</button></footer></div>';
     document.body.appendChild(modal);
     modal.querySelectorAll("[data-dr-close-details]").forEach(function(element){ element.addEventListener("click", closeDetailedResearchDetails); });
     return modal;
   }
   function hideDetailedResearchDetails(){
+    var snapshot = activeDetailsSnapshot;
     var modal = $("drDetailsModal");
-    if(!modal) return;
-    modal.classList.remove("is-open");
-    modal.setAttribute("aria-hidden", "true");
+    if(modal){
+      modal.classList.remove("is-open");
+      modal.setAttribute("aria-hidden", "true");
+    }
     document.body.classList.remove("dr-details-open");
+    activeDetailsId = "";
+    activeDetailsSnapshot = null;
+    if(snapshot) setTimeout(function(){ window.scrollTo({top:Number(snapshot.scrollY)||0,left:0,behavior:"auto"}); },0);
   }
   function closeDetailedResearchDetails(){
     var modal = $("drDetailsModal");
@@ -11067,21 +11155,32 @@ async function deleteNotificationFromCenter(notificationId){
     window.SONA3_LAYER_HISTORY.close(DETAILS_LAYER_KEY,{reason:"navigate",afterClose:callback});
   }
   window.closeDetailedResearchDetails = closeDetailedResearchDetails;
-  function openDetailsModalLoading(id){
+  function openDetailsModalLoading(id, options){
+    options = options || {};
     var modal = ensureDetailsModal();
     var body = $("drDetailsBody");
     if(body) body.innerHTML = '<div class="dr-empty">جاري تحميل كل تفاصيل البحث...</div>';
+    activeDetailsId = String(id || "");
+    activeDetailsSnapshot = {
+      scrollY: options.scrollY == null ? window.scrollY : Number(options.scrollY),
+      id: activeDetailsId
+    };
     modal.classList.add("is-open");
     modal.setAttribute("aria-hidden", "false");
     document.body.classList.add("dr-details-open");
-    window.SONA3_LAYER_HISTORY.open({
-      key:DETAILS_LAYER_KEY,
-      id:String(id || ""),
-      onClose:hideDetailedResearchDetails,
-      closeOnEscape:true,
-      canCloseOnEscape:detailsLayerCanCloseOnEscape,
-      state:{sona3:true,tab:"detailedResearch"}
-    });
+    if(!options.fromHistory){
+      var snapshot = Object.assign({},activeDetailsSnapshot);
+      window.SONA3_LAYER_HISTORY.open({
+        key:DETAILS_LAYER_KEY,
+        id:activeDetailsId,
+        onClose:hideDetailedResearchDetails,
+        onRestore:function(){ openView(activeDetailsId || snapshot.id,{fromHistory:true,scrollY:snapshot.scrollY}); },
+        closeOnEscape:true,
+        canCloseOnEscape:detailsLayerCanCloseOnEscape,
+        state:{sona3:true,tab:"detailedResearch",scrollY:snapshot.scrollY},
+        snapshot:snapshot
+      });
+    }
     return modal;
   }
   function buildFullDetailsHtml(row, viewImages){
@@ -11131,8 +11230,7 @@ async function deleteNotificationFromCenter(notificationId){
       viewItem("تاريخ الإنشاء", fmtDate(row.created_at), true)+
       viewItem("آخر من عدّل", profileLabel(row.updated_by), !!row.updated_by)+
       viewItem("تاريخ آخر تعديل", fmtDate(row.updated_at), !!row.updated_at);
-    return '<div class="dr-details-actions"><button class="dr-btn" id="drViewEdit">تعديل</button><button class="dr-btn" id="drViewPrint">طباعة PDF</button><button class="dr-btn primary" id="drViewMedical">إضافة خدمة طبية</button></div>'+
-      viewSection("البيانات الأساسية", basic)+
+    return viewSection("البيانات الأساسية", basic)+
       viewSection("الحالة الاجتماعية", social)+
       viewTable("أفراد الأسرة", [
         {key:"name",label:"الاسم"},{key:"relation",label:"الصلة"},{key:"age",label:"السن"},{key:"education",label:"التعليم"},{key:"health_note",label:"الحالة الصحية / ملاحظة"}
@@ -11147,10 +11245,11 @@ async function deleteNotificationFromCenter(notificationId){
       '<section class="dr-details-section"><h3>صور البطاقة الشخصية</h3>'+researchImagesViewHtml(viewImages,row)+'</section>'+
       viewSection("معلومات السجل", meta);
   }
-  async function openView(id){
+  async function openView(id, options){
+    options = options || {};
     currentMode = "view";
     ensureStyles(); ensureSection();
-    openDetailsModalLoading(id);
+    openDetailsModalLoading(id, options);
     var result = await Promise.all([loadOne(id), loadResearchImages(id)]).catch(function(error){
       var body = $("drDetailsBody");
       if(body) body.innerHTML = '<div class="dr-empty">'+esc(describeError(error))+'</div>';
@@ -11165,13 +11264,14 @@ async function deleteNotificationFromCenter(notificationId){
     if(title) title.textContent = (row.beneficiary_name || "تفاصيل البحث") + " — " + (row.research_code || "");
     var body = $("drDetailsBody");
     if(body) body.innerHTML = buildFullDetailsHtml(row, viewImages);
-    $("drViewEdit").addEventListener("click", function(){ leaveDetailedResearchDetails(function(){ openForm(row.id); }); });
-    $("drViewPrint").addEventListener("click", function(){
+    var editButton = $("drViewEdit"), printButton = $("drViewPrint"), medicalButton = $("drViewMedical");
+    if(editButton) editButton.onclick = function(){ leaveDetailedResearchDetails(function(){ openForm(row.id); }); };
+    if(printButton) printButton.onclick = function(){
       if(!can("canExportPDF")){ toast("ليس لديك صلاحية تصدير PDF", "warning"); return; }
       var printWindow = openPrintShell();
       if(printWindow) printResearch(row, printWindow, viewImages);
-    });
-    $("drViewMedical").addEventListener("click", function(){ leaveDetailedResearchDetails(function(){ openMedicalFromResearch(row); }); });
+    };
+    if(medicalButton) medicalButton.onclick = function(){ leaveDetailedResearchDetails(function(){ openMedicalFromResearch(row); }); };
   }
   async function printById(id, printWindow){
     try{
@@ -19689,6 +19789,16 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
     var user = readUser();
     if(!user || !user.username){ showPermissionDenied("سجل الدخول أولًا قبل فتح مركز التشغيل"); return; }
     if(!isSuper(user)){ showPermissionDenied("وضع المطور متاح لحساب super_admin فقط"); return; }
+    try{
+      var state = Object.assign({}, history.state || {});
+      sessionStorage.setItem("sona3.developer.return", JSON.stringify({
+        state:state,
+        path:location.pathname + location.search,
+        scrollY:window.scrollY || 0,
+        savedAt:Date.now()
+      }));
+      history.replaceState(Object.assign({},state,{sona3:true,developerReturn:true}),"","/index.html?fromDeveloperBack=1");
+    }catch(_){}
     window.location.assign("/developer-center/index.html?fromMain=1");
   }
 
@@ -20608,7 +20718,19 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
     var route=ROUTES[tab]; return !!route && permission(route.permission);
   }
   function cleanPath(path){ path=String(path||"/").replace(/\/{2,}/g,"/"); if(path.length>1&&path.endsWith("/"))path=path.slice(0,-1); return path||"/"; }
+  function developerReturnState(){
+    var params = new URLSearchParams(window.location.search || "");
+    if(!params.has("fromDeveloper") && !params.has("fromDeveloperBack")) return null;
+    try{
+      var saved = JSON.parse(sessionStorage.getItem("sona3.developer.return") || "null");
+      var state = saved && saved.state || null;
+      if(state && state.tab) return Object.assign({},state,{__developerReturn:true,__returnScrollY:Number(saved.scrollY)||0});
+    }catch(_){}
+    return {tab:"home",__developerReturn:true,__returnScrollY:0};
+  }
   function parseLocation(){
+    var returnState=developerReturnState();
+    if(returnState) return returnState;
     var path=cleanPath(window.location.pathname);
     if(path==="/login") return {auth:"login",tab:null};
     if(path.indexOf("/developer-center")!==-1) return {tab:"home"};
@@ -20676,7 +20798,14 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
     if(!user()){ setLoginRoute(); return false; }
     var parsed=parseLocation();
     if(parsed.auth==="login") return resetToHome();
-    if(parsed.tab&&allowed(parsed.tab,parsed)){if(sameMedicalFormRoute(parsed)){remember(parsed.tab,parsed);return true;}return navigate(parsed.tab,Object.assign({fromHistory:true},parsed));}
+    if(parsed.tab&&allowed(parsed.tab,parsed)){
+      if(sameMedicalFormRoute(parsed)){remember(parsed.tab,parsed);return true;}
+      var restored=navigate(parsed.tab,Object.assign({fromHistory:true},parsed));
+      if(parsed.__developerReturn){
+        setTimeout(function(){window.scrollTo({top:Number(parsed.__returnScrollY)||0,left:0,behavior:"auto"});},0);
+      }
+      return restored;
+    }
     var saved=readRemembered();
     if(saved&&allowed(saved.tab,saved)) return navigate(saved.tab,Object.assign({replace:true},saved));
     return navigate(firstAllowed(),{replace:true});
@@ -21433,6 +21562,7 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
   var PRIORITIES = ["عادي","مهم","عاجل","طارئ"];
   var ATTACHMENT_TYPES = ["مرفق طبي","تقرير طبي","روشتة","أشعة","تحاليل","عرض سعر","إيصال دفع","بطاقة / إثبات","أخرى"];
   var activeMedicalDetailsId = "";
+  var activeMedicalDetailsSnapshot = null;
   var MEDICAL_DETAILS_LAYER_KEY = "medical-details";
   var medicalShellReady = false;
   var medicalFirstLoadDone = false;
@@ -21612,9 +21742,12 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
     return !(lightbox&&lightbox.classList.contains("open"));
   }
   function hideMedicalDetails(){
+    var snapshot=activeMedicalDetailsSnapshot;
     var modal=$("v619MedicalDetailsModal");
     if(modal){modal.classList.remove("open");modal.setAttribute("aria-hidden","true");document.body.classList.remove("v619-med-modal-open");}
     activeMedicalDetailsId="";
+    activeMedicalDetailsSnapshot=null;
+    if(snapshot)setTimeout(function(){window.scrollTo({top:Number(snapshot.scrollY)||0,left:0,behavior:"auto"});},0);
   }
   function closeMedicalDetails(options){
     options=options||{};
@@ -21644,8 +21777,10 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
     return modal;
   }
   function medicalAuditName(row,key){var name=row&&row[key+"ByName"],id=row&&row[key+"By"];return name||(id?"اسم المستخدم غير متاح":"");}
-  function openMedicalDetails(row){
+  function openMedicalDetails(row,options){
+    options=options||{};
     var modal=ensureMedicalDetailsModal(),id=String(row.id||row.medicalId||"");activeMedicalDetailsId=id;
+    activeMedicalDetailsSnapshot={id:id,scrollY:options.scrollY==null?window.scrollY:Number(options.scrollY)};
     $("v619MedicalDetailsName").textContent=row.beneficiaryName||row.caseName||"بدون اسم";
     $("v619MedicalDetailsMeta").textContent=[row.medicalId||id,row.status,row.region].filter(Boolean).join(" • ");
     var services=(row.serviceTypes||[]).concat(row.otherService?[row.otherService]:[]).join("، ");
@@ -21658,14 +21793,19 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
     $("v619MedicalDetailsBody").innerHTML=detailSection("١","بيانات الطلب",request)+detailSection("٢","بيانات متلقي الخدمة",beneficiary)+detailSection("٣","الخدمة والحالة الطبية",medical)+detailSection("٤","البيانات المالية",finance)+detailSection("٥","المتابعة والملاحظات",notes)+detailSection("٦","معلومات السجل",audit)+'<section class="v619-med-detail-section attachments"><h4><span>٧</span>المرفقات الطبية <em>'+medicalAttachmentCount(row).toLocaleString("ar-EG")+'</em></h4>'+medicalAttachmentGallery(row,"details")+'</section>';
     var edit=modal.querySelector("[data-med-modal-edit]");if(edit)edit.disabled=!(permission("canEditMedical")||permission("canApproveMedical"));
     modal.classList.add("open");modal.setAttribute("aria-hidden","false");document.body.classList.add("v619-med-modal-open");
-    window.SONA3_LAYER_HISTORY.open({
-      key:MEDICAL_DETAILS_LAYER_KEY,
-      id:id,
-      onClose:hideMedicalDetails,
-      closeOnEscape:true,
-      canCloseOnEscape:medicalLayerCanCloseOnEscape,
-      state:{sona3:true,tab:"medical"}
-    });
+    if(!options.fromHistory){
+      var snapshot=Object.assign({},activeMedicalDetailsSnapshot),restoreRow=row;
+      window.SONA3_LAYER_HISTORY.open({
+        key:MEDICAL_DETAILS_LAYER_KEY,
+        id:id,
+        onClose:hideMedicalDetails,
+        onRestore:function(){openMedicalDetails(restoreRow,{fromHistory:true,scrollY:snapshot.scrollY});},
+        closeOnEscape:true,
+        canCloseOnEscape:medicalLayerCanCloseOnEscape,
+        state:{sona3:true,tab:"medical",scrollY:snapshot.scrollY},
+        snapshot:snapshot
+      });
+    }
   }
   function cardHtml(row){
     var id=String(row.id||row.medicalId||""),cls=statusClass(row.status),tags=(row.serviceTypes||[]).concat(row.otherService?[row.otherService]:[]),attachments=medicalAttachmentCount(row);
@@ -22460,7 +22600,7 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
   var splashCssWaitTimer = 0;
   var splashCssRecoveryShown = false;
   var SPLASH_CSS_WAIT_LIMIT_MS = 15000;
-  var SPLASH_MIN_VISIBLE_MS = 1500;
+  var SPLASH_MIN_VISIBLE_MS = 2000;
   var exceptionIds = new Set();
   var logPage = 1;
   var logPageSize = 100;

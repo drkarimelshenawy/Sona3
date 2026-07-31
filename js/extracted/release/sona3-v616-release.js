@@ -15,6 +15,7 @@
   var PRIORITIES = ["عادي","مهم","عاجل","طارئ"];
   var ATTACHMENT_TYPES = ["مرفق طبي","تقرير طبي","روشتة","أشعة","تحاليل","عرض سعر","إيصال دفع","بطاقة / إثبات","أخرى"];
   var activeMedicalDetailsId = "";
+  var activeMedicalDetailsSnapshot = null;
   var MEDICAL_DETAILS_LAYER_KEY = "medical-details";
   var medicalShellReady = false;
   var medicalFirstLoadDone = false;
@@ -194,9 +195,12 @@
     return !(lightbox&&lightbox.classList.contains("open"));
   }
   function hideMedicalDetails(){
+    var snapshot=activeMedicalDetailsSnapshot;
     var modal=$("v619MedicalDetailsModal");
     if(modal){modal.classList.remove("open");modal.setAttribute("aria-hidden","true");document.body.classList.remove("v619-med-modal-open");}
     activeMedicalDetailsId="";
+    activeMedicalDetailsSnapshot=null;
+    if(snapshot)setTimeout(function(){window.scrollTo({top:Number(snapshot.scrollY)||0,left:0,behavior:"auto"});},0);
   }
   function closeMedicalDetails(options){
     options=options||{};
@@ -226,8 +230,10 @@
     return modal;
   }
   function medicalAuditName(row,key){var name=row&&row[key+"ByName"],id=row&&row[key+"By"];return name||(id?"اسم المستخدم غير متاح":"");}
-  function openMedicalDetails(row){
+  function openMedicalDetails(row,options){
+    options=options||{};
     var modal=ensureMedicalDetailsModal(),id=String(row.id||row.medicalId||"");activeMedicalDetailsId=id;
+    activeMedicalDetailsSnapshot={id:id,scrollY:options.scrollY==null?window.scrollY:Number(options.scrollY)};
     $("v619MedicalDetailsName").textContent=row.beneficiaryName||row.caseName||"بدون اسم";
     $("v619MedicalDetailsMeta").textContent=[row.medicalId||id,row.status,row.region].filter(Boolean).join(" • ");
     var services=(row.serviceTypes||[]).concat(row.otherService?[row.otherService]:[]).join("، ");
@@ -240,14 +246,19 @@
     $("v619MedicalDetailsBody").innerHTML=detailSection("١","بيانات الطلب",request)+detailSection("٢","بيانات متلقي الخدمة",beneficiary)+detailSection("٣","الخدمة والحالة الطبية",medical)+detailSection("٤","البيانات المالية",finance)+detailSection("٥","المتابعة والملاحظات",notes)+detailSection("٦","معلومات السجل",audit)+'<section class="v619-med-detail-section attachments"><h4><span>٧</span>المرفقات الطبية <em>'+medicalAttachmentCount(row).toLocaleString("ar-EG")+'</em></h4>'+medicalAttachmentGallery(row,"details")+'</section>';
     var edit=modal.querySelector("[data-med-modal-edit]");if(edit)edit.disabled=!(permission("canEditMedical")||permission("canApproveMedical"));
     modal.classList.add("open");modal.setAttribute("aria-hidden","false");document.body.classList.add("v619-med-modal-open");
-    window.SONA3_LAYER_HISTORY.open({
-      key:MEDICAL_DETAILS_LAYER_KEY,
-      id:id,
-      onClose:hideMedicalDetails,
-      closeOnEscape:true,
-      canCloseOnEscape:medicalLayerCanCloseOnEscape,
-      state:{sona3:true,tab:"medical"}
-    });
+    if(!options.fromHistory){
+      var snapshot=Object.assign({},activeMedicalDetailsSnapshot),restoreRow=row;
+      window.SONA3_LAYER_HISTORY.open({
+        key:MEDICAL_DETAILS_LAYER_KEY,
+        id:id,
+        onClose:hideMedicalDetails,
+        onRestore:function(){openMedicalDetails(restoreRow,{fromHistory:true,scrollY:snapshot.scrollY});},
+        closeOnEscape:true,
+        canCloseOnEscape:medicalLayerCanCloseOnEscape,
+        state:{sona3:true,tab:"medical",scrollY:snapshot.scrollY},
+        snapshot:snapshot
+      });
+    }
   }
   function cardHtml(row){
     var id=String(row.id||row.medicalId||""),cls=statusClass(row.status),tags=(row.serviceTypes||[]).concat(row.otherService?[row.otherService]:[]),attachments=medicalAttachmentCount(row);

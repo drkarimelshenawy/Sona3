@@ -1,6 +1,7 @@
 /* Sona3 V6.2.0 — atomic app shell, version owner and developer-center isolation. */
 const SONA3_APP_VERSION = "v6.2.0";
-const SONA3_SW_VERSION = "sona3-v620-20260730-remediation2";
+const SONA3_SW_VERSION = "sona3-v620-20260731-review-batch";
+// Release lineage: sona3-v620-20260730-remediation2
 const SONA3_STATIC_CACHE = `${SONA3_SW_VERSION}-static`;
 const CACHE_READY_PATH = "__sona3_v620_release_ready__";
 
@@ -205,6 +206,11 @@ self.addEventListener("activate", event => {
         )
         .map(key => caches.delete(key))
     );
+
+    // Remove the obsolete fixed splash asset from the active cache as well.
+    // The only in-app opening visual is the two-second animated v619 layer.
+    const activeCache = await caches.open(SONA3_STATIC_CACHE);
+    await activeCache.delete(scopedUrl("assets/branding/splash-v617.png"), {ignoreSearch:true}).catch(() => {});
 
     if(self.registration.navigationPreload){
       await self.registration.navigationPreload.enable().catch(() => {});

@@ -147,6 +147,7 @@
   /* ---------------- Unified history owner for modal/detail layers ---------------- */
   var layerCounter = 0;
   var activeLayer = null;
+  var layerRecords = Object.create(null);
   var LAYER_STATE_KEY = "__sona3Layer";
   function layerMarker(state){ return state && state[LAYER_STATE_KEY] || null; }
   function buildLayerUrl(key, id, options){
@@ -161,6 +162,18 @@
     record.hidden = true;
     try{ if(typeof record.onClose === "function") record.onClose(meta || {}); }
     catch(error){ console.error("SONA3 layer close failed", error); }
+  }
+  function callLayerRestore(record, meta){
+    if(!record) return;
+    record.hidden = false;
+    record.closing = false;
+    if(typeof record.onRestore !== "function") return;
+    setTimeout(function(){
+      var marker = layerMarker(history.state);
+      if(activeLayer !== record || !marker || marker.token !== record.token || marker.key !== record.key) return;
+      try{ record.onRestore(Object.assign({id:record.id,key:record.key,fromHistory:true}, meta || {})); }
+      catch(error){ console.error("SONA3 layer restore failed", error); }
+    }, 0);
   }
   function runAfterClose(record){
     if(!record) return;
@@ -189,9 +202,12 @@
     if(existing && existing.key === key){
       existing.id = id;
       existing.onClose = typeof options.onClose === "function" ? options.onClose : existing.onClose;
+      existing.onRestore = typeof options.onRestore === "function" ? options.onRestore : existing.onRestore;
       existing.closeOnEscape = options.closeOnEscape !== false;
       existing.canCloseOnEscape = typeof options.canCloseOnEscape === "function" ? options.canCloseOnEscape : existing.canCloseOnEscape;
       existing.hidden = false;
+      existing.closing = false;
+      existing.snapshot = Object.assign({}, existing.snapshot || {}, options.snapshot || {});
       var replacementState = Object.assign({}, history.state || {}, options.state || {});
       replacementState[LAYER_STATE_KEY] = {key:key,id:id,token:existing.token};
       if(window.history && typeof history.replaceState === "function") history.replaceState(replacementState, "", buildLayerUrl(key,id,options));
@@ -202,13 +218,16 @@
       id:id,
       token:String(++layerCounter),
       onClose:typeof options.onClose === "function" ? options.onClose : null,
+      onRestore:typeof options.onRestore === "function" ? options.onRestore : null,
       closeOnEscape:options.closeOnEscape !== false,
       canCloseOnEscape:typeof options.canCloseOnEscape === "function" ? options.canCloseOnEscape : null,
+      snapshot:Object.assign({}, options.snapshot || {}),
       hidden:false,
       closing:false,
       afterClose:[]
     };
     activeLayer = record;
+    layerRecords[record.token] = record;
     if(window.history && typeof history.pushState === "function"){
       var state = Object.assign({}, history.state || {}, options.state || {});
       state[LAYER_STATE_KEY] = {key:key,id:id,token:record.token};
@@ -240,11 +259,16 @@
     return openLayer(options);
   }
   window.addEventListener("popstate", function(){
-    var record = activeLayer;
-    if(!record) return;
     var marker = layerMarker(history.state);
-    if(marker && marker.key === record.key && marker.token === record.token) return;
-    finishLayer(record, {reason:"back", fromHistory:true});
+    var record = activeLayer;
+    if(record && marker && marker.key === record.key && marker.token === record.token) return;
+    if(record) finishLayer(record, {reason:"back", fromHistory:true});
+    if(!marker || !marker.token) return;
+    var restored = layerRecords[String(marker.token)];
+    if(!restored || restored.key !== marker.key) return;
+    restored.id = String(marker.id == null ? restored.id : marker.id);
+    activeLayer = restored;
+    callLayerRestore(restored, {reason:"forward", state:history.state || {}});
   });
   document.addEventListener("keydown", function(event){
     if(event.key !== "Escape" || !activeLayer || activeLayer.closeOnEscape === false) return;
@@ -257,7 +281,7 @@
     replace: replaceLayerId,
     closeCurrent: function(options){ return closeLayer(activeLayer && activeLayer.key, options); },
     isActive: function(key){ return !!activeLayer && (!key || activeLayer.key === String(key)); },
-    active: function(){ return activeLayer ? {key:activeLayer.key,id:activeLayer.id,closing:activeLayer.closing} : null; },
+    active: function(){ return activeLayer ? {key:activeLayer.key,id:activeLayer.id,closing:activeLayer.closing,snapshot:Object.assign({},activeLayer.snapshot||{})} : null; },
     buildUrl: buildLayerUrl
   });
 

@@ -839,12 +839,11 @@
       return true;
     }
     try{
-      var url = new URL('../index.html', window.location.href);
+      var url = new URL('/index.html', window.location.origin);
       url.searchParams.set('fromDeveloper', '1');
-      url.searchParams.set('_', String(Date.now()));
       window.location.replace(url.href);
     }catch(_){
-      window.location.href = '../index.html';
+      window.location.replace('../index.html?fromDeveloper=1');
     }
     return true;
   }

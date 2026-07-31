@@ -394,6 +394,16 @@
     var user = readUser();
     if(!user || !user.username){ showPermissionDenied("سجل الدخول أولًا قبل فتح مركز التشغيل"); return; }
     if(!isSuper(user)){ showPermissionDenied("وضع المطور متاح لحساب super_admin فقط"); return; }
+    try{
+      var state = Object.assign({}, history.state || {});
+      sessionStorage.setItem("sona3.developer.return", JSON.stringify({
+        state:state,
+        path:location.pathname + location.search,
+        scrollY:window.scrollY || 0,
+        savedAt:Date.now()
+      }));
+      history.replaceState(Object.assign({},state,{sona3:true,developerReturn:true}),"","/index.html?fromDeveloperBack=1");
+    }catch(_){}
     window.location.assign("/developer-center/index.html?fromMain=1");
   }
 

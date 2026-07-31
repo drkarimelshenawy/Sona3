@@ -12,7 +12,7 @@
   var splashCssWaitTimer = 0;
   var splashCssRecoveryShown = false;
   var SPLASH_CSS_WAIT_LIMIT_MS = 15000;
-  var SPLASH_MIN_VISIBLE_MS = 1500;
+  var SPLASH_MIN_VISIBLE_MS = 2000;
   var exceptionIds = new Set();
   var logPage = 1;
   var logPageSize = 100;
