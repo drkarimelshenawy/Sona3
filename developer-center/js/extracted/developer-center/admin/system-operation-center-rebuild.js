@@ -28,6 +28,7 @@
     activeSection: DEFAULT_SECTION,
     loaded: {},
     loading: {},
+    loadWarnings: {},
     selected: {
       caseSectionId: '',
       caseFieldId: '',
@@ -165,15 +166,23 @@
     return {id:key, key:key, label:key, value:value === undefined || value === null ? '' : String(value), group:String(key).split('.')[0] || source || 'general', type:'text', editable:true, public:!!row.is_public, sortOrder:index + 1};
   }
   function loadSystemSettingsBundle(){
-    return Promise.all([
-      supabaseRequest('/rest/v1/system_settings?select=*').catch(function(){ return []; }),
-      supabaseRequest('/rest/v1/settings?select=*').catch(function(){ return []; })
-    ]).then(function(parts){
-      var map = {};
-      settingsArrayFromMap(localSettingsMap()).forEach(function(s){ map[s.key] = Object.assign({}, s, {editable:false}); });
-      (parts[0] || []).forEach(function(row, i){ var s = normalizeSettingRow(row, i, 'system'); map[s.key] = s; });
-      (parts[1] || []).forEach(function(row, i){ var s = normalizeSettingRow(row, i + 1000, 'settings'); map[s.key] = s; });
-      return {success:true, settings:Object.keys(map).map(function(k){ return map[k]; }), groups:[]};
+    var sources=[
+      {name:'system_settings',request:supabaseRequest('/rest/v1/system_settings?select=*')},
+      {name:'settings',request:supabaseRequest('/rest/v1/settings?select=*')}
+    ];
+    return Promise.allSettled(sources.map(function(x){return x.request;})).then(function(results){
+      var map = {}, warnings=[];
+      settingsArrayFromMap(localSettingsMap()).forEach(function(item){ map[item.key]=Object.assign({},item,{editable:false,source:'local-fallback'}); });
+      results.forEach(function(result,index){
+        var source=sources[index].name;
+        if(result.status==='rejected'){
+          warnings.push(source+': '+(result.reason&&result.reason.message||'تعذر التحميل'));
+          return;
+        }
+        (result.value||[]).forEach(function(row,i){var item=normalizeSettingRow(row,i+(index*1000),source);item.source=source;map[item.key]=item;});
+      });
+      if(results.every(function(r){return r.status==='rejected';})) throw new Error('تعذر تحميل system_settings وsettings؛ لم يتم اعتماد القيم المحلية كحالة سليمة.');
+      return {success:true,settings:Object.keys(map).map(function(k){return map[k];}),groups:[],partial:warnings.length>0,warnings:warnings};
     });
   }
   function saveSettingsRows(table, changes){
@@ -260,8 +269,9 @@
     return Promise.all([
       supabaseRequest('/rest/v1/case_form_sections?select=*&order=sort_order.asc'),
       supabaseRequest('/rest/v1/case_fields?select=*&order=sort_order.asc'),
-      supabaseRequest('/rest/v1/lookup_lists?select=*&order=sort_order.asc').catch(function(){ return []; })
+      supabaseRequest('/rest/v1/lookup_lists?select=*&order=sort_order.asc').then(function(rows){return {rows:rows||[],warning:''};}).catch(function(err){return {rows:[],warning:'lookup_lists: '+(err&&err.message||'تعذر التحميل')};})
     ]).then(function(parts){
+      var optionalLookup=parts[2]||{rows:[],warning:''};
       var legacySectionKeys = {basic_data:true,basic:true,contact:true,social_data:true,income_work:true,region_address:true,documents_images:true,legacy_compatibility:true};
       return {
         success:true,
@@ -281,7 +291,9 @@
             id:f.id,sectionId:f.section_id,key:f.field_key,label:f.label_ar || f.field_key,labelEn:f.label_en || '',type:f.field_type || 'text',sheetColumn:f.sheet_column || '',lookupListId:f.lookup_list_key || '',required:bool(f.required),active:bool(f.is_active),protected:protectedField,system:bool(f.is_system),legacy:legacy,computed:storageMode === 'computed' || storageMode === 'computed_fixed' || bool(options.computed),canonicalKey:canonicalKey,storageMode:storageMode,storageColumn:storageColumn,showAdd:options.showInAdd !== false,showEdit:options.showInEdit !== false,showView:options.showInView !== false,showPrint:options.showInPrint !== false,conditionalKey:String(conditional.fieldKey || ''),conditionalValue:String(conditional.value || ''),conditionalMatch:String(conditional.match || ''),sortOrder:f.sort_order || 0,notes:options.notes || '',options:options
           };
         }),
-        lookupLists:(parts[2] || []).map(function(l){ return {id:l.list_key || l.id, title:l.name_ar || l.list_key || l.id, code:l.list_key || l.id}; })
+        lookupLists:(optionalLookup.rows || []).map(function(l){ return {id:l.list_key || l.id, title:l.name_ar || l.list_key || l.id, code:l.list_key || l.id}; }),
+        partial:!!optionalLookup.warning,
+        warnings:optionalLookup.warning?[optionalLookup.warning]:[]
       };
     });
   }
@@ -412,17 +424,24 @@
     return restWrite('/rest/v1/lookup_options', 'POST', body).then(function(){ return {success:true, message:'تم إنشاء الاختيار'}; });
   }
   function loadOutputBundle(){
-    return Promise.all([
+    var mandatory=[
       supabaseRequest('/rest/v1/output_templates?select=*&order=sort_order.asc'),
-      supabaseRequest('/rest/v1/output_template_fields?select=*&order=sort_order.asc'),
-      supabaseRequest('/rest/v1/case_fields?select=id,field_key,label_ar&order=sort_order.asc').catch(function(){ return []; }),
-      supabaseRequest('/rest/v1/lookup_lists?select=id,list_key,name_ar&order=sort_order.asc').catch(function(){ return []; })
-    ]).then(function(parts){
+      supabaseRequest('/rest/v1/output_template_fields?select=*&order=sort_order.asc')
+    ];
+    var optional=[
+      {name:'case_fields',request:supabaseRequest('/rest/v1/case_fields?select=id,field_key,label_ar&order=sort_order.asc')},
+      {name:'lookup_lists',request:supabaseRequest('/rest/v1/lookup_lists?select=id,list_key,name_ar&order=sort_order.asc')}
+    ];
+    return Promise.all([Promise.all(mandatory),Promise.allSettled(optional.map(function(x){return x.request;}))]).then(function(all){
+      var parts=all[0],optionalResults=all[1],warnings=[];
+      function optionalRows(index){var result=optionalResults[index];if(result.status==='fulfilled')return result.value||[];warnings.push(optional[index].name+': '+(result.reason&&result.reason.message||'تعذر التحميل'));return [];}
+      var caseRows=optionalRows(0),lookupRows=optionalRows(1);
       return {success:true,
         templates:(parts[0] || []).map(function(t){ var cfg=t.config || {}; return {id:t.id, key:t.template_key || t.id, name:t.name_ar || t.name || t.template_name || 'قالب', outputType:cfg.outputType || t.template_type || 'export_table', paperSize:cfg.paperSize || 'A4', orientation:cfg.orientation || 'portrait', active:bool(t.is_active !== undefined ? t.is_active : !t.deleted_at), sortOrder:t.sort_order || 0, notes:cfg.notes || ''}; }),
         fields:(parts[1] || []).map(function(f){ return {id:f.id, templateId:f.template_id, key:f.field_key || f.id, label:f.label_ar || f.field_key || f.source_field, sourceKey:f.source_field || f.field_key || '', sourceType:(f.config || {}).sourceType || 'caseField', width:(f.config || {}).width || '', align:(f.config || {}).align || 'right', required:!!((f.config || {}).required), active:bool(f.is_active), sortOrder:f.sort_order || 0, notes:(f.config || {}).notes || ''}; }),
-        caseFields:(parts[2] || []).map(function(f){ return {id:f.id, key:f.field_key, label:f.label_ar || f.field_key}; }),
-        lookupLists:(parts[3] || []).map(function(l){ return {id:l.list_key || l.id, label:l.name_ar || l.list_key || l.id}; })
+        caseFields:caseRows.map(function(f){ return {id:f.id, key:f.field_key, label:f.label_ar || f.field_key}; }),
+        lookupLists:lookupRows.map(function(l){ return {id:l.list_key || l.id, label:l.name_ar || l.list_key || l.id}; }),
+        partial:warnings.length>0,warnings:warnings
       };
     });
   }
@@ -591,6 +610,7 @@
     if(state.loaded.identity || state.loaded.security) return Promise.resolve();
     return apps({action:'getSystemSettingsBundle'}, 90000).then(function(res){
       state.data.identity = {settings:asArray(res.settings).sort(byOrderName), groups:asArray(res.groups)};
+      state.loadWarnings.identity=state.loadWarnings.security=asArray(res.warnings);
       ensureSettingsSelection();
       state.loaded.identity = true;
       state.loaded.security = true;
@@ -834,17 +854,8 @@
     closeModal();
     state.entryUnlocked = false;
     logLocal('exit', 'خروج يدوي');
-    if(typeof window.openMainApp === 'function'){
-      window.openMainApp(false);
-      return true;
-    }
-    try{
-      var url = new URL('/index.html', window.location.origin);
-      url.searchParams.set('fromDeveloper', '1');
-      window.location.replace(url.href);
-    }catch(_){
-      window.location.replace('../index.html?fromDeveloper=1');
-    }
+    if(typeof window.SONA3_EXIT_DEVELOPER_CENTER === 'function') return window.SONA3_EXIT_DEVELOPER_CENTER();
+    window.location.replace('/');
     return true;
   }
 
@@ -965,6 +976,11 @@
   function empty(text){ return '<div class="soc2-empty">'+esc(text || 'لا توجد بيانات للعرض')+'</div>'; }
   function loading(text){ return '<div class="soc2-loader"><div></div><strong>'+esc(text || 'جاري التحميل...')+'</strong></div>'; }
   function errorBox(msg){ return '<div class="soc2-error"><b>تعذر التحميل</b><span>'+esc(msg || 'حدث خطأ غير معروف')+'</span></div>'; }
+  function partialWarning(sec){
+    var warnings=asArray(state.loadWarnings[sec]);
+    if(!warnings.length) return '';
+    return '<div class="soc2-warning soc2-partial-warning"><b>تحميل جزئي</b><span>'+warnings.map(esc).join(' — ')+'</span></div>';
+  }
 
   function renderActiveSection(forceLoad){
     cleanupLegacyLayers();
@@ -980,7 +996,7 @@
       });
       return;
     }
-    mount.innerHTML = renderSection(sec);
+    mount.innerHTML = partialWarning(sec) + renderSection(sec);
     syncNav();
     cleanupLegacyLayers();
   }
@@ -989,11 +1005,11 @@
     if(state.loading[sec]) return state.loading[sec];
     var p;
     if(DISABLED_SECTIONS[sec]) p = Promise.resolve();
-    else if(sec === 'caseForm') p = apps({action:'getCaseFormSchemaBundle', includeInactive:true}).then(function(res){ state.data.caseForm = normalizeCaseFormData(res); ensureCaseSelection(); });
-    else if(sec === 'lookups') p = apps({action:'getLookupBundle', includeInactive:true}).then(function(res){ state.data.lookups = {lists:asArray(res.lists).sort(byOrderName)}; ensureLookupSelection(); });
-    else if(sec === 'roles') p = apps({action:'getRolePermissionsBundle'}).then(function(res){ state.data.roles = {roles:asArray(res.roles).sort(function(a,b){return String(a.roleName||'').localeCompare(String(b.roleName||''),'ar');}), permissions:asArray(res.permissions)}; ensureRoleSelection(); });
-    else if(sec === 'identity' || sec === 'security') p = apps({action:'getSystemSettingsBundle'}).then(function(res){ state.data.identity = {settings:asArray(res.settings).sort(byOrderName), groups:asArray(res.groups)}; ensureSettingsSelection(); applySystemSettingsBridge(); });
-    else if(sec === 'outputs') p = apps({action:'getOutputTemplateBundle', includeInactive:true}).then(function(res){ state.data.outputs = {templates:asArray(res.templates).sort(byOrderName), fields:asArray(res.fields).sort(byOrderName), caseFields:asArray(res.caseFields), lookupLists:asArray(res.lookupLists)}; ensureOutputSelection(); });
+    else if(sec === 'caseForm') p = apps({action:'getCaseFormSchemaBundle', includeInactive:true}).then(function(res){ state.data.caseForm = normalizeCaseFormData(res); state.loadWarnings.caseForm=asArray(res.warnings); ensureCaseSelection(); });
+    else if(sec === 'lookups') p = apps({action:'getLookupBundle', includeInactive:true}).then(function(res){ state.data.lookups = {lists:asArray(res.lists).sort(byOrderName)}; state.loadWarnings.lookups=asArray(res.warnings); ensureLookupSelection(); });
+    else if(sec === 'roles') p = apps({action:'getRolePermissionsBundle'}).then(function(res){ state.data.roles = {roles:asArray(res.roles).sort(function(a,b){return String(a.roleName||'').localeCompare(String(b.roleName||''),'ar');}), permissions:asArray(res.permissions)}; state.loadWarnings.roles=asArray(res.warnings); ensureRoleSelection(); });
+    else if(sec === 'identity' || sec === 'security') p = apps({action:'getSystemSettingsBundle'}).then(function(res){ state.data.identity = {settings:asArray(res.settings).sort(byOrderName), groups:asArray(res.groups)}; state.loadWarnings.identity=state.loadWarnings.security=asArray(res.warnings); ensureSettingsSelection(); applySystemSettingsBridge(); });
+    else if(sec === 'outputs') p = apps({action:'getOutputTemplateBundle', includeInactive:true}).then(function(res){ state.data.outputs = {templates:asArray(res.templates).sort(byOrderName), fields:asArray(res.fields).sort(byOrderName), caseFields:asArray(res.caseFields), lookupLists:asArray(res.lookupLists)}; state.loadWarnings.outputs=asArray(res.warnings); ensureOutputSelection(); });
     else if(sec === 'health') p = runHealthChecks();
     else if(sec === 'adminTools') p = loadAdminTools();
     else p = Promise.resolve();
@@ -1167,7 +1183,7 @@
   function selectLookupOption(id){ state.selected.lookupOptionId=id; renderActiveSection(false); }
   function renderLookups(){
     ensureLookupSelection(); var lists=state.data.lookups.lists; var list=currentLookupList(); var opts=asArray(list && list.options).sort(byOrderName);
-    var actions=button('استكمال القوائم الافتراضية','success','SOC.seedLookupDefaults()')+button('تحديث','light','SOC.reload()')+button('إضافة اختيار','primary','SOC.openLookupOptionModal()');
+    var actions=button('تحديث','light','SOC.reload()')+button('إضافة اختيار','primary','SOC.openLookupOptionModal()');
     return '<div class="soc2-section">'+sectionHead('تهيئة القوائم','تهيئة القوائم','إدارة اختيارات الحقول داخل الاستمارة مع معاينة حقيقية للاختيارات المفعلة.',actions)+
       '<div class="soc2-builder-grid three lookup">'+
         '<aside class="soc2-panel"><div class="soc2-panel-head"><b>القوائم</b><span>'+lists.length+'</span></div><div class="soc2-list">'+(lists.length?lists.map(function(l){return '<button type="button" class="soc2-list-row '+(l.id===state.selected.lookupListId?'active':'')+'" onclick="SOC.selectLookupList(\''+esc(l.id)+'\')"><div><strong>'+esc(l.title||l.id)+'</strong><small>'+esc(l.category||l.field||'قائمة اختيار')+'</small></div>'+(l.active?badge('مفعلة','ok'):badge('معطلة','muted'))+'</button>';}).join(''):empty('لا توجد قوائم'))+'</div></aside>'+ 
@@ -1192,7 +1208,7 @@
   function selectRole(code){ state.selected.roleCode=code; renderActiveSection(false); }
   function splitPipe(v){ v=String(v||''); if(v.toUpperCase()==='ALL') return 'ALL'; var m={}; v.split(/[|,،;؛\n]+/).forEach(function(x){x=String(x||'').trim(); if(x)m[x]=true;}); return m; }
   function permState(role, key){ var deny=splitPipe(role.forceDenyPermissions), conf=splitPipe(role.configurablePermissions), def=splitPipe(role.defaultPermissions); if(deny!=='ALL' && deny[key]) return 'deny'; if(def==='ALL'||def[key]) return 'default'; if(conf==='ALL'||conf[key]) return 'config'; return 'deny'; }
-  function renderRoles(){ ensureRoleSelection(); var roles=state.data.roles.roles; var perms=state.data.roles.permissions; var role=currentRoleDef(); var groups={}; perms.forEach(function(p){ (groups[p.group]||(groups[p.group]=[])).push(p); }); var actions=button('استكمال الأدوار الافتراضية','success','SOC.seedRoleDefaults()')+button('تحديث','light','SOC.reload()')+button('تعديل الدور','primary','SOC.openRoleModal()');
+  function renderRoles(){ ensureRoleSelection(); var roles=state.data.roles.roles; var perms=state.data.roles.permissions; var role=currentRoleDef(); var groups={}; perms.forEach(function(p){ (groups[p.group]||(groups[p.group]=[])).push(p); }); var actions=button('تحديث','light','SOC.reload()')+button('تعديل الدور','primary','SOC.openRoleModal()');
     return '<div class="soc2-section">'+sectionHead('الأدوار والصلاحيات','تهيئة الأدوار والصلاحيات','إدارة سقف صلاحيات كل دور بثلاث حالات: ممنوع، اختياري، افتراضي.',actions)+
       '<div class="soc2-builder-grid roles">'+
         '<aside class="soc2-panel"><div class="soc2-panel-head"><b>الأدوار</b><span>'+roles.length+'</span></div><div class="soc2-list">'+(roles.length?roles.map(function(r){return '<button type="button" class="soc2-list-row '+(r.roleCode===state.selected.roleCode?'active':'')+'" onclick="SOC.selectRole(\''+esc(r.roleCode)+'\')"><div><strong>'+esc(r.roleName||r.roleCode)+'</strong><small>'+esc(r.scopeType||'global')+'</small></div>'+(r.active?badge('مفعل','ok'):badge('معطل','muted'))+'</button>';}).join(''):empty('لا توجد أدوار'))+'</div></aside>'+ 
@@ -1238,7 +1254,7 @@
   function renderIdentity(){
     ensureSettingsSelection();
     var active = state.selected.settingsGroup;
-    var actions = button('استعادة الافتراضي','success','SOC.seedSystemSettings()') + button('تحديث','light','SOC.reload()');
+    var actions = button('تحديث','light','SOC.reload()');
     return '<div class="soc2-section soc2-identity-section">'+
       sectionHead('', 'الهوية والنسخة والتصميم', 'إدارة هوية المنظومة ومعاينات التصميم بدون خلط إعدادات الحماية أو تشغيل الصيانة.', actions)+
       '<div class="soc2-builder-grid identity soc2-identity-grid"><aside class="soc2-panel"><div class="soc2-panel-head"><b>المجموعات</b></div><div class="soc2-list">'+
@@ -1435,7 +1451,7 @@
   function currentTemplateFields(){ return state.data.outputs.fields.filter(function(f){return f.templateId===state.selected.outputTemplateId;}).sort(byOrderName); }
   function selectTemplate(id){ state.selected.outputTemplateId=id; state.selected.outputFieldId=''; ensureOutputSelection(); renderActiveSection(false); }
   function selectOutputField(id){ state.selected.outputFieldId=id; renderActiveSection(false); }
-  function renderOutputs(){ ensureOutputSelection(); var d=state.data.outputs; var tpl=currentTemplate(); var fields=currentTemplateFields(); var actions=button('استكمال القوالب الافتراضية','success','SOC.seedOutputDefaults()')+button('تحديث','light','SOC.reload()')+button('إضافة قالب','primary','SOC.openOutputTemplateModal()')+button('إضافة بند','primary','SOC.openOutputFieldModal()');
+  function renderOutputs(){ ensureOutputSelection(); var d=state.data.outputs; var tpl=currentTemplate(); var fields=currentTemplateFields(); var actions=button('تحديث','light','SOC.reload()')+button('إضافة قالب','primary','SOC.openOutputTemplateModal()')+button('إضافة بند','primary','SOC.openOutputFieldModal()');
     return '<div class="soc2-section">'+sectionHead('قوالب الإخراج','قوالب التصدير والطباعة','إدارة قوالب الإخراج وبنودها بدون حذف نهائي، مع معاينة ترتيب البنود.',actions)+
       '<div class="soc2-builder-grid three outputs"><aside class="soc2-panel"><div class="soc2-panel-head"><b>القوالب</b><span>'+d.templates.length+'</span></div><div class="soc2-list">'+(d.templates.length?d.templates.map(function(t){return '<button type="button" class="soc2-list-row '+(t.id===state.selected.outputTemplateId?'active':'')+'" onclick="SOC.selectTemplate(\''+esc(t.id)+'\')"><div><strong>'+esc(t.name||t.id)+'</strong><small>'+esc(t.outputType)+' · '+esc(t.paperSize)+'</small></div>'+(t.active?badge('مفعل','ok'):badge('معطل','muted'))+'</button>';}).join(''):empty('لا توجد قوالب'))+'</div></aside>'+ 
       '<section class="soc2-panel"><div class="soc2-panel-head"><b>بنود القالب</b><span>'+fields.length+'</span></div><div class="soc2-list">'+(fields.length?fields.map(function(f){return '<article class="soc2-item '+(f.id===state.selected.outputFieldId?'active':'')+'" onclick="SOC.selectOutputField(\''+esc(f.id)+'\')"><div><strong>'+esc(f.label||f.id)+'</strong><small>'+esc(f.sourceType)+' · '+esc(f.sourceKey)+' · '+esc(f.width)+'</small></div><div class="soc2-row-actions" onclick="event.stopPropagation()">'+(f.active?badge('مفعل','ok'):badge('معطل','muted'))+button('تعديل','tiny','SOC.openOutputFieldModal(\''+esc(f.id)+'\')')+button(f.active?'تعطيل':'تفعيل','tiny '+(f.active?'danger':'success'),'SOC.toggleOutputField(\''+esc(f.id)+'\','+(!f.active)+')')+'</div></article>';}).join(''):empty('لا توجد بنود'))+'</div><div class="soc2-mini-actions">'+button('↑ ترتيب','light','SOC.moveOutputField(-1)')+button('↓ ترتيب','light','SOC.moveOutputField(1)')+'</div></section>'+ 
@@ -1456,34 +1472,49 @@
   function moveOutputTemplate(delta){ var t=state.data.outputs.templates; var id=state.selected.outputTemplateId || (t[0]&&t[0].id); var ordered=moveInList(t,id,delta); if(!ordered) return toast('لا يمكن تغيير الترتيب في هذا الاتجاه','warning'); return apps({action:'reorderOutputTemplates', order:ordered.map(function(x){return x.id;})}).then(function(res){toast(res.message||'تم حفظ ترتيب القوالب','success'); reload('outputs');}); }
 
   /* Health */
+  function tableHealthCheck(section,table,select){
+    return {name:section+' — '+table,run:function(){
+      return supabaseRequest('/rest/v1/'+table+'?select='+(select||'*')+'&limit=1').then(function(){return {status:'ok',message:'نجح اختبار القراءة من '+table+'.'};});
+    }};
+  }
+  function rpcSchemaHealthCheck(rpcName){
+    return {name:'الأدوار والصلاحيات — RPC '+rpcName,run:function(){
+      return supabaseRequest('/rest/v1/').then(function(schema){
+        var exists=!!(schema&&schema.paths&&(schema.paths['/rpc/'+rpcName]||schema.paths['/rpc/'+rpcName+'/']));
+        return exists?{status:'ok',message:'الـRPC ظاهر في مخطط PostgREST.'}:{status:'failed',message:'الـRPC غير ظاهر في مخطط PostgREST.'};
+      });
+    }};
+  }
   function runHealthChecks(){
     var checks = [
-      {name:'جلسة المالك', run:function(){ return isSuperAdmin()&&accessToken() ? Promise.resolve({status:'ok',message:'تم التحقق من الحساب والصلاحية من الخادم.'}) : Promise.resolve({status:'failed',message:'لا توجد جلسة مالك موثقة.'}); }},
-      {name:'تطابق الإصدار', run:function(){
-        var expected='v6.2.0';
-        var actual=String(CONFIG.appVersion||'');
-        return Promise.resolve(actual===expected?{status:'ok',message:'الإصدار التنفيذي متطابق: '+expected}:{status:'failed',message:'عدم تطابق الإصدار التنفيذي.'});
-      }},
-      {name:'المستخدمون — قراءة', run:function(){ return supabaseRequest('/rest/v1/profiles?select=id&limit=1').then(readCheck); }},
-      {name:'المناطق — قراءة', run:function(){ return supabaseRequest('/rest/v1/regions?select=id,name&limit=1').then(readCheck); }},
-      {name:'الحالات — قراءة', run:function(){ return supabaseRequest('/rest/v1/cases?select=id&limit=1').then(readCheck); }},
-      {name:'الإعدادات — قراءة', run:function(){ return supabaseRequest('/rest/v1/settings?select=setting_key&limit=1').then(readCheck); }},
-      {name:'الخدمات الطبية — قراءة', run:function(){ return supabaseRequest('/rest/v1/medical_requests?select=id&limit=1').then(readCheck); }},
-      {name:'تخزين الصور والروابط الموقعة', run:function(){ return Promise.resolve(CONFIG.r2WorkerUrl?{status:'unknown',message:'الرابط مضبوط، لكن الرفع والتنزيل الفعلي لم يُختبرا في هذا الفحص الآمن.'}:{status:'warning',message:'رابط خدمة الصور غير مضبوط.'}); }},
-      {name:'مصفوفة RLS حسب الأدوار', run:function(){ return Promise.resolve({status:'unknown',message:'تحتاج بيئة Staging واختبارات مستخدمين حقيقية.'}); }},
-      {name:'الكتابة الذرية والتراجع', run:function(){ return Promise.resolve({status:'unknown',message:'لم تُنفذ كتابة اختبارية على بيانات الإنتاج.'}); }}
+      {name:'جلسة المالك',run:function(){return Promise.resolve(isSuperAdmin()&&accessToken()?{status:'ok',message:'تم التحقق من الحساب والصلاحية من الخادم.'}:{status:'failed',message:'لا توجد جلسة مالك موثقة.'});}},
+      {name:'تطابق الإصدار',run:function(){var expected='v6.2.0',actual=String(CONFIG.appVersion||'');return Promise.resolve(actual===expected?{status:'ok',message:'الإصدار التنفيذي متطابق: '+expected}:{status:'failed',message:'الإصدار الفعلي '+actual+' لا يطابق '+expected+'.'});}},
+      tableHealthCheck('تهيئة استمارة الحالة','case_form_sections','id,section_key'),
+      tableHealthCheck('تهيئة استمارة الحالة','case_fields','id,field_key'),
+      tableHealthCheck('تهيئة القوائم','lookup_lists','id,list_key'),
+      tableHealthCheck('تهيئة القوائم','lookup_options','id,list_key'),
+      tableHealthCheck('الأدوار والصلاحيات','roles','role_code'),
+      tableHealthCheck('الأدوار والصلاحيات','permissions','permission_key'),
+      tableHealthCheck('الأدوار والصلاحيات','role_permissions','role_code,permission_key'),
+      rpcSchemaHealthCheck('save_role_definition_v607'),
+      tableHealthCheck('الهوية والتصميم','system_settings','setting_key'),
+      tableHealthCheck('الهوية والتصميم','settings','setting_key'),
+      tableHealthCheck('قوالب التصدير والطباعة','output_templates','id,template_key'),
+      tableHealthCheck('قوالب التصدير والطباعة','output_template_fields','id,template_id'),
+      tableHealthCheck('إدارة الفحص','audit_logs','id,created_at'),
+      tableHealthCheck('النظام التشغيلي','profiles','id'),
+      tableHealthCheck('النظام التشغيلي','regions','id,name'),
+      tableHealthCheck('النظام التشغيلي','cases','id'),
+      tableHealthCheck('النظام التشغيلي','medical_requests','id'),
+      {name:'تخزين الصور والروابط الموقعة',run:function(){return Promise.resolve(CONFIG.r2WorkerUrl?{status:'unknown',message:'الخدمة مضبوطة؛ اختبار الرفع والتنزيل الفعلي موجود ضمن اختبار Staging فقط.'}:{status:'warning',message:'رابط خدمة الصور غير مضبوط.'});}},
+      {name:'مصفوفة RLS حسب الأدوار',run:function(){return Promise.resolve({status:'unknown',message:'تحتاج بيئة Staging: شغّل npm run test:staging بعد ضبط الحسابات.'});}},
+      {name:'الكتابة والتعديل والتراجع',run:function(){return Promise.resolve({status:'unknown',message:'تحتاج بيئة Staging غير إنتاجية: شغّل npm run test:staging.'});}}
     ];
-    var promises = checks.map(function(check){
-      return check.run().then(function(result){
-        result=result||{};
-        return {name:check.name,status:result.status||'ok',message:result.message||'تم الاختبار بنجاح.'};
-      }).catch(function(err){
-        return {name:check.name,status:'failed',message:err&&err.message||'تعذر تنفيذ الفحص.'};
-      });
+    return Promise.all(checks.map(function(check){return Promise.resolve().then(check.run).then(function(result){result=result||{};return {name:check.name,status:result.status||'ok',message:result.message||'تم الاختبار بنجاح.'};}).catch(function(err){return {name:check.name,status:'failed',message:err&&err.message||'تعذر تنفيذ الفحص.'};});})).then(function(rows){
+      state.data.health={checks:rows,generatedAt:new Date().toLocaleString('ar-EG')};
+      return state.data.health;
     });
-    return Promise.all(promises).then(function(rows){ state.data.health = {checks:rows, generatedAt:new Date().toLocaleString('ar-EG')}; });
   }
-  function readCheck(){ return {status:'ok',message:'نجح اختبار القراءة بصلاحية المالك الحالية.'}; }
   function healthLabel(status){
     return {ok:'سليم',warning:'تحذير',unknown:'غير مُختبر',blocked:'محجوب',failed:'خطأ',error:'خطأ'}[status]||'غير معروف';
   }
@@ -1493,14 +1524,14 @@
   function loadAdminTools(){ return apps({action:'getSystemChangeLog',limit:60}).then(function(res){ state.data.adminTools.logs = asArray(res.logs); state.data.adminTools.loadError=''; }).catch(function(error){ state.data.adminTools.logs=[]; state.data.adminTools.loadError=error&&error.message||'تعذر تحميل السجل.'; }); }
   function renderAdminTools(){ var d=state.data.adminTools; var actions=button('تحديث السجل','light','SOC.reload()'); return '<div class="soc2-section">'+sectionHead('الفحص ونسخة الإعدادات','إدارة الفحص ونسخة الإعدادات','فحص قراءة آمن وتصدير نسخة تهيئة واضحة لا تشمل بيانات الحالات أو الصور.',actions)+
     '<div class="soc2-tools-grid">'+
-      toolCard('تقرير جاهزية آمن','يعرض نتائج فحوصات القراءة ويحدد بوضوح الاختبارات التي تحتاج Staging.','SOC.runFinalAudit()','تشغيل التقرير')+
+      toolCard('إعادة فحص النظام','يعيد تشغيل نفس فحوصات قسم فحص النظام ويعرض ملخصًا محدثًا.','SOC.runFinalAudit()','إعادة الفحص')+
       toolCard('تصدير تهيئة النظام','تنزيل JSON لإعدادات المركز والقوائم والقوالب فقط، بدون الحالات أو الصور.','SOC.exportConfigBackup()','تصدير الإعدادات')+
     '</div>'+
     '<section class="soc2-panel"><div class="soc2-panel-head"><b>آخر الإجراءات</b><span>'+d.logs.length+'</span></div>'+(d.loadError?'<div class="soc2-warning">'+esc(d.loadError)+'</div>':'')+'<div class="soc2-log-list">'+(d.logs.length?d.logs.map(function(x){return '<div><b>'+esc(x.Action||x.action||x.changeAction||'إجراء')+'</b><span>'+esc(x.Timestamp||x.timestamp||x.CreatedAt||'')+' · '+esc(x.Details||x.details||x.Status||'')+'</span></div>';}).join(''):empty(d.loadError?'تعذر تحميل السجل':'لا يوجد سجل بعد'))+'</div></section>'+ 
     '</div>'; }
   function setupAdminToolsSchema(){ return apps({action:'setupAdminToolsSchema'}, 120000).then(function(res){ toast(res.message || 'تم تجهيز أدوات الإدارة', 'success'); reload('adminTools'); }).catch(function(err){ toast(err.message, 'error'); }); }
   function toolCard(title,desc,onclick,label){return '<article class="soc2-tool-card"><h4>'+esc(title)+'</h4><p>'+esc(desc)+'</p><button type="button" class="soc2-btn primary" onclick="'+onclick+'">'+esc(label)+'</button></article>';}
-  function runFinalAudit(){ return apps({action:'getSystemFinalAuditBundle'},120000).then(function(res){ state.data.adminTools.audit=res; openModal('نتيجة الفحص النهائي', renderAuditResult(res), [{label:'إغلاق',cls:'primary',action:closeModal}]); }); }
+  function runFinalAudit(){ return apps({action:'getSystemFinalAuditBundle'},120000).then(function(res){ state.data.adminTools.audit=res; openModal('نتيجة إعادة فحص النظام', renderAuditResult(res), [{label:'إغلاق',cls:'primary',action:closeModal}]); }); }
   function renderAuditResult(res){ var sum=res.summary||{}; return '<div class="soc2-audit"><div>'+badge('سليم: '+(sum.ok||0),'ok')+badge('تحذيرات: '+(sum.warnings||0),'warn')+badge('غير مُختبر: '+(sum.unknown||0),'muted')+badge('أخطاء: '+(sum.errors||0),'danger')+'</div><div class="soc2-health-grid">'+asArray(res.checks).map(function(x){return '<article class="soc2-health-card '+esc(x.status||'unknown')+'"><b>'+esc(x.name)+'</b><span>'+esc(healthLabel(x.status))+'</span><p>'+esc(x.message||'')+'</p></article>';}).join('')+'</div></div>'; }
   function createDriveBackup(){ toast('النسخ الكامل إلى Google Drive غير مفعّل: يلزم موصل خادم موثّق أولًا. استخدم تصدير تهيئة النظام المتاح.', 'warning'); return false; }
   function exportConfigBackup(){ return apps({action:'exportSystemConfigBackup'},120000).then(function(res){ var blob=new Blob([JSON.stringify(res.backup||{},null,2)],{type:'application/json;charset=utf-8'}); var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=res.fileName||('Azkar_Config_Backup_'+Date.now()+'.json'); document.body.appendChild(a); a.click(); setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500); toast('تم تجهيز ملف التصدير','success'); }); }
@@ -1563,12 +1594,10 @@
     selectLookupList: selectLookupList,
     selectLookupOption: selectLookupOption,
     setupLookupSchema: setupLookupSchema,
-    seedLookupDefaults: seedLookupDefaults,
     openLookupOptionModal: openLookupOptionModal,
     toggleLookupOption: toggleLookupOption,
     moveLookupOption: moveLookupOption,
     selectRole: selectRole,
-    seedRoleDefaults: seedRoleDefaults,
     openRoleModal: openRoleModal,
     toggleRole: toggleRole,
     selectSettingsGroup: selectSettingsGroup,
@@ -1578,7 +1607,6 @@
     saveLoginScreenSettings: saveLoginScreenSettings,
     saveOtherIdentitySettings: saveOtherIdentitySettings,
     setupSystemSettingsSchema: setupSystemSettingsSchema,
-    seedSystemSettings: seedSystemSettings,
     openSettingModal: openSettingModal,
     openMaintenanceModal: openMaintenanceModal,
     openDeveloperPasswordModal: openDeveloperPasswordModal,
@@ -1588,7 +1616,6 @@
     selectTemplate: selectTemplate,
     selectOutputField: selectOutputField,
     setupOutputSchema: setupOutputSchema,
-    seedOutputDefaults: seedOutputDefaults,
     openOutputTemplateModal: openOutputTemplateModal,
     openOutputFieldModal: openOutputFieldModal,
     toggleOutputTemplate: toggleOutputTemplate,

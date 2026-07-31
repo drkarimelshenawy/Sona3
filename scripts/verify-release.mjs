@@ -188,6 +188,23 @@ if (/نسخة احتياطية كاملة|استرجاع إعدادات/.test(ad
   fail("Developer center still renders unsupported backup/restore controls");
 }
 
+if (/index\.html\?fromDeveloper|fromDeveloperBack/.test(developerBootstrap + developerCore + runtimeOwner)) {
+  fail("Developer exit/entry still uses the failing explicit index.html return route");
+}
+if (!developerBootstrap.includes("history.back()") || !developerBootstrap.includes("window.location.replace('/')")) {
+  fail("Developer exit does not use history return with root fallback");
+}
+for (const label of ["استكمال القوائم الافتراضية","استكمال الأدوار الافتراضية","استعادة الافتراضي","استكمال القوالب الافتراضية"]) {
+  const renderOnly = developerCore.match(/function render(?:Lookups|Roles|Identity|Outputs)\([\s\S]*?\n  function /g)?.join("\n") || "";
+  if (renderOnly.includes(label)) fail(`Developer center still renders unsupported control: ${label}`);
+}
+for (const dependency of ["case_form_sections","case_fields","lookup_lists","lookup_options","roles","permissions","role_permissions","system_settings","settings","output_templates","output_template_fields","audit_logs","save_role_definition_v607"]) {
+  if (!developerCore.includes(dependency)) fail(`Developer health coverage misses ${dependency}`);
+}
+if (!fs.existsSync(path.join(root,"tests/developer-center-e2e.mjs")) || !fs.existsSync(path.join(root,"tests/staging-rls.mjs"))) {
+  fail("Developer browser/Staging tests are missing");
+}
+
 const serviceWorker = read("service-worker.js");
 const shellMatch = serviceWorker.match(/const CRITICAL_APP_SHELL = \[([\s\S]*?)\];/);
 if (!shellMatch) {
@@ -198,6 +215,16 @@ if (!shellMatch) {
     if (!shell.has(ref.replace(/^\//, ""))) fail(`Service worker shell misses active asset ${ref}`);
   }
 }
+
+
+if (mainHtml.includes('id="sona3AppSplash"') || mainHtml.includes('splash-logo-v619') || mainHtml.includes('splash-bg-v619')) {
+  fail("Custom in-app splash is still present");
+}
+const manifest = JSON.parse(read("manifest.json"));
+if (manifest.start_url !== "/" || manifest.id !== "/") fail("PWA start URL/id must use root");
+if (shellMatch && /splash-(?:bg|logo)-v619/.test(shellMatch[1])) fail("Service worker still precaches custom splash assets");
+const releaseCss = read("css/release/sona3-v619-release.css");
+if (!releaseCss.includes("#sidePanel .sidebar-dark-toggle{left:54px!important}")) fail("Sidebar dark-mode/close-button spacing fix is missing");
 
 const bundleManifest = JSON.parse(read("scripts/runtime-bundle-sources.json"));
 const expectedCssBundle = bundleManifest.css.map((relative) =>

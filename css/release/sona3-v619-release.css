@@ -596,3 +596,13 @@ body.dark-mode .sona3-search-tabs,body.dark-mode .sona3-results-controls,body.da
 body.dark-mode .sona3-search-tabs button.is-active,body.dark-mode .case-details-dialog>header,body.dark-mode .case-details-dialog>footer,body.dark-mode .dr-details-footer,body.dark-mode .v620-user-actions-popover{background:#0f172a;border-color:#334155;color:#f8fafc}
 body.dark-mode .case-details-dialog>header h2,body.dark-mode .v620-user-identity strong{color:#f8fafc}
 body.dark-mode .v620-user-card dd{color:#d1d5db}
+
+
+/* V620 corrective — non-overlapping sidebar header controls on mobile/tablet. */
+#sidePanel .side-close,
+#sidePanel .sidebar-dark-toggle{
+  width:36px!important;min-width:36px!important;max-width:36px!important;
+  height:36px!important;min-height:36px!important;max-height:36px!important;
+}
+#sidePanel .side-close{left:10px!important}
+#sidePanel .sidebar-dark-toggle{left:54px!important}

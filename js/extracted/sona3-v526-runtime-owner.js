@@ -396,13 +396,17 @@
     if(!isSuper(user)){ showPermissionDenied("وضع المطور متاح لحساب super_admin فقط"); return; }
     try{
       var state = Object.assign({}, history.state || {});
+      if(!state.tab && window.SONA3_NAVIGATION_MANAGER && window.SONA3_NAVIGATION_MANAGER.parseLocation){
+        state = Object.assign(state, window.SONA3_NAVIGATION_MANAGER.parseLocation() || {});
+      }
       sessionStorage.setItem("sona3.developer.return", JSON.stringify({
+        pending:true,
         state:state,
         path:location.pathname + location.search,
         scrollY:window.scrollY || 0,
         savedAt:Date.now()
       }));
-      history.replaceState(Object.assign({},state,{sona3:true,developerReturn:true}),"","/index.html?fromDeveloperBack=1");
+      history.replaceState(Object.assign({},state,{sona3:true,developerReturn:true}),"","/");
     }catch(_){}
     window.location.assign("/developer-center/index.html?fromMain=1");
   }

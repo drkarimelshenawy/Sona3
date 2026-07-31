@@ -1,6 +1,6 @@
 /* Sona3 V6.2.0 — atomic app shell, version owner and developer-center isolation. */
 const SONA3_APP_VERSION = "v6.2.0";
-const SONA3_SW_VERSION = "sona3-v620-20260731-review-batch";
+const SONA3_SW_VERSION = "sona3-v620-20260731-corrective-e01-e05";
 // Release lineage: sona3-v620-20260730-remediation2
 const SONA3_STATIC_CACHE = `${SONA3_SW_VERSION}-static`;
 const CACHE_READY_PATH = "__sona3_v620_release_ready__";
@@ -9,7 +9,7 @@ const CACHE_READY_PATH = "__sona3_v620_release_ready__";
 // عليها index.html لتشغيل واجهة سليمة، وليس مجرد HTML منفردًا.
 const CRITICAL_APP_SHELL = [
   "/", "/index.html", "/manifest.json", "/config/app-config.js",
-  "/assets/branding/splash-bg-v619.jpg", "/assets/branding/splash-logo-v619.png", "/assets/branding/image-unavailable.svg",
+  "/assets/branding/image-unavailable.svg",
   "/assets/icons/icon-192.png", "/assets/icons/icon-512.png", "/assets/icons/icon-maskable-192.png", "/assets/icons/icon-maskable-512.png",
   "/assets/icons/favicon-16.png", "/assets/icons/favicon-32.png", "/assets/icons/apple-touch-icon.png",
   "/css/core/sona3-early-safety-v620.css", "/dist/sona3-v620-runtime.css",
@@ -207,10 +207,12 @@ self.addEventListener("activate", event => {
         .map(key => caches.delete(key))
     );
 
-    // Remove the obsolete fixed splash asset from the active cache as well.
-    // The only in-app opening visual is the two-second animated v619 layer.
+    // Remove all obsolete custom splash assets. Startup now uses only the
+    // platform-generated PWA launch screen followed directly by the app.
     const activeCache = await caches.open(SONA3_STATIC_CACHE);
-    await activeCache.delete(scopedUrl("assets/branding/splash-v617.png"), {ignoreSearch:true}).catch(() => {});
+    for(const asset of ["assets/branding/splash-v617.png","assets/branding/splash-bg-v619.jpg","assets/branding/splash-logo-v619.png"]){
+      await activeCache.delete(scopedUrl(asset), {ignoreSearch:true}).catch(() => {});
+    }
 
     if(self.registration.navigationPreload){
       await self.registration.navigationPreload.enable().catch(() => {});

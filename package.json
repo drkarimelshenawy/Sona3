@@ -4,6 +4,9 @@
   "version": "6.2.0",
   "scripts": {
     "build": "node scripts/build-runtime-bundles.mjs",
-    "test": "node scripts/verify-release.mjs"
+    "test": "node scripts/verify-release.mjs",
+    "test:browser": "node tests/developer-center-e2e.mjs",
+    "test:staging": "node tests/staging-rls.mjs",
+    "test:all": "npm run build && npm test && npm run test:browser"
   }
 }

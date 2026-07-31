@@ -92,8 +92,24 @@ async function enterDeveloperCenter(){
 }
 async function login(){return enterDeveloperCenter();}
 function clearSocSession(){currentUser=null;window.currentUser=null;window.__SONA3_DEV_OWNER_VERIFIED__=false;window.__SONA3_DEV_CONTEXT__=null;clearLegacyBypass();}
-function logout(){clearSocSession();openMainApp(false);}
-function doExitSystemAdminMode(){clearSocSession();openMainApp(false);return true;}
+function hasMainAppReturnMarker(){
+  try{var saved=safeParse(sessionStorage.getItem('sona3.developer.return'));return !!(saved&&saved.pending);}catch(_){return false;}
+}
+function returnToMainApp(){
+  clearSocSession();
+  var completed=false;
+  function fallback(){if(completed)return;completed=true;window.location.replace('/');}
+  if(hasMainAppReturnMarker() && window.history && window.history.length>1){
+    window.addEventListener('pagehide',function(){completed=true;},{once:true});
+    setTimeout(fallback,900);
+    try{window.history.back();return true;}catch(_){}
+  }
+  fallback();
+  return true;
+}
+window.SONA3_EXIT_DEVELOPER_CENTER=returnToMainApp;
+function logout(){return returnToMainApp();}
+function doExitSystemAdminMode(){return returnToMainApp();}
 function exitSystemAdminMode(){showSocConfirm('الخروج من وضع المطور','هل تريد الخروج من وضع المطور والعودة للمنظومة؟',doExitSystemAdminMode);return false;}
 function confirmDeveloperLogout(){return exitSystemAdminMode();}
 function showSocConfirm(title,message,onConfirm){
@@ -106,8 +122,8 @@ function showSocConfirm(title,message,onConfirm){
 }
 function activateTab(id){document.querySelectorAll('.tab-content').forEach(function(el){el.classList.remove('active');});var el=$(id);if(el)el.classList.add('active');}
 function closeSidebar(){}
-function mainAppUrl(){var url;try{url=new URL('/index.html',window.location.origin);}catch(_){url=new URL('../index.html',window.location.href);}url.searchParams.set('fromDeveloper','1');return url.href;}
-function openMainApp(newTab){var url=mainAppUrl();if(newTab===false)window.location.replace(url);else window.open(url,'_blank','noopener');}
+function mainAppUrl(){return new URL('/',window.location.origin).href;}
+function openMainApp(newTab){if(newTab===false)return returnToMainApp();window.open(mainAppUrl(),'_blank','noopener');return true;}
 
 window.addEventListener('DOMContentLoaded',function(){
   clearLegacyBypass();

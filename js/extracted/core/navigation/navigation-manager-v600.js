@@ -35,14 +35,21 @@
   }
   function cleanPath(path){ path=String(path||"/").replace(/\/{2,}/g,"/"); if(path.length>1&&path.endsWith("/"))path=path.slice(0,-1); return path||"/"; }
   function developerReturnState(){
-    var params = new URLSearchParams(window.location.search || "");
-    if(!params.has("fromDeveloper") && !params.has("fromDeveloperBack")) return null;
     try{
       var saved = JSON.parse(sessionStorage.getItem("sona3.developer.return") || "null");
+      var rootPath=cleanPath(window.location.pathname)==="/";
       var state = saved && saved.state || null;
-      if(state && state.tab) return Object.assign({},state,{__developerReturn:true,__returnScrollY:Number(saved.scrollY)||0});
+      if(saved && saved.pending && rootPath){
+        return Object.assign({},state&&state.tab?state:{tab:"home"},{__developerReturn:true,__returnScrollY:Number(saved.scrollY)||0});
+      }
     }catch(_){}
-    return {tab:"home",__developerReturn:true,__returnScrollY:0};
+    return null;
+  }
+  function consumeDeveloperReturn(){
+    try{
+      var saved=JSON.parse(sessionStorage.getItem("sona3.developer.return")||"null");
+      if(saved){saved.pending=false;saved.restoredAt=Date.now();sessionStorage.setItem("sona3.developer.return",JSON.stringify(saved));}
+    }catch(_){}
   }
   function parseLocation(){
     var returnState=developerReturnState();
@@ -118,6 +125,7 @@
       if(sameMedicalFormRoute(parsed)){remember(parsed.tab,parsed);return true;}
       var restored=navigate(parsed.tab,Object.assign({fromHistory:true},parsed));
       if(parsed.__developerReturn){
+        consumeDeveloperReturn();
         setTimeout(function(){window.scrollTo({top:Number(parsed.__returnScrollY)||0,left:0,behavior:"auto"});},0);
       }
       return restored;
