@@ -68,15 +68,26 @@ function closeSona3ImageHistoryThen(layer, callback){
     catch(_){ done(); }
 }
 
+function markSona3ImageHistoryPopstateHandled(){
+    window.__SONA3_IMAGE_HISTORY_POPSTATE__ = true;
+    setTimeout(function(){
+        if(window.__SONA3_IMAGE_HISTORY_POPSTATE__ === true){
+            window.__SONA3_IMAGE_HISTORY_POPSTATE__ = false;
+        }
+    }, 0);
+}
+
 window.addEventListener("popstate", function(){
     sona3PendingImageHistoryClose = "";
     const editor = document.getElementById("cropModal");
     if(editor && editor.style.display !== "none" && editor.getAttribute("aria-hidden") !== "true" && currentSona3ImageHistoryLayer() !== "image-editor"){
+        markSona3ImageHistoryPopstateHandled();
         cancelCropImage(true);
         return;
     }
     const lightbox = document.getElementById("imgLightbox");
     if(lightbox && lightbox.classList.contains("open") && currentSona3ImageHistoryLayer() !== "image-lightbox"){
+        markSona3ImageHistoryPopstateHandled();
         closeLightbox(true);
     }
 });

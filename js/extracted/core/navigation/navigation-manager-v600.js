@@ -136,6 +136,10 @@
   }
   function readRemembered(){try{return JSON.parse(localStorage.getItem(storageKey())||"null");}catch(_){return null;}}
   function onPopState(event){
+    // The image editor/viewer owns this history step. Re-activating the current
+    // application tab here would destroy an in-progress form (notably detailed
+    // research creation) when the image is approved or closed.
+    if(window.__SONA3_IMAGE_HISTORY_POPSTATE__ === true) return;
     if(!user()){setLoginRoute();return;}
     var state=event.state&&event.state.sona3?event.state:parseLocation(),tab=state.tab||"home";
     if(!allowed(tab,state)){navigate(firstAllowed(),{replace:true});return;}

@@ -1734,15 +1734,26 @@ function closeSona3ImageHistoryThen(layer, callback){
     catch(_){ done(); }
 }
 
+function markSona3ImageHistoryPopstateHandled(){
+    window.__SONA3_IMAGE_HISTORY_POPSTATE__ = true;
+    setTimeout(function(){
+        if(window.__SONA3_IMAGE_HISTORY_POPSTATE__ === true){
+            window.__SONA3_IMAGE_HISTORY_POPSTATE__ = false;
+        }
+    }, 0);
+}
+
 window.addEventListener("popstate", function(){
     sona3PendingImageHistoryClose = "";
     const editor = document.getElementById("cropModal");
     if(editor && editor.style.display !== "none" && editor.getAttribute("aria-hidden") !== "true" && currentSona3ImageHistoryLayer() !== "image-editor"){
+        markSona3ImageHistoryPopstateHandled();
         cancelCropImage(true);
         return;
     }
     const lightbox = document.getElementById("imgLightbox");
     if(lightbox && lightbox.classList.contains("open") && currentSona3ImageHistoryLayer() !== "image-lightbox"){
+        markSona3ImageHistoryPopstateHandled();
         closeLightbox(true);
     }
 });
@@ -10235,7 +10246,7 @@ async function deleteNotificationFromCenter(notificationId){
   var activeDetailsId = "";
   var activeDetailsSnapshot = null;
 
-  var EDUCATION = ["أمي","يقرأ ويكتب","ابتدائي","إعدادي","ثانوي","جامعي","أخرى"];
+  var EDUCATION = ["أمي","يقرأ ويكتب","ابتدائي","إعدادي","دبلوم","جامعي","أخرى"];
   var MARITAL = ["أعزب","متزوج","مطلق","أرمل","منفصل"];
   var ASSETS = ["أرض","محل","مواشي","أخرى"];
   var UTILITIES = ["كهرباء","مياه","صرف صحي"];
@@ -10307,6 +10318,7 @@ async function deleteNotificationFromCenter(notificationId){
   }
 
   function normalizePhone(value){ return String(value || "").replace(/[^\d+]/g, ""); }
+  function normalizeEducation(value){ return String(value || "") === "ثانوي" ? "دبلوم" : String(value || ""); }
   function calculateAgeFromNationalId(value){
     var n = String(value || "").replace(/\D+/g, "");
     if(!n) return {age:null, valid:true, message:""};
@@ -10853,7 +10865,7 @@ async function deleteNotificationFromCenter(notificationId){
         '<label class="dr-field"><span>الموبايل</span><input id="drPhone" inputmode="tel" value="'+esc(row.phone || "")+'"></label>'+
         '<label class="dr-field"><span>المنطقة *</span><select id="drRegion">'+regionOptions(regionNameOf(row))+'</select></label>'+
         '<label class="dr-field"><span>القرية / العنوان</span><input id="drAddress" value="'+esc(row.village_address || "")+'"></label>'+
-        '<label class="dr-field"><span>التعليم</span><select id="drEducation"><option value="">اختر</option>'+optionList(EDUCATION, row.education)+'</select></label>'+
+        '<label class="dr-field"><span>التعليم</span><select id="drEducation"><option value="">اختر</option>'+optionList(EDUCATION, normalizeEducation(row.education))+'</select></label>'+
         '<div class="dr-full dr-warning" id="drNationalWarning"></div>'+
       '</div>')+
       section("صور البطاقة الشخصية", '<div class="dr-image-grid">'+researchImageUploaderHtml("front","وجه البطاقة")+researchImageUploaderHtml("back","ظهر البطاقة")+'</div><div class="dr-image-note">الصور اختيارية. عند نقص صورة الوجه أو الظهر سيظهر تنبيه يسمح بالرجوع أو متابعة الحفظ، وكل صورة مختارة تمر على محرر القص والتدوير والتحسين.</div><div id="drResearchImageStatus" class="dr-image-status"></div>')+
@@ -11192,7 +11204,7 @@ async function deleteNotificationFromCenter(notificationId){
       viewItem("الموبايل", row.phone)+
       viewItem("المنطقة", regionNameOf(row))+
       viewItem("القرية / العنوان", row.village_address)+
-      viewItem("التعليم", row.education);
+      viewItem("التعليم", normalizeEducation(row.education));
     var social =
       viewItem("الحالة الاجتماعية", row.marital_status)+
       viewItem("اسم الزوج / الزوجة", row.spouse_name)+
@@ -11471,7 +11483,7 @@ async function deleteNotificationFromCenter(notificationId){
       printSection("1. البيانات الأساسية", '<div class="dr-print-grid">'+
         printField("الاسم", row.beneficiary_name)+printField("الرقم القومي", row.national_id)+printField("السن", row.calculated_age)+
         printField("الموبايل", row.phone)+printField("المنطقة", regionNameOf(row))+printField("القرية / العنوان", row.village_address)+
-        '<div class="dr-print-field"><span class="dr-print-label">التعليم: </span>'+printChecks(EDUCATION, row.education ? [row.education] : [])+'</div></div>')+
+        '<div class="dr-print-field"><span class="dr-print-label">التعليم: </span>'+printChecks(EDUCATION, row.education ? [normalizeEducation(row.education)] : [])+'</div></div>')+
       printSection("2. الحالة الاجتماعية", '<div class="dr-print-grid">'+
         '<div class="dr-print-field"><span class="dr-print-label">الحالة: </span>'+printChecks(MARITAL, row.marital_status ? [row.marital_status] : [])+'</div>'+
         printField("اسم الزوج / الزوجة", row.spouse_name)+printField("عدد الأبناء", row.children_count)+'</div>'+
@@ -20824,6 +20836,10 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
   }
   function readRemembered(){try{return JSON.parse(localStorage.getItem(storageKey())||"null");}catch(_){return null;}}
   function onPopState(event){
+    // The image editor/viewer owns this history step. Re-activating the current
+    // application tab here would destroy an in-progress form (notably detailed
+    // research creation) when the image is approved or closed.
+    if(window.__SONA3_IMAGE_HISTORY_POPSTATE__ === true) return;
     if(!user()){setLoginRoute();return;}
     var state=event.state&&event.state.sona3?event.state:parseLocation(),tab=state.tab||"home";
     if(!allowed(tab,state)){navigate(firstAllowed(),{replace:true});return;}
