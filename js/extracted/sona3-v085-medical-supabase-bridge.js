@@ -15,6 +15,10 @@
   const MIGRATION_KEY = "sona3.medicalServices.v085.migrated";
   const STRICT_SUPABASE_ONLY = CONFIG.strictSupabaseOnly !== false && CONFIG.enableMedicalLocalFallback !== true;
   const MEDICAL_UNAVAILABLE_MESSAGE = "الخدمات الطبية غير مفعلة حاليًا. يجب تجهيز جداول الخدمات الطبية في التخزين الرئيسي قبل الحفظ أو التعديل.";
+  const REQUEST_TIMEOUT_MS = 20000;
+  const R2_UPLOAD_TIMEOUT_MS = 30000;
+  const BACKGROUND_REFRESH_TIMEOUT_MS = 12000;
+  const OPTIONAL_FINANCIAL_COLUMNS = ["expected_cost", "requested_amount", "approved_amount", "paid_amount"];
 
   let remoteReady = null;
   let remoteItems = [];
@@ -59,17 +63,77 @@
     if(prefer) out.Prefer = prefer;
     return out;
   }
+  function timeoutError(message){
+    const error = new Error(message || "انتهت مهلة الاتصال بالنظام. تحقق من الشبكة ثم أعد المحاولة.");
+    error.code = "SONA3_TIMEOUT";
+    return error;
+  }
+  function withDeadline(promise, timeoutMs, message){
+    let timer = null;
+    return Promise.race([
+      Promise.resolve(promise),
+      new Promise(function(_, reject){
+        timer = setTimeout(function(){reject(timeoutError(message));}, Math.max(1000, Number(timeoutMs) || REQUEST_TIMEOUT_MS));
+      })
+    ]).finally(function(){if(timer) clearTimeout(timer);});
+  }
+  async function fetchWithTimeout(url, options, timeoutMs, message){
+    const requestOptions = Object.assign({}, options || {});
+    const externalSignal = requestOptions.signal;
+    if(typeof AbortController !== "function"){
+      return withDeadline(fetch(url, requestOptions), timeoutMs, message);
+    }
+    const controller = new AbortController();
+    let externalAbort = null;
+    if(externalSignal){
+      if(externalSignal.aborted) controller.abort();
+      else{
+        externalAbort = function(){controller.abort();};
+        externalSignal.addEventListener("abort", externalAbort, {once:true});
+      }
+    }
+    requestOptions.signal = controller.signal;
+    const timer = setTimeout(function(){controller.abort();}, Math.max(1000, Number(timeoutMs) || REQUEST_TIMEOUT_MS));
+    try{
+      return await fetch(url, requestOptions);
+    }catch(error){
+      if(controller.signal.aborted && !(externalSignal && externalSignal.aborted)){
+        throw timeoutError(message);
+      }
+      throw error;
+    }finally{
+      clearTimeout(timer);
+      if(externalSignal && externalAbort) externalSignal.removeEventListener("abort", externalAbort);
+    }
+  }
+  function normalizeRequestError(data, response){
+    const rawMessage = data && (data.message || data.error_description || data.error) || "تعذر الاتصال بالنظام";
+    const columnMatch = String(rawMessage).match(/column\s+["']?([a-z_]+)["']?/i);
+    const column = columnMatch && columnMatch[1] || "";
+    const isOptionalFinanceConstraint = data && data.code === "23502" && OPTIONAL_FINANCIAL_COLUMNS.indexOf(column) >= 0;
+    const message = isOptionalFinanceConstraint
+      ? "قاعدة البيانات ما زالت تفرض إدخال قيمة في أحد الحقول المالية الاختيارية (" + column + "). يجب إلغاء NOT NULL عن الحقول المالية في جدول medical_requests."
+      : rawMessage;
+    const error = new Error(message);
+    error.status = response && response.status || 0;
+    error.code = data && data.code || "";
+    error.column = column;
+    return error;
+  }
   async function request(path, options){
-    const response = await fetch(SUPABASE_URL + path, options || {});
+    const requestOptions = Object.assign({}, options || {});
+    const timeoutMs = Number(requestOptions.timeoutMs) || REQUEST_TIMEOUT_MS;
+    delete requestOptions.timeoutMs;
+    const response = await fetchWithTimeout(
+      SUPABASE_URL + path,
+      requestOptions,
+      timeoutMs,
+      "انتهت مهلة الاتصال بقاعدة البيانات. لم يتم تأكيد اكتمال العملية."
+    );
     const text = await response.text();
     let data = null;
     if(text){ try{data = JSON.parse(text);}catch(_){data = text;} }
-    if(!response.ok){
-      const error = new Error(data && (data.message || data.error_description || data.error) || "تعذر الاتصال بالنظام");
-      error.status = response.status;
-      error.code = data && data.code || "";
-      throw error;
-    }
+    if(!response.ok) throw normalizeRequestError(data, response);
     return data;
   }
   function isMissingTable(error){
@@ -224,31 +288,57 @@
     };
   }
   async function loadRemote(){
+    const warnings = [];
     const rows = await request(
       "/rest/v1/medical_requests?select=*&deleted_at=is.null&order=created_at.desc",
       {headers:headers()}
     );
-    const attachmentRows = await request(
-      "/rest/v1/medical_request_attachments?select=*&deleted_at=is.null&order=created_at.asc",
-      {headers:headers()}
-    );
+    let attachmentRows = [];
+    try{
+      attachmentRows = await request(
+        "/rest/v1/medical_request_attachments?select=*&deleted_at=is.null&order=created_at.asc",
+        {headers:headers()}
+      ) || [];
+    }catch(error){
+      warnings.push("تعذر تحميل المرفقات");
+      console.warn("v085 medical attachments partial load", error);
+    }
     const r2Attachments = (attachmentRows || []).filter(function(item){return item && item.r2_key;});
     if(r2Attachments.length && window.SONA3_SECURE_IMAGES){
-      const signed = await window.SONA3_SECURE_IMAGES.signBatch(r2Attachments.map(function(item){return item.r2_key;}));
-      r2Attachments.forEach(function(item){item.__signedUrl = signed[item.r2_key] || "";});
+      try{
+        const signed = await withDeadline(
+          window.SONA3_SECURE_IMAGES.signBatch(r2Attachments.map(function(item){return item.r2_key;})),
+          8000,
+          "انتهت مهلة تجهيز روابط صور الخدمات الطبية."
+        );
+        r2Attachments.forEach(function(item){item.__signedUrl = signed[item.r2_key] || "";});
+      }catch(error){
+        warnings.push("تعذر تجهيز روابط بعض الصور");
+        console.warn("v085 medical signed URLs partial load", error);
+      }
     }
     const map = {};
     (attachmentRows || []).forEach(function(item){
       (map[item.medical_request_id] = map[item.medical_request_id] || []).push(item);
     });
-    const profileMap = await loadProfileNames((rows || []).reduce(function(ids,row){if(row.created_by)ids.push(row.created_by);if(row.updated_by)ids.push(row.updated_by);return ids;}, []));
+    let profileMap = {};
+    try{
+      profileMap = await withDeadline(
+        loadProfileNames((rows || []).reduce(function(ids,row){if(row.created_by)ids.push(row.created_by);if(row.updated_by)ids.push(row.updated_by);return ids;}, [])),
+        8000,
+        "انتهت مهلة تحميل أسماء المستخدمين."
+      ) || {};
+    }catch(error){
+      warnings.push("تعذر تحميل أسماء منشئي الطلبات");
+      console.warn("v085 medical profiles partial load", error);
+    }
     remoteItems = (rows || []).map(function(row){return remoteToLocal(row, map, profileMap);});
     if(window.SONA3_REGION_SCOPE_V619 && typeof window.SONA3_REGION_SCOPE_V619.filterByRegion === "function"){
       remoteItems = window.SONA3_REGION_SCOPE_V619.filterByRegion(remoteItems);
     }
     syncRemoteToLegacyStore(remoteItems);
     loadedOnce = true;
-    document.dispatchEvent(new CustomEvent("sona3:medical-data-updated", {detail:{items:remoteItems.slice(), source:"supabase"}}));
+    document.dispatchEvent(new CustomEvent("sona3:medical-data-updated", {detail:{items:remoteItems.slice(), source:"supabase", partial:warnings.length>0, warnings:warnings}}));
     return remoteItems;
   }
   async function detectRemote(){
@@ -273,8 +363,10 @@
   }
 
   async function localToPayload(item){
-    const linked = item.requestMode === "linked" || !!item.linkedCaseKey;
-    const linkedDetailed = linked && isDetailedResearchKey(item.linkedCaseKey);
+    const explicitResearchId = String(item.linkedResearchId || "").trim();
+    const explicitResearchCode = String(item.linkedResearchCode || "").trim();
+    const linked = item.requestMode === "linked" || !!item.linkedCaseKey || !!explicitResearchId;
+    const linkedDetailed = linked && (isDetailedResearchKey(item.linkedCaseKey) || !!explicitResearchId);
     const detailedRow = linkedDetailed ? selectedDetailedResearch(item.linkedCaseKey) : null;
     const linkedRow = linked ? selectedCase(item.linkedCaseKey) : null;
     return {
@@ -282,8 +374,8 @@
       linked_source_type: linkedDetailed ? "detailed_research" : "case",
       linked_case_id: linkedDetailed ? null : (linkedRow && linkedRow.__supabaseId || item.linkedCaseId || null),
       linked_legacy_case_id: linked && !linkedDetailed ? (linkedRow && linkedRow[10] || item.linkedLegacyCaseId || item.caseId || (!item.linkedCaseId ? item.linkedCaseKey : null) || null) : null,
-      linked_research_id: linkedDetailed && detailedRow ? detailedRow.id : null,
-      linked_research_code: linkedDetailed && detailedRow ? detailedRow.researchCode : null,
+      linked_research_id: linkedDetailed ? (explicitResearchId || detailedRow && detailedRow.id || null) : null,
+      linked_research_code: linkedDetailed ? (explicitResearchCode || detailedRow && detailedRow.researchCode || null) : null,
       case_name: linked ? (item.caseName || linkedRow && linkedRow[1] || null) : null,
       beneficiary_region_id: await regionId(item.region),
       beneficiary_region_name: item.region || null,
@@ -387,11 +479,11 @@
     form.append("caseId", medicalId);
     form.append("kind", "medical-attachment");
     form.append("resourceId", resourceId || "");
-    const response = await fetch(R2_WORKER_URL + "/upload", {
+    const response = await fetchWithTimeout(R2_WORKER_URL + "/upload", {
       method:"POST",
       headers:{Authorization:"Bearer " + token()},
       body:form
-    });
+    }, R2_UPLOAD_TIMEOUT_MS, "انتهت مهلة رفع المرفق. تم إيقاف المحاولة بدل استمرار التحميل دون نهاية.");
     const text = await response.text();
     let data = null;
     if(text){try{data=JSON.parse(text);}catch(_){data={error:text};}}
@@ -474,6 +566,121 @@
       }
     }
   }
+  function upsertSavedRemoteItem(saved, previous){
+    const profileMap = {};
+    const currentName = currentProfileName();
+    if(saved.created_by && currentName) profileMap[String(saved.created_by)] = currentName;
+    if(saved.updated_by && currentName) profileMap[String(saved.updated_by)] = currentName;
+    const local = remoteToLocal(saved, {[saved.id]:[]}, profileMap);
+    if(previous && Array.isArray(previous.attachmentRecords)){
+      local.attachmentRecords = previous.attachmentRecords.slice();
+      local.attachments = Array.isArray(previous.attachments) ? previous.attachments.slice() : [];
+    }
+    const index = remoteItems.findIndex(function(row){return String(row.id) === String(saved.id);});
+    if(index >= 0) remoteItems.splice(index, 1, local);
+    else remoteItems.unshift(local);
+    if(window.SONA3_REGION_SCOPE_V619 && typeof window.SONA3_REGION_SCOPE_V619.filterByRegion === "function"){
+      remoteItems = window.SONA3_REGION_SCOPE_V619.filterByRegion(remoteItems);
+    }
+    syncRemoteToLegacyStore(remoteItems);
+    loadedOnce = true;
+    return local;
+  }
+  function refreshRemoteAfterSave(){
+    withDeadline(loadRemote(), BACKGROUND_REFRESH_TIMEOUT_MS, "انتهت مهلة تحديث قائمة الخدمات الطبية بعد الحفظ.")
+      .catch(function(error){
+        console.warn("v085 medical background refresh failed", error);
+        toast("تم الحفظ بنجاح، لكن تعذر تحديث القائمة تلقائيًا. استخدم زر التحديث عند الحاجة.", "warning", 6000);
+      });
+  }
+
+  function researchValue(research, camelKey, snakeKey){
+    if(!research) return "";
+    const value = research[camelKey] != null ? research[camelKey] : research[snakeKey];
+    return value == null ? "" : value;
+  }
+  function normalizeLinkedResearchDraft(research, draft){
+    research = research || {};
+    draft = draft || {};
+    const researchId = String(researchValue(research, "id", "id") || "").trim();
+    const researchCode = String(researchValue(research, "researchCode", "research_code") || "").trim();
+    const researchName = String(researchValue(research, "name", "beneficiary_name") || "").trim();
+    if(!researchId) throw new Error("تعذر تحديد البحث التفصيلي المطلوب ربط الخدمة الطبية به");
+    return {
+      medicalId: draft.medicalId || localId(),
+      requestMode:"linked",
+      linkedCaseKey:"DRSEARCH:" + researchId,
+      linkedResearchId:researchId,
+      linkedResearchCode:researchCode,
+      caseName:researchName,
+      region:String(draft.region || researchValue(research, "region", "region_name") || "").trim(),
+      address:String(draft.address || researchValue(research, "address", "village_address") || "").trim(),
+      source:String(draft.source || researchCode || "بحث حالة تفصيلي").trim(),
+      beneficiaryName:String(draft.beneficiaryName || researchName || "").trim(),
+      relation:String(draft.relation || "نفس الشخص").trim(),
+      age:draft.age == null ? "" : draft.age,
+      gender:String(draft.gender || "").trim(),
+      phone:String(draft.phone || "").trim(),
+      nationalId:String(draft.nationalId || "").trim(),
+      serviceTypes:Array.isArray(draft.serviceTypes) ? draft.serviceTypes.filter(Boolean) : [],
+      otherService:String(draft.otherService || "").trim(),
+      requestNature:String(draft.requestNature || "تنفيذ مرة واحدة").trim(),
+      diagnosis:String(draft.diagnosis || "").trim(),
+      specialty:String(draft.specialty || "").trim(),
+      priority:String(draft.priority || "عادي").trim(),
+      providerName:String(draft.providerName || "").trim(),
+      status:String(draft.status || "جديد").trim(),
+      expectedCost:draft.expectedCost == null ? "" : draft.expectedCost,
+      requestedAmount:draft.requestedAmount == null ? "" : draft.requestedAmount,
+      approvedAmount:draft.approvedAmount == null ? "" : draft.approvedAmount,
+      paidAmount:draft.paidAmount == null ? "" : draft.paidAmount,
+      notes:String(draft.notes || "").trim()
+    };
+  }
+  async function createLinkedResearchRequest(research, draft, options){
+    options = options || {};
+    if(!medicalPermission("canAddMedical")) throw new Error("ليس لديك صلاحية إضافة طلب طبي");
+    const ready = remoteReady === true ? true : await detectRemote();
+    if(!ready) throw new Error(MEDICAL_UNAVAILABLE_MESSAGE);
+    if(!loadedOnce) await loadRemote();
+    const item = normalizeLinkedResearchDraft(research, draft);
+    if(!item.beneficiaryName) throw new Error("اكتب اسم متلقي الخدمة");
+    if(!item.serviceTypes.length && !item.otherService) throw new Error("اختر نوع خدمة واحدًا على الأقل");
+    if(item.otherService && item.serviceTypes.indexOf("أخرى") === -1) item.serviceTypes.push("أخرى");
+    const payload = await localToPayload(item);
+    payload.created_by = userId();
+    const rows = await request("/rest/v1/medical_requests", {
+      method:"POST",
+      headers:headers("return=representation"),
+      body:JSON.stringify(payload)
+    });
+    const saved = rows && rows[0];
+    if(!saved) throw new Error("لم يرجع الطلب الطبي بعد الحفظ");
+    const local = upsertSavedRemoteItem(saved, null);
+    let warning = "";
+    const attachments = Array.isArray(draft && draft.attachments) ? draft.attachments : [];
+    try{
+      if(attachments.length) await saveAttachments(saved, attachments, draft.attachmentType || "مرفق طبي");
+    }catch(error){
+      warning = error && error.message || "تعذر استكمال رفع المرفقات";
+      console.warn("v085 linked research medical attachment warning", error);
+    }
+    document.dispatchEvent(new CustomEvent("sona3:medical-saved", {detail:{id:saved.id, medicalId:saved.legacy_medical_id, linkedResearchId:item.linkedResearchId, partial:!!warning}}));
+    if(!options.silent){
+      if(warning) toast("تم حفظ الخدمة الطبية، لكن توجد ملاحظة في المرفقات: " + warning, "warning", 8000);
+      else toast("تم حفظ الخدمة الطبية: " + saved.legacy_medical_id, "success");
+    }
+    if(options.refresh !== false) refreshRemoteAfterSave();
+    return {row:local, saved:saved, warning:warning};
+  }
+  async function getRequestsByResearchId(researchId, options){
+    researchId = String(researchId || "").trim();
+    if(!researchId) return [];
+    options = options || {};
+    if(options.force || !loadedOnce) await ensureLoaded(!!options.force);
+    return remoteItems.filter(function(row){ return String(row.linkedResearchId || "") === researchId; });
+  }
+
   async function saveRemoteForm(){
     const form = $("medForm");
     if(!form) return;
@@ -527,20 +734,34 @@
       saved = rows && rows[0];
     }
     if(!saved) throw new Error("لم يرجع الطلب الطبي بعد الحفظ");
+    form.dataset.id = saved.id;
+    upsertSavedRemoteItem(saved, previous);
+
+    let postSaveWarning = "";
     const input = $("medAttachmentFile");
     const fileState = window.SONA3_V616_MEDICAL_FILES || window.SONA3_V615_MEDICAL_FILES || window.SONA3_V614_MEDICAL_FILES;
     const stableAttachments = fileState && typeof fileState.getAttachments === "function" ? fileState.getAttachments() : [];
     const stableFiles = !stableAttachments.length && fileState && typeof fileState.getFiles === "function" ? fileState.getFiles() : [];
     const fallbackFiles = !stableAttachments.length && !stableFiles.length && input && input.files ? Array.from(input.files) : [];
     const attachments = stableAttachments.length ? stableAttachments : (stableFiles.length ? stableFiles : fallbackFiles);
-    if(attachments.length) await saveAttachments(saved, attachments, formValue("medAttachmentType") || "مرفق طبي");
-    const removedAttachments = fileState && typeof fileState.getRemovedAttachments === "function" ? fileState.getRemovedAttachments() : [];
-    if(removedAttachments.length) await deleteAttachmentRecords(removedAttachments);
-    await loadRemote();
+    try{
+      if(attachments.length) await saveAttachments(saved, attachments, formValue("medAttachmentType") || "مرفق طبي");
+      const removedAttachments = fileState && typeof fileState.getRemovedAttachments === "function" ? fileState.getRemovedAttachments() : [];
+      if(removedAttachments.length) await deleteAttachmentRecords(removedAttachments);
+    }catch(error){
+      postSaveWarning = error && error.message || "تعذر استكمال معالجة المرفقات";
+      console.warn("v085 medical saved with attachment warning", error);
+    }
+
     $("medModal") && $("medModal").classList.remove("open");
     addStorageBadge();
-    document.dispatchEvent(new CustomEvent("sona3:medical-saved", {detail:{id:saved.id, medicalId:saved.legacy_medical_id}}));
-    toast("تم حفظ الطلب الطبي: " + saved.legacy_medical_id, "success");
+    document.dispatchEvent(new CustomEvent("sona3:medical-saved", {detail:{id:saved.id, medicalId:saved.legacy_medical_id, partial:!!postSaveWarning}}));
+    if(postSaveWarning){
+      toast("تم حفظ الطلب الطبي، لكن توجد ملاحظة في المرفقات: " + postSaveWarning, "warning", 8000);
+    }else{
+      toast("تم حفظ الطلب الطبي: " + saved.legacy_medical_id, "success");
+    }
+    refreshRemoteAfterSave();
     return saved;
   }
   async function deleteRemote(id){
@@ -663,6 +884,9 @@
     getItems:function(){return remoteItems.slice();},
     isLoaded:function(){return loadedOnce;},
     saveCurrentForm:saveRemoteForm,
+    createLinkedResearchRequest:createLinkedResearchRequest,
+    getByResearchId:getRequestsByResearchId,
+    refreshInBackground:refreshRemoteAfterSave,
     deleteRequest:deleteRemote,
     deleteAttachments:deleteAttachmentRecords,
     reload:async function(){

@@ -34,6 +34,7 @@
   var recentLoadingSeen = false;
   var readinessRan = false;
   var VIEW_STATE_PREFIX = "sona3.viewState.v616.";
+  var medicalGroupCollapseState = new Map();
 
   function safe(fn,fallback){try{return fn();}catch(_){return fallback;}}
   function $(id){return document.getElementById(id);}
@@ -133,6 +134,14 @@
     $("medExportCsvBtn").addEventListener("click",exportMedicalCsv);
     $("medExportPdfBtn").addEventListener("click",function(){printMedicalList(filteredMedicalRows());});
     $("medRequestList").addEventListener("click",function(event){
+      var linkedResearch=event.target.closest("[data-med-linked-research]");
+      if(linkedResearch){openLinkedDetailedResearch(linkedResearch.getAttribute("data-med-linked-research"));return;}
+      var groupToggle=event.target.closest("[data-med-group-toggle]");
+      if(groupToggle){
+        var group=groupToggle.closest("[data-med-group-key]");if(!group)return;
+        var key=group.getAttribute("data-med-group-key")||"",collapsed=!group.classList.contains("collapsed");
+        group.classList.toggle("collapsed",collapsed);groupToggle.setAttribute("aria-expanded",collapsed?"false":"true");medicalGroupCollapseState.set(key,collapsed);return;
+      }
       var view=event.target.closest("[data-v613-view]");
       if(view){var row=currentRows().find(function(x){return String(x.id)===String(view.getAttribute("data-v613-view"));});if(row)openMedicalDetails(row);return;}
       var edit=event.target.closest("[data-v613-edit]");if(edit){navigate("medicalForm",{mode:"edit",id:edit.getAttribute("data-v613-edit")});return;}
@@ -146,8 +155,8 @@
     select.innerHTML='<option value="">كل المناطق</option>'+values.map(function(v){return '<option value="'+esc(v)+'">'+esc(v)+'</option>';}).join("");
     if(values.indexOf(selected)!==-1)select.value=selected;
   }
-  function filteredMedicalRows(){
-    var rows=currentRows();
+  function filteredMedicalRows(sourceRows){
+    var rows=Array.isArray(sourceRows)?sourceRows:currentRows();
     var q=String($("medSearchInput")&&$("medSearchInput").value||"").trim().toLowerCase();
     var status=String($("medStatusFilter")&&$("medStatusFilter").value||"");
     var service=String($("medServiceFilter")&&$("medServiceFilter").value||"");
@@ -190,6 +199,97 @@
     }).join("")+'</div>';
   }
   function detailSection(number,title,body){return body?'<section class="v619-med-detail-section"><h4><span>'+esc(number)+'</span>'+esc(title)+'</h4><div class="v619-med-detail-grid">'+body+'</div></section>':"";}
+  function medicalRowId(row){return String(row&&(row.id||row.medicalId)||"");}
+  function detailedResearchKey(row){
+    var key=String(row&&row.linkedCaseKey||"").trim();
+    if(key.indexOf("DRSEARCH:")===0)return key;
+    var id=String(row&&row.linkedResearchId||"").trim();
+    return id?"DRSEARCH:"+id:"";
+  }
+  function detailedResearchId(row){var key=detailedResearchKey(row);return key.indexOf("DRSEARCH:")===0?key.slice(9):"";}
+  function detailedResearchMeta(row){
+    var key=detailedResearchKey(row),id=detailedResearchId(row),resolved=key?findCase(key):null;
+    return {key:key,id:id,name:String(row&&row.caseName||resolved&&resolved.name||"").trim(),code:String(row&&row.linkedResearchCode||resolved&&resolved.researchCode||"").trim()};
+  }
+  function buildDetailedMedicalGroups(rows){
+    var groups=new Map();
+    (rows||[]).forEach(function(item){
+      var key=detailedResearchKey(item);if(!key)return;
+      if(!groups.has(key))groups.set(key,{rows:[],beneficiaries:new Set()});
+      var group=groups.get(key),beneficiary=String(item.beneficiaryName||"").trim().toLowerCase();
+      group.rows.push(item);group.beneficiaries.add(beneficiary||("__row__"+medicalRowId(item)));
+    });
+    return groups;
+  }
+  function detailedMedicalGroup(row,groups){
+    var key=detailedResearchKey(row);if(!key)return null;
+    if(groups&&groups.has(key))return groups.get(key);
+    return buildDetailedMedicalGroups(currentRows()).get(key)||null;
+  }
+  function medicalServiceText(row){
+    var values=(row&&row.serviceTypes||[]).concat(row&&row.otherService?[row.otherService]:[]).filter(Boolean);
+    return values.join("، ")||"خدمة طبية غير محددة";
+  }
+  function medicalGroupTitle(count, linked, researchName){
+    count=Number(count)||0;
+    if(linked){
+      if(count===1)return "خدمة طبية مرتبطة ببحث: "+researchName;
+      if(count===2)return "خدمتان طبيتان مرتبطتان ببحث: "+researchName;
+      return count.toLocaleString("ar-EG")+" خدمات طبية مرتبطة ببحث: "+researchName;
+    }
+    if(count===1)return "خدمة طبية غير مرتبطة ببحث تفصيلي";
+    if(count===2)return "خدمتان طبيتان غير مرتبطتين ببحث تفصيلي";
+    return count.toLocaleString("ar-EG")+" خدمات طبية غير مرتبطة ببحث تفصيلي";
+  }
+  function buildMedicalListGroups(rows){
+    var linked=new Map(),unlinked=[];
+    (rows||[]).forEach(function(row){
+      var key=detailedResearchKey(row);
+      if(!key){unlinked.push(row);return;}
+      if(!linked.has(key))linked.set(key,{key:key,rows:[],meta:detailedResearchMeta(row)});
+      linked.get(key).rows.push(row);
+    });
+    var result=Array.from(linked.values());
+    if(unlinked.length)result.push({key:"__unlinked__",rows:unlinked,meta:null});
+    return result;
+  }
+  function medicalListGroupHtml(group,allGroups){
+    var linked=!!(group.meta&&group.meta.id),key=group.key||"__unlinked__",collapsed=medicalGroupCollapseState.get(key)===true,count=group.rows.length;
+    var title=medicalGroupTitle(count,linked,group.meta&&group.meta.name||"بدون اسم");
+    var secondary=linked
+      ? [group.meta.code?"كود البحث: "+group.meta.code:"",(detailedMedicalGroup(group.rows[0],allGroups)&&detailedMedicalGroup(group.rows[0],allGroups).beneficiaries.size||count).toLocaleString("ar-EG")+" مستفيد"].filter(Boolean).join(" • ")
+      : "طلبات مستقلة غير تابعة لبحث حالة تفصيلي";
+    return '<section class="v620-med-group '+(linked?'linked':'unlinked')+(collapsed?' collapsed':'')+'" data-med-group-key="'+esc(key)+'">'+
+      '<header class="v620-med-group-head"><button type="button" class="v620-med-group-toggle" data-med-group-toggle aria-expanded="'+(collapsed?'false':'true')+'"><span class="v620-med-group-arrow">⌄</span><span><b>'+esc(title)+'</b><small>'+esc(secondary)+'</small></span></button>'+
+      (linked?'<button type="button" class="v620-med-group-open" data-med-linked-research="'+esc(group.meta.id)+'">فتح البحث التفصيلي</button>':'')+'</header>'+
+      '<div class="v620-med-group-body">'+group.rows.map(function(row){return cardHtml(row,allGroups,true);}).join("")+'</div></section>';
+  }
+  function groupedMedicalListHtml(rows,allGroups){
+    return buildMedicalListGroups(rows).map(function(group){return medicalListGroupHtml(group,allGroups);}).join("");
+  }
+  function linkedResearchCardHtml(row,groups){
+    var meta=detailedResearchMeta(row),group=detailedMedicalGroup(row,groups);
+    if(!meta.key||!meta.id)return '<div class="v620-med-link-badge unlinked"><span>غير مرتبطة ببحث تفصيلي</span></div>';
+    var beneficiaryCount=group?group.beneficiaries.size:1;
+    return '<div class="v620-med-link-badge linked"><button type="button" data-med-linked-research="'+esc(meta.id)+'"><span>مرتبط ببحث: '+esc(meta.name||"بدون اسم")+'</span>'+(meta.code?'<small>كود '+esc(meta.code)+'</small>':'')+'</button><em>'+beneficiaryCount.toLocaleString("ar-EG")+' مستفيد مرتبط بهذا البحث</em></div>';
+  }
+  function linkedResearchDetailsHtml(row){
+    var meta=detailedResearchMeta(row),group=detailedMedicalGroup(row);
+    if(!meta.key||!meta.id)return "";
+    var currentId=medicalRowId(row),related=(group&&group.rows||[]).filter(function(item){return medicalRowId(item)!==currentId;});
+    var summary=group?group.beneficiaries.size.toLocaleString("ar-EG")+' مستفيد • '+group.rows.length.toLocaleString("ar-EG")+' خدمة':'بحث تفصيلي مرتبط';
+    var list=related.length?'<div class="v620-med-related-list">'+related.map(function(item){return '<div class="v620-med-related-item"><div><b>'+esc(item.beneficiaryName||"بدون اسم")+'</b><small>'+esc([item.relation,medicalServiceText(item)].filter(Boolean).join(" • "))+'</small></div><span class="'+esc(statusClass(item.status))+'">'+esc(item.status||"جديد")+'</span></div>';}).join("")+'</div>':'<div class="v620-med-related-empty">لا توجد خدمات طبية أخرى مرتبطة بهذا البحث.</div>';
+    return '<section class="v619-med-detail-section v620-med-linked-details"><h4><span>٧</span>الخدمات المرتبطة بنفس البحث التفصيلي</h4><div class="v620-med-linked-details-head"><button type="button" data-med-linked-research="'+esc(meta.id)+'"><b>'+esc(meta.name||"بدون اسم")+'</b>'+(meta.code?'<small>كود البحث: '+esc(meta.code)+'</small>':'')+'</button><em>'+esc(summary)+'</em></div>'+list+'</section>';
+  }
+  function openLinkedDetailedResearch(id){
+    id=String(id||"").trim();
+    var api=window.SONA3_DETAILED_RESEARCH;
+    if(!id||!api||typeof api.openFromMainSearch!=="function"){toast("تعذر فتح البحث التفصيلي المرتبط","error",3500);return false;}
+    var open=function(){Promise.resolve(api.openFromMainSearch(id)).catch(function(error){toast(error&&error.message||"تعذر فتح البحث التفصيلي المرتبط","error",4000);});};
+    var modal=$("v619MedicalDetailsModal");
+    if(modal&&modal.classList.contains("open")){closeMedicalDetails({afterClose:open});return true;}
+    open();return true;
+  }
   function medicalLayerCanCloseOnEscape(){
     var lightbox=$("imgLightbox");
     return !(lightbox&&lightbox.classList.contains("open"));
@@ -221,6 +321,8 @@
         if(src&&window.SONA3_IMAGE_VIEWER)window.SONA3_IMAGE_VIEWER.open(image);
         return;
       }
+      var linkedResearch=event.target.closest("[data-med-linked-research]");
+      if(linkedResearch){openLinkedDetailedResearch(linkedResearch.getAttribute("data-med-linked-research"));return;}
       if(event.target.closest("[data-med-modal-edit]")){
         var id=activeMedicalDetailsId;
         closeMedicalDetails({afterClose:function(){if(id)navigate("medicalForm",{mode:"edit",id:id});}});return;
@@ -243,7 +345,8 @@
     var finance=detailField("التكلفة المتوقعة",amountText(row.expectedCost))+detailField("المبلغ المطلوب",amountText(row.requestedAmount))+detailField("المبلغ المعتمد",amountText(row.approvedAmount))+detailField("المدفوع",amountText(row.paidAmount))+detailField("المتبقي",amountText(remainingNullable(row)));
     var notes=detailField("الملاحظات",row.notes,true);
     var audit=detailField("أنشأ السجل",medicalAuditName(row,"created"))+detailField("تاريخ الإنشاء",row.createdAt?fmtDate(row.createdAt):"")+detailField("آخر من عدّل",medicalAuditName(row,"updated"))+detailField("تاريخ آخر تعديل",row.updatedAt?fmtDate(row.updatedAt):"");
-    $("v619MedicalDetailsBody").innerHTML=detailSection("١","بيانات الطلب",request)+detailSection("٢","بيانات متلقي الخدمة",beneficiary)+detailSection("٣","الخدمة والحالة الطبية",medical)+detailSection("٤","البيانات المالية",finance)+detailSection("٥","المتابعة والملاحظات",notes)+detailSection("٦","معلومات السجل",audit)+'<section class="v619-med-detail-section attachments"><h4><span>٧</span>المرفقات الطبية <em>'+medicalAttachmentCount(row).toLocaleString("ar-EG")+'</em></h4>'+medicalAttachmentGallery(row,"details")+'</section>';
+    var linkedDetails=linkedResearchDetailsHtml(row),attachmentNumber=linkedDetails?"٨":"٧";
+    $("v619MedicalDetailsBody").innerHTML=detailSection("١","بيانات الطلب",request)+detailSection("٢","بيانات متلقي الخدمة",beneficiary)+detailSection("٣","الخدمة والحالة الطبية",medical)+detailSection("٤","البيانات المالية",finance)+detailSection("٥","المتابعة والملاحظات",notes)+detailSection("٦","معلومات السجل",audit)+linkedDetails+'<section class="v619-med-detail-section attachments"><h4><span>'+attachmentNumber+'</span>المرفقات الطبية <em>'+medicalAttachmentCount(row).toLocaleString("ar-EG")+'</em></h4>'+medicalAttachmentGallery(row,"details")+'</section>';
     var edit=modal.querySelector("[data-med-modal-edit]");if(edit)edit.disabled=!(permission("canEditMedical")||permission("canApproveMedical"));
     modal.classList.add("open");modal.setAttribute("aria-hidden","false");document.body.classList.add("v619-med-modal-open");
     if(!options.fromHistory){
@@ -260,20 +363,28 @@
       });
     }
   }
-  function cardHtml(row){
+  async function openMedicalDetailsById(id){
+    id=String(id||"").trim();if(!id)return false;
+    await openMedicalServices();
+    var row=currentRows().find(function(item){return medicalRowId(item)===id;});
+    if(!row){toast("تعذر العثور على الخدمة الطبية المطلوبة","error",4000);return false;}
+    openMedicalDetails(row);return true;
+  }
+  function cardHtml(row,groups,insideGroup){
     var id=String(row.id||row.medicalId||""),cls=statusClass(row.status),tags=(row.serviceTypes||[]).concat(row.otherService?[row.otherService]:[]),attachments=medicalAttachmentCount(row);
     var canEdit=permission("canEditMedical")||permission("canApproveMedical"),canDelete=permission("canDeleteMedical");
     return '<article class="v613-request-card v619-med-request-card '+cls+'">'+
       '<div class="v613-request-top"><div><h3>'+esc(row.beneficiaryName||row.caseName||"بدون اسم")+'</h3><p>'+esc([row.region,row.caseName||"طلب مستقل",row.relation].filter(Boolean).join(" · "))+'</p></div><span class="v613-status '+cls+'">'+esc(row.status||"جديد")+'</span></div>'+
       '<div class="v613-request-body"><div class="v619-med-card-grid"><div class="v613-request-cell request-id"><small>رقم الطلب</small><b>'+esc(row.medicalId||id||"-")+'</b></div><div class="v613-request-cell diagnosis"><small>التشخيص</small><b>'+esc(row.diagnosis||"لا يوجد تشخيص مسجل")+'</b></div></div>'+
       '<div class="v613-tags">'+(tags.length?tags.map(function(v){return '<span class="v613-tag">'+esc(v)+'</span>';}).join(""):'<span class="v613-tag">لا توجد خدمات محددة</span>')+'</div>'+
+      (insideGroup?"":linkedResearchCardHtml(row,groups))+
       '<div class="v619-med-card-meta"><span>'+esc(row.requestNature||"تنفيذ مرة واحدة")+'</span><span>'+esc(row.priority||"عادي")+'</span><span class="attachments">📎 '+attachments.toLocaleString("ar-EG")+' مرفق</span></div>'+
       '<div class="v613-actions v619-med-card-actions"><button type="button" class="view" data-v613-view="'+esc(id)+'">عرض التفاصيل</button><button type="button" data-v613-edit="'+esc(id)+'" '+(canEdit?"":"disabled")+'>تعديل</button><button type="button" data-v613-pdf="'+esc(id)+'">PDF</button><button type="button" class="delete" data-del="'+esc(id)+'" '+(canDelete?"":"disabled")+'>حذف</button></div></div></article>';
   }
   function renderMedical(preserveScroll){
-    ensureMedicalPage();var y=preserveScroll?window.scrollY:null;var rows=currentRows();populateRegionFilter(rows);renderStats(rows);var filtered=filteredMedicalRows();
+    ensureMedicalPage();var y=preserveScroll?window.scrollY:null;var rows=currentRows(),groups=buildDetailedMedicalGroups(rows);populateRegionFilter(rows);renderStats(rows);var filtered=filteredMedicalRows(rows);
     $("medVisibleCount").textContent=filtered.length.toLocaleString("ar-EG")+" طلب";
-    $("medRequestList").innerHTML=filtered.length?filtered.map(cardHtml).join(""):'<div class="v613-med-empty">لا توجد طلبات مطابقة.</div>';
+    $("medRequestList").innerHTML=filtered.length?groupedMedicalListHtml(filtered,groups):'<div class="v613-med-empty">لا توجد طلبات مطابقة.</div>';
     if(y!=null)requestAnimationFrame(function(){window.scrollTo(0,y);});
   }
   async function openMedicalServices(){
@@ -749,7 +860,7 @@
       var switchWrapper=function(section){return navigate("settings",{section:section});};
       switchWrapper.__v616=true;switchWrapper.__original=originalSwitchSettings;window.switchSettingsSection=switchWrapper;
     }
-    window.SONA3_V616_MEDICAL={open:openMedicalServices,openForm:openMedicalFormRoute,refresh:refreshMedicalInBackground,render:renderMedical,printCase:printMedicalCase,printList:printMedicalList,exportCsv:exportMedicalCsv,resolveCase:findCase};window.SONA3_V615_MEDICAL=window.SONA3_V616_MEDICAL;window.SONA3_V614_MEDICAL=window.SONA3_V616_MEDICAL;
+    window.SONA3_V616_MEDICAL={open:openMedicalServices,openForm:openMedicalFormRoute,openDetails:openMedicalDetailsById,refresh:refreshMedicalInBackground,render:renderMedical,printCase:printMedicalCase,printList:printMedicalList,exportCsv:exportMedicalCsv,resolveCase:findCase};window.SONA3_V615_MEDICAL=window.SONA3_V616_MEDICAL;window.SONA3_V614_MEDICAL=window.SONA3_V616_MEDICAL;
     window.SONA3_V616_MEDICAL_FILES={getFiles:getPendingFiles,getAttachments:getPendingAttachments,getRemovedAttachmentIds:getRemovedAttachmentIds,getRemovedAttachments:getRemovedAttachments,markUploaded:markPendingFileUploaded,clearCurrent:function(){if(currentFormRoute){clearPendingFiles(currentFormRoute.mode,currentFormRoute.id);clearRemovedAttachments(currentFormRoute.mode,currentFormRoute.id);}},saveDraft:saveDraftNow};window.SONA3_V615_MEDICAL_FILES=window.SONA3_V616_MEDICAL_FILES;window.SONA3_V614_MEDICAL_FILES=window.SONA3_V616_MEDICAL_FILES;
     window.SONA3_V616_SECTION_PRELOADER={ensure:ensureOperationsPreload,load:requestSectionPreload,estimate:estimateSection};window.SONA3_V615_SECTION_PRELOADER=window.SONA3_V616_SECTION_PRELOADER;window.SONA3_V613_SECTION_PRELOADER=window.SONA3_V616_SECTION_PRELOADER;
     window.SONA3_V616_READINESS={run:runReadinessChecks,ensure:ensureReadinessSection};window.SONA3_V615_READINESS=window.SONA3_V616_READINESS;

@@ -7,6 +7,7 @@
     "test": "node scripts/verify-release.mjs",
     "test:browser": "node tests/developer-center-e2e.mjs",
     "test:staging": "node tests/staging-rls.mjs",
-    "test:all": "npm run build && npm test && npm run test:browser"
+    "test:all": "npm run build && npm test && npm run test:medical && npm run test:browser",
+    "test:medical": "node tests/medical-save-flow.mjs"
   }
 }

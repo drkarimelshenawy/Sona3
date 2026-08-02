@@ -22,11 +22,22 @@
   var DETAILS_LAYER_KEY = "detailed-research-details";
   var activeDetailsId = "";
   var activeDetailsSnapshot = null;
+  var familyMembersDraft = [];
+  var chronicPatientsDraft = [];
+  var collectionEditorState = {type:"", index:-1};
+  var medicalDrafts = [];
+  var existingLinkedMedicalRows = [];
+  var medicalEditorState = {mode:"draft", index:-1, research:null, files:[]};
+  var activeDetailsResearchRow = null;
 
   var EDUCATION = ["أمي","يقرأ ويكتب","ابتدائي","إعدادي","دبلوم","جامعي","أخرى"];
   var MARITAL = ["أعزب","متزوج","مطلق","أرمل","منفصل"];
   var ASSETS = ["أرض","محل","مواشي","أخرى"];
   var UTILITIES = ["كهرباء","مياه","صرف صحي"];
+  var MEDICAL_SERVICE_TYPES = ["عملية","علاج","كشف","تحاليل","أشعة","جهاز طبي","علاج طبيعي","أخرى"];
+  var MEDICAL_REQUEST_NATURES = ["تنفيذ مرة واحدة","متابعة شهرية / علاج شهري","متابعة مؤقتة"];
+  var MEDICAL_PRIORITIES = ["عادي","مهم","عاجل","طارئ"];
+  var MEDICAL_ATTACHMENT_TYPES = ["مرفق طبي","تقرير طبي","روشتة","أشعة","تحاليل","عرض سعر","إيصال دفع","بطاقة / إثبات","أخرى"];
 
   function safe(fn, fallback){ try{return fn();}catch(_){return fallback;} }
   function $(id){ return document.getElementById(id); }
@@ -218,7 +229,8 @@
       ".dr-subtable{width:100%;border-collapse:collapse}.dr-subtable th,.dr-subtable td{border:1px solid #d1d5db;padding:6px}.dr-subtable th{background:#f3f4f6}.dr-subtable input{width:100%;box-sizing:border-box}.dr-warning{color:#b45309;font-weight:900}.dr-status{font-weight:900;color:#64748b;margin-top:8px}",
       ".dr-view{background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:12px}.dr-view-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.dr-view-item{border:1px solid #e5e7eb;border-radius:8px;padding:8px}.dr-view-item strong{display:block;color:#475569;font-size:12px}.dr-story{white-space:pre-wrap;line-height:1.8}",
       ".dr-image-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px}.dr-image-field{min-width:0}.dr-image-note{padding:0 12px 12px;color:#64748b;font-weight:800;font-size:13px}.dr-image-status{padding:0 12px 12px;font-weight:900;color:#0f766e}.dr-image-status.error{color:#b91c1c}.dr-view-images{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}.dr-view-image{border:1px solid #dbe3ea;border-radius:10px;background:#f8fafc;padding:10px;min-width:0}.dr-view-image strong{display:block;margin-bottom:8px;color:#334155}.dr-view-image img{display:block;width:100%;max-height:340px;object-fit:contain;border-radius:8px;background:#fff;cursor:zoom-in}.dr-view-image-empty{min-height:140px;display:grid;place-items:center;border:1px dashed #cbd5e1;border-radius:8px;color:#64748b;font-weight:900;background:#fff}",
-      "@media(max-width:760px){.dr-grid,.dr-view-grid,.dr-image-grid,.dr-view-images{grid-template-columns:1fr}.dr-toolbar input,.dr-btn{width:100%}}"
+      ".dr-medical-manager{padding:12px;display:grid;gap:10px}.dr-medical-manager-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.dr-medical-manager-head b{color:#0f766e}.dr-medical-list{display:grid;gap:8px}.dr-medical-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px;border:1px solid #dbe5ea;border-radius:10px;background:#fbfdff}.dr-medical-item-main{min-width:0;display:grid;gap:4px}.dr-medical-item-main strong{color:#172033}.dr-medical-item-main small{color:#64748b;overflow-wrap:anywhere}.dr-medical-item-actions{display:flex;gap:6px;flex-wrap:wrap}.dr-medical-empty{padding:12px;border:1px dashed #cbd5e1;border-radius:10px;color:#64748b;text-align:center;font-weight:800}.dr-medical-existing-label{font-size:12px;color:#475569;font-weight:900}.dr-medical-add{width:100%;min-height:42px;border:1px dashed #0f766e;border-radius:10px;background:#ecfdf5;color:#0f766e;font-family:inherit;font-weight:900;cursor:pointer}.dr-medical-add:disabled{opacity:.55;cursor:not-allowed}body.dr-medical-editor-open{overflow:hidden}.dr-medical-editor{position:fixed;inset:0;z-index:100080;display:none;direction:rtl}.dr-medical-editor.is-open{display:block}.dr-medical-editor-backdrop{position:absolute;inset:0;background:rgba(15,23,42,.58)}.dr-medical-editor-dialog{position:relative;width:min(760px,calc(100% - 24px));max-height:calc(100dvh - 36px);margin:18px auto;background:#fff;border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 70px rgba(15,23,42,.3)}.dr-medical-editor-dialog>header,.dr-medical-editor-dialog>footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-color:#e2e8f0}.dr-medical-editor-dialog>header{border-bottom:1px solid #e2e8f0}.dr-medical-editor-dialog>footer{border-top:1px solid #e2e8f0;justify-content:flex-end}.dr-medical-editor-dialog header h3{margin:2px 0 0}.dr-medical-editor-dialog header small{color:#64748b;font-weight:800}.dr-medical-editor-close{border:0;background:#f1f5f9;border-radius:50%;width:38px;height:38px;font-size:25px;cursor:pointer}.dr-medical-editor-body{padding:14px;overflow:auto}.dr-medical-editor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.dr-medical-editor-wide{grid-column:1/-1}.dr-medical-services{display:flex;gap:7px;flex-wrap:wrap}.dr-medical-file-note{padding:8px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;color:#64748b;font-size:12px}.dr-medical-files{display:flex;gap:6px;flex-wrap:wrap}.dr-medical-files span{padding:5px 8px;border-radius:999px;background:#eef2ff;color:#3730a3;font-size:11px;font-weight:800}.dr-details-medical-list{display:grid;gap:8px}.dr-details-medical-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px solid #dbe5ea;border-radius:10px;background:#fbfdff}.dr-details-medical-item button{border:0;background:transparent;padding:0;text-align:start;cursor:pointer;min-width:0}.dr-details-medical-item button b{display:block;color:#0f5f73}.dr-details-medical-item button small{display:block;color:#64748b;margin-top:3px}.dr-details-medical-item>span{flex:0 0 auto;padding:4px 8px;border-radius:999px;background:#eaf8f5;color:#0f766e;font-size:10px;font-weight:900}.dr-details-medical-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}.dr-details-medical-head h3{margin:0}.dr-details-medical-loading{padding:12px;color:#64748b;text-align:center}.dark-mode .dr-medical-item,.dark-mode .dr-medical-editor-dialog,.dark-mode .dr-details-medical-item{background:#111827;border-color:#334155;color:#e5e7eb}.dark-mode .dr-medical-editor-dialog header,.dark-mode .dr-medical-editor-dialog footer{border-color:#334155}.dark-mode .dr-medical-item-main strong,.dark-mode .dr-details-medical-item button b{color:#e2e8f0}.dark-mode .dr-medical-item-main small,.dark-mode .dr-details-medical-item button small{color:#94a3b8}",
+      "@media(max-width:760px){.dr-grid,.dr-view-grid,.dr-image-grid,.dr-view-images,.dr-medical-editor-grid{grid-template-columns:1fr}.dr-toolbar input,.dr-btn{width:100%}.dr-medical-item,.dr-details-medical-item,.dr-medical-manager-head,.dr-details-medical-head{align-items:stretch;flex-direction:column}.dr-medical-item-actions{width:100%}.dr-medical-item-actions .dr-btn{width:auto;flex:1}.dr-medical-editor-dialog{width:calc(100% - 12px);max-height:calc(100dvh - 12px);margin:6px auto;border-radius:12px}}"
     ].join("\n");
     document.head.appendChild(s);
   }
@@ -409,15 +421,348 @@
   function section(title, html){
     return '<section class="dr-form-section"><div class="dr-section-title">'+esc(title)+'</div>'+html+'</section>';
   }
-  function tableRows(name, columns, rows){
-    rows = Array.isArray(rows) && rows.length ? rows : [{}];
-    return '<table class="dr-subtable" data-dr-table="'+esc(name)+'"><thead><tr>'+columns.map(function(c){ return '<th>'+esc(c.label)+'</th>'; }).join("")+'<th>حذف</th></tr></thead><tbody>'+
-      rows.map(function(row){ return tableRowHtml(name, columns, row); }).join("")+'</tbody></table><div class="dr-actions"><button type="button" class="dr-btn" data-dr-add-row="'+esc(name)+'">إضافة صف</button></div>';
+  function collectionConfig(name){
+    if(name === "family"){
+      return {
+        title:"فرد من العائلة",
+        addLabel:"+ إضافة فرد من العائلة",
+        emptyLabel:"لم تتم إضافة أفراد للعائلة بعد.",
+        requiredKey:"name",
+        fields:[
+          {key:"name", label:"الاسم", required:true},
+          {key:"relation", label:"الصلة"},
+          {key:"age", label:"السن", inputmode:"numeric"},
+          {key:"education", label:"التعليم", type:"select", options:EDUCATION},
+          {key:"health_note", label:"الحالة الصحية / ملاحظة", type:"textarea"}
+        ]
+      };
+    }
+    return {
+      title:"حالة مرضية",
+      addLabel:"+ إضافة حالة مرضية",
+      emptyLabel:"لم تتم إضافة حالات مرضية بعد.",
+      requiredKey:"patient_name",
+      fields:[
+        {key:"patient_name", label:"اسم المريض", required:true},
+        {key:"disease_details", label:"تفاصيل المرض", type:"textarea"},
+        {key:"treatment_cost", label:"تكلفة العلاج", inputmode:"decimal"}
+      ]
+    };
   }
-  function tableRowHtml(name, columns, row){
-    return '<tr>'+columns.map(function(c){
-      return '<td><input data-dr-row-field="'+esc(c.key)+'" value="'+esc(row && row[c.key] || "")+'"></td>';
-    }).join("")+'<td><button type="button" class="dr-btn danger" data-dr-remove-row="'+esc(name)+'">حذف</button></td></tr>';
+  function collectionRows(name){ return name === "family" ? familyMembersDraft : chronicPatientsDraft; }
+  function setCollectionRows(name, rows){
+    rows = Array.isArray(rows) ? rows : [];
+    var config = collectionConfig(name);
+    var clean = rows.map(function(row){
+      var item = {};
+      config.fields.forEach(function(field){
+        var value = row && row[field.key] != null ? String(row[field.key]).trim() : "";
+        if(name === "family" && field.key === "education") value = normalizeEducation(value);
+        item[field.key] = value;
+      });
+      return item;
+    }).filter(function(row){
+      return config.fields.some(function(field){ return String(row[field.key] || "").trim(); });
+    });
+    if(name === "family") familyMembersDraft = clean;
+    else chronicPatientsDraft = clean;
+  }
+  function collectionMeta(parts){
+    parts = parts.filter(function(value){ return String(value || "").trim(); });
+    return parts.length ? '<div class="dr-entry-meta">'+parts.map(function(value){ return '<span>'+esc(value)+'</span>'; }).join("")+'</div>' : "";
+  }
+  function collectionItemsHtml(name){
+    var rows = collectionRows(name);
+    var config = collectionConfig(name);
+    if(!rows.length) return '<div class="dr-entry-empty">'+esc(config.emptyLabel)+'</div>';
+    return rows.map(function(row, index){
+      var title = name === "family" ? (row.name || "فرد بدون اسم") : (row.patient_name || "حالة مرضية");
+      var meta = name === "family"
+        ? collectionMeta([row.relation, row.age ? "السن: "+row.age : "", row.education, row.health_note])
+        : collectionMeta([row.disease_details, row.treatment_cost ? "تكلفة العلاج: "+row.treatment_cost : ""]);
+      return '<article class="dr-entry-item"><div class="dr-entry-main"><strong>'+esc(title)+'</strong>'+meta+'</div><div class="dr-entry-actions"><button type="button" class="dr-btn" data-dr-edit-entry="'+esc(name)+'" data-dr-entry-index="'+index+'">تعديل</button><button type="button" class="dr-btn danger" data-dr-delete-entry="'+esc(name)+'" data-dr-entry-index="'+index+'">حذف</button></div></article>';
+    }).join("");
+  }
+  function collectionListHtml(name){
+    var config = collectionConfig(name);
+    return '<div class="dr-entry-manager" data-dr-entry-manager="'+esc(name)+'"><div class="dr-entry-list" id="drEntryList-'+esc(name)+'">'+collectionItemsHtml(name)+'</div><button type="button" class="dr-entry-add" data-dr-add-entry="'+esc(name)+'">'+esc(config.addLabel)+'</button></div>';
+  }
+  function renderCollectionList(name){
+    var host = $("drEntryList-" + name);
+    if(host) host.innerHTML = collectionItemsHtml(name);
+  }
+  function collectionFieldHtml(field, value){
+    value = value == null ? "" : String(value);
+    var required = field.required ? ' <b aria-hidden="true">*</b>' : "";
+    if(field.type === "select"){
+      return '<label class="dr-field dr-entry-editor-field"><span>'+esc(field.label)+required+'</span><select data-dr-entry-field="'+esc(field.key)+'"><option value="">اختر</option>'+optionList(field.options || [], normalizeEducation(value))+'</select></label>';
+    }
+    if(field.type === "textarea"){
+      return '<label class="dr-field dr-entry-editor-field dr-entry-editor-wide"><span>'+esc(field.label)+required+'</span><textarea data-dr-entry-field="'+esc(field.key)+'">'+esc(value)+'</textarea></label>';
+    }
+    return '<label class="dr-field dr-entry-editor-field"><span>'+esc(field.label)+required+'</span><input data-dr-entry-field="'+esc(field.key)+'" '+(field.inputmode ? 'inputmode="'+esc(field.inputmode)+'" ' : '')+'value="'+esc(value)+'"></label>';
+  }
+  function ensureCollectionEditor(){
+    var modal = $("drCollectionEditor");
+    if(modal) return modal;
+    modal = document.createElement("div");
+    modal.id = "drCollectionEditor";
+    modal.className = "dr-entry-editor";
+    modal.setAttribute("aria-hidden", "true");
+    modal.innerHTML = '<div class="dr-entry-editor-backdrop" data-dr-close-entry-editor></div><div class="dr-entry-editor-dialog" role="dialog" aria-modal="true" aria-labelledby="drCollectionEditorTitle"><header><div><small>بحث الحالة التفصيلي</small><h3 id="drCollectionEditorTitle">إضافة بيانات</h3></div><button type="button" class="dr-entry-editor-close" data-dr-close-entry-editor aria-label="إغلاق">×</button></header><div id="drCollectionEditorBody" class="dr-entry-editor-body"></div><footer><button type="button" class="dr-btn" data-dr-close-entry-editor>إلغاء</button><button type="button" class="dr-btn primary" id="drCollectionEditorSave">حفظ</button></footer></div>';
+    document.body.appendChild(modal);
+    modal.querySelectorAll("[data-dr-close-entry-editor]").forEach(function(button){ button.addEventListener("click", closeCollectionEditor); });
+    $("drCollectionEditorSave").addEventListener("click", saveCollectionEditor);
+    document.addEventListener("keydown", function(event){ if(event.key === "Escape" && modal.classList.contains("is-open")) closeCollectionEditor(); });
+    return modal;
+  }
+  function openCollectionEditor(name, index){
+    var config = collectionConfig(name);
+    var rows = collectionRows(name);
+    var row = Number.isInteger(index) && index >= 0 ? (rows[index] || {}) : {};
+    collectionEditorState = {type:name, index:Number.isInteger(index) ? index : -1};
+    var modal = ensureCollectionEditor();
+    $("drCollectionEditorTitle").textContent = (collectionEditorState.index >= 0 ? "تعديل " : "إضافة ") + config.title;
+    $("drCollectionEditorBody").innerHTML = '<div class="dr-entry-editor-grid">'+config.fields.map(function(field){ return collectionFieldHtml(field, row[field.key]); }).join("")+'</div>';
+    modal.classList.add("is-open");
+    modal.setAttribute("aria-hidden", "false");
+    document.body.classList.add("dr-entry-editor-open");
+    var first = modal.querySelector("[data-dr-entry-field]");
+    if(first) setTimeout(function(){ first.focus(); }, 0);
+  }
+  function closeCollectionEditor(){
+    var modal = $("drCollectionEditor");
+    if(modal){ modal.classList.remove("is-open"); modal.setAttribute("aria-hidden", "true"); }
+    document.body.classList.remove("dr-entry-editor-open");
+    collectionEditorState = {type:"", index:-1};
+  }
+  function saveCollectionEditor(){
+    var name = collectionEditorState.type;
+    if(!name) return;
+    var config = collectionConfig(name);
+    var modal = $("drCollectionEditor");
+    var item = {};
+    config.fields.forEach(function(field){
+      var input = modal && modal.querySelector('[data-dr-entry-field="'+field.key+'"]');
+      var value = String(input && input.value || "").trim();
+      if(name === "family" && field.key === "education") value = normalizeEducation(value);
+      item[field.key] = value;
+    });
+    if(!item[config.requiredKey]){
+      toast(config.requiredKey === "name" ? "اسم فرد العائلة مطلوب" : "اسم المريض مطلوب", "warning");
+      var requiredInput = modal && modal.querySelector('[data-dr-entry-field="'+config.requiredKey+'"]');
+      if(requiredInput) requiredInput.focus();
+      return;
+    }
+    var rows = collectionRows(name).slice();
+    if(collectionEditorState.index >= 0) rows[collectionEditorState.index] = item;
+    else rows.push(item);
+    setCollectionRows(name, rows);
+    renderCollectionList(name);
+    closeCollectionEditor();
+  }
+  function collectionActionHandler(event){
+    var add = event.target && event.target.closest && event.target.closest("[data-dr-add-entry]");
+    if(add){ openCollectionEditor(add.getAttribute("data-dr-add-entry"), -1); return; }
+    var edit = event.target && event.target.closest && event.target.closest("[data-dr-edit-entry]");
+    if(edit){ openCollectionEditor(edit.getAttribute("data-dr-edit-entry"), Number(edit.getAttribute("data-dr-entry-index"))); return; }
+    var remove = event.target && event.target.closest && event.target.closest("[data-dr-delete-entry]");
+    if(remove){
+      var name = remove.getAttribute("data-dr-delete-entry");
+      var index = Number(remove.getAttribute("data-dr-entry-index"));
+      if(!Number.isInteger(index) || index < 0) return;
+      if(!confirm(name === "family" ? "حذف فرد العائلة المحدد؟" : "حذف الحالة المرضية المحددة؟")) return;
+      var rows = collectionRows(name).slice();
+      rows.splice(index, 1);
+      setCollectionRows(name, rows);
+      renderCollectionList(name);
+    }
+  }
+
+  function medicalBridge(){ return window.SONA3_V085_MEDICAL || null; }
+  function medicalUi(){ return window.SONA3_V616_MEDICAL || window.SONA3_V615_MEDICAL || window.SONA3_V614_MEDICAL || null; }
+  function medicalServiceLabel(row){
+    var values = (Array.isArray(row && row.serviceTypes) ? row.serviceTypes : []).slice();
+    if(row && row.otherService && values.indexOf(row.otherService) === -1) values.push(row.otherService);
+    return values.filter(Boolean).join("، ") || "خدمة طبية غير محددة";
+  }
+  function medicalResearchSnapshot(){
+    return {
+      id:editingId || "",
+      research_code:val("drResearchCode") === "يتولد تلقائيًا عند الحفظ" ? "" : val("drResearchCode"),
+      beneficiary_name:val("drName"),
+      national_id:val("drNationalId"),
+      calculated_age:val("drAge"),
+      phone:val("drPhone"),
+      region_name:val("drRegion"),
+      village_address:val("drAddress"),
+      spouse_name:val("drSpouseName"),
+      family_members:familyMembersDraft.slice()
+    };
+  }
+  function medicalBeneficiaryOptions(research){
+    research = research || medicalResearchSnapshot();
+    var options = [];
+    var selfName = String(research.beneficiary_name || research.name || "").trim();
+    options.push({key:"self",name:selfName,relation:"نفس الشخص",age:research.calculated_age == null ? "" : research.calculated_age,phone:research.phone || "",nationalId:research.national_id || ""});
+    var spouse = String(research.spouse_name || "").trim();
+    if(spouse) options.push({key:"spouse",name:spouse,relation:"زوج/زوجة",age:"",phone:"",nationalId:""});
+    var family = Array.isArray(research.family_members) ? research.family_members : familyMembersDraft;
+    family.forEach(function(member,index){
+      if(!member || !String(member.name || "").trim()) return;
+      options.push({key:"family:"+index,name:String(member.name||"").trim(),relation:String(member.relation||"فرد من العائلة").trim(),age:member.age||"",phone:"",nationalId:""});
+    });
+    options.push({key:"other",name:"",relation:"",age:"",phone:"",nationalId:""});
+    return options;
+  }
+  function medicalBeneficiaryOptionsHtml(options, selected){
+    return options.map(function(item){
+      var label = item.key === "self" ? "صاحب البحث — "+(item.name||"اكتب الاسم في البيانات الأساسية") : item.key === "other" ? "مستفيد آخر مرتبط بالحالة" : (item.name||"بدون اسم")+(item.relation?" — "+item.relation:"");
+      return '<option value="'+esc(item.key)+'" '+(String(item.key)===String(selected||"")?"selected":"")+'>'+esc(label)+'</option>';
+    }).join("");
+  }
+  function medicalDraftItemsHtml(){
+    if(!medicalDrafts.length) return '<div class="dr-medical-empty">لا توجد خدمات جديدة مضافة داخل هذا البحث.</div>';
+    return medicalDrafts.map(function(row,index){
+      var meta=[row.relation,medicalServiceLabel(row),row.priority,row.attachments&&row.attachments.length?row.attachments.length.toLocaleString("ar-EG")+" مرفق":""].filter(Boolean).join(" • ");
+      return '<article class="dr-medical-item"><div class="dr-medical-item-main"><strong>'+esc(row.beneficiaryName||"بدون اسم")+'</strong><small>'+esc(meta)+'</small></div><div class="dr-medical-item-actions"><button type="button" class="dr-btn" data-dr-edit-medical-draft="'+index+'">تعديل</button><button type="button" class="dr-btn danger" data-dr-delete-medical-draft="'+index+'">حذف</button></div></article>';
+    }).join("");
+  }
+  function existingMedicalItemsHtml(){
+    if(!editingId) return "";
+    if(!existingLinkedMedicalRows.length) return '<div class="dr-medical-existing-label">لا توجد خدمات طبية محفوظة مسبقًا لهذا البحث.</div>';
+    return '<div class="dr-medical-existing-label">الخدمات المحفوظة مسبقًا — '+existingLinkedMedicalRows.length.toLocaleString("ar-EG")+'</div>'+existingLinkedMedicalRows.map(function(row){
+      return '<article class="dr-medical-item existing"><div class="dr-medical-item-main"><strong>'+esc(row.beneficiaryName||"بدون اسم")+'</strong><small>'+esc([row.relation,medicalServiceLabel(row),row.status].filter(Boolean).join(" • "))+'</small></div><span>مسجلة بالفعل</span></article>';
+    }).join("");
+  }
+  function medicalManagerHtml(){
+    var allowed = can("canAddMedical");
+    return '<div class="dr-medical-manager"><div class="dr-medical-manager-head"><div><b>الخدمات الجديدة — <span id="drMedicalDraftCount">'+medicalDrafts.length.toLocaleString("ar-EG")+'</span></b><div class="dr-image-note">اختياري: أضف خدمة أو أكثر وسيتم ربطها تلقائيًا بهذا البحث بعد حفظه.</div></div></div><div class="dr-medical-list" id="drExistingMedicalList">'+existingMedicalItemsHtml()+'</div><div class="dr-medical-list" id="drMedicalDraftList">'+medicalDraftItemsHtml()+'</div>'+(allowed?'<button type="button" class="dr-medical-add" data-dr-add-medical-draft>+ إضافة خدمة طبية</button>':'<div class="dr-medical-empty">ليس لديك صلاحية إضافة خدمات طبية.</div>')+'</div>';
+  }
+  function renderMedicalManager(){
+    var drafts = $("drMedicalDraftList"), existing = $("drExistingMedicalList"), count = $("drMedicalDraftCount");
+    if(drafts) drafts.innerHTML = medicalDraftItemsHtml();
+    if(existing) existing.innerHTML = existingMedicalItemsHtml();
+    if(count) count.textContent = medicalDrafts.length.toLocaleString("ar-EG");
+  }
+  async function loadExistingMedicalForForm(researchId){
+    if(!researchId) return;
+    var api = medicalBridge();
+    if(!api || typeof api.getByResearchId !== "function") return;
+    try{ existingLinkedMedicalRows = await api.getByResearchId(researchId); }
+    catch(error){ console.warn("detailed research linked medical load failed", error); existingLinkedMedicalRows = []; }
+    renderMedicalManager();
+  }
+  function medicalEditorField(label, id, value, extra, wide){
+    return '<label class="dr-field '+(wide?'dr-medical-editor-wide':'')+'"><span>'+esc(label)+'</span><input id="'+esc(id)+'" '+(extra||"")+' value="'+esc(value==null?"":value)+'"></label>';
+  }
+  function medicalEditorFilesHtml(){
+    var files = Array.isArray(medicalEditorState.files) ? medicalEditorState.files : [];
+    return files.length ? '<div class="dr-medical-files">'+files.map(function(file){return '<span>'+esc(file&&file.name||"صورة")+'</span>';}).join("")+'</div>' : '<div class="dr-medical-file-note">لم يتم اختيار مرفقات.</div>';
+  }
+  function ensureMedicalEditor(){
+    var modal = $("drMedicalEditor");
+    if(modal) return modal;
+    modal = document.createElement("div");
+    modal.id = "drMedicalEditor";
+    modal.className = "dr-medical-editor";
+    modal.setAttribute("aria-hidden","true");
+    modal.innerHTML = '<div class="dr-medical-editor-backdrop" data-dr-close-medical-editor></div><div class="dr-medical-editor-dialog" role="dialog" aria-modal="true" aria-labelledby="drMedicalEditorTitle"><header><div><small>خدمة مرتبطة ببحث حالة تفصيلي</small><h3 id="drMedicalEditorTitle">إضافة خدمة طبية</h3></div><button type="button" class="dr-medical-editor-close" data-dr-close-medical-editor aria-label="إغلاق">×</button></header><div class="dr-medical-editor-body" id="drMedicalEditorBody"></div><footer><button type="button" class="dr-btn" data-dr-close-medical-editor>إلغاء</button><button type="button" class="dr-btn primary" id="drMedicalEditorSave">اعتماد الخدمة</button></footer></div>';
+    document.body.appendChild(modal);
+    modal.querySelectorAll("[data-dr-close-medical-editor]").forEach(function(button){button.addEventListener("click",closeMedicalEditor);});
+    $("drMedicalEditorSave").addEventListener("click",saveMedicalEditor);
+    document.addEventListener("keydown",function(event){if(event.key==="Escape"&&modal.classList.contains("is-open"))closeMedicalEditor();});
+    return modal;
+  }
+  function renderMedicalEditorFiles(){ var host=$("drMedicalEditorFiles");if(host)host.innerHTML=medicalEditorFilesHtml(); }
+  function applyMedicalBeneficiaryChoice(){
+    var key=val("drMedBeneficiaryChoice"),item=(medicalEditorState.beneficiaries||[]).find(function(row){return row.key===key;});
+    if(!item)return;
+    setVal("drMedBeneficiaryName",item.name);setVal("drMedRelation",item.relation);setVal("drMedAge",item.age);setVal("drMedPhone",item.phone);setVal("drMedNationalId",item.nationalId);
+  }
+  function openMedicalEditor(mode,index,research){
+    mode=mode||"draft";index=Number.isInteger(index)?index:-1;
+    var draft=index>=0&&medicalDrafts[index]?medicalDrafts[index]:{};
+    var context=research||medicalResearchSnapshot(),beneficiaries=medicalBeneficiaryOptions(context);
+    var selected=draft.beneficiaryKey||"self";
+    medicalEditorState={mode:mode,index:index,research:context,files:(draft.attachments||[]).map(function(item){return item&&item.file||item;}).filter(Boolean),beneficiaries:beneficiaries};
+    var modal=ensureMedicalEditor(),body=$("drMedicalEditorBody");
+    $("drMedicalEditorTitle").textContent=(mode==="direct"?"إضافة خدمة طبية":""+(index>=0?"تعديل":"إضافة")+" خدمة طبية");
+    body.innerHTML='<div class="dr-medical-editor-grid">'+
+      '<label class="dr-field dr-medical-editor-wide"><span>اختيار المستفيد</span><select id="drMedBeneficiaryChoice">'+medicalBeneficiaryOptionsHtml(beneficiaries,selected)+'</select></label>'+medicalEditorField("اسم المستفيد *","drMedBeneficiaryName",draft.beneficiaryName||"")+medicalEditorField("صلة المستفيد","drMedRelation",draft.relation||"")+medicalEditorField("السن","drMedAge",draft.age||"",'inputmode="numeric"')+medicalEditorField("رقم الموبايل","drMedPhone",draft.phone||"",'inputmode="tel"')+medicalEditorField("الرقم القومي","drMedNationalId",draft.nationalId||"",'inputmode="numeric"',true)+
+      '<div class="dr-field dr-medical-editor-wide"><span>نوع الخدمة *</span><div class="dr-medical-services">'+MEDICAL_SERVICE_TYPES.map(function(type){return '<label class="dr-check"><input type="checkbox" name="drMedicalServiceType" value="'+esc(type)+'" '+((draft.serviceTypes||[]).indexOf(type)!==-1?'checked':'')+'> <span>'+esc(type)+'</span></label>';}).join("")+'</div></div>'+medicalEditorField("نوع خدمة آخر","drMedOtherService",draft.otherService||"")+ '<label class="dr-field"><span>نوع الطلب</span><select id="drMedRequestNature">'+optionList(MEDICAL_REQUEST_NATURES,draft.requestNature||"تنفيذ مرة واحدة")+'</select></label>'+medicalEditorField("التخصص","drMedSpecialty",draft.specialty||"")+ '<label class="dr-field"><span>الأولوية</span><select id="drMedPriority">'+optionList(MEDICAL_PRIORITIES,draft.priority||"عادي")+'</select></label>'+medicalEditorField("الجهة الطبية","drMedProviderName",draft.providerName||"")+ '<label class="dr-field dr-medical-editor-wide"><span>التشخيص / تفاصيل الحالة</span><textarea id="drMedDiagnosis">'+esc(draft.diagnosis||"")+'</textarea></label>'+medicalEditorField("التكلفة المتوقعة","drMedExpectedCost",draft.expectedCost||"",'inputmode="decimal"')+medicalEditorField("المبلغ المطلوب","drMedRequestedAmount",draft.requestedAmount||"",'inputmode="decimal"')+medicalEditorField("المبلغ المعتمد","drMedApprovedAmount",draft.approvedAmount||"",'inputmode="decimal"')+medicalEditorField("المبلغ المدفوع","drMedPaidAmount",draft.paidAmount||"",'inputmode="decimal"')+
+      '<label class="dr-field"><span>نوع المرفق</span><select id="drMedAttachmentType">'+optionList(MEDICAL_ATTACHMENT_TYPES,draft.attachmentType||"مرفق طبي")+'</select></label><label class="dr-field"><span>المرفقات الطبية</span><input id="drMedAttachments" type="file" accept="image/*" multiple></label><div class="dr-medical-editor-wide" id="drMedicalEditorFiles">'+medicalEditorFilesHtml()+'</div><button type="button" class="dr-btn dr-medical-editor-wide" id="drMedClearFiles">مسح المرفقات المختارة</button><label class="dr-field dr-medical-editor-wide"><span>الملاحظات</span><textarea id="drMedNotes">'+esc(draft.notes||"")+'</textarea></label></div>';
+    $("drMedBeneficiaryChoice").addEventListener("change",applyMedicalBeneficiaryChoice);
+    $("drMedAttachments").addEventListener("change",function(){medicalEditorState.files=Array.from(this.files||[]);renderMedicalEditorFiles();});
+    $("drMedClearFiles").addEventListener("click",function(){medicalEditorState.files=[];$("drMedAttachments").value="";renderMedicalEditorFiles();});
+    $("drMedExpectedCost").addEventListener("input",function(){if(!val("drMedRequestedAmount"))setVal("drMedRequestedAmount",this.value);});
+    if(index<0)applyMedicalBeneficiaryChoice();
+    modal.classList.add("is-open");modal.setAttribute("aria-hidden","false");document.body.classList.add("dr-medical-editor-open");
+  }
+  function closeMedicalEditor(){
+    var modal=$("drMedicalEditor");if(modal){modal.classList.remove("is-open");modal.setAttribute("aria-hidden","true");}
+    document.body.classList.remove("dr-medical-editor-open");medicalEditorState={mode:"draft",index:-1,research:null,files:[]};
+  }
+  function collectMedicalEditorDraft(){
+    var serviceTypes=Array.from(document.querySelectorAll('input[name="drMedicalServiceType"]:checked')).map(function(input){return input.value;});
+    var other=val("drMedOtherService");if(other&&serviceTypes.indexOf("أخرى")===-1)serviceTypes.push("أخرى");
+    var attachmentType=val("drMedAttachmentType")||"مرفق طبي";
+    return {beneficiaryKey:val("drMedBeneficiaryChoice"),beneficiaryName:val("drMedBeneficiaryName"),relation:val("drMedRelation"),age:val("drMedAge"),phone:val("drMedPhone"),nationalId:val("drMedNationalId"),serviceTypes:serviceTypes,otherService:other,requestNature:val("drMedRequestNature")||"تنفيذ مرة واحدة",diagnosis:val("drMedDiagnosis"),specialty:val("drMedSpecialty"),priority:val("drMedPriority")||"عادي",providerName:val("drMedProviderName"),status:"جديد",expectedCost:val("drMedExpectedCost"),requestedAmount:val("drMedRequestedAmount"),approvedAmount:val("drMedApprovedAmount"),paidAmount:val("drMedPaidAmount"),notes:val("drMedNotes"),attachmentType:attachmentType,attachments:(medicalEditorState.files||[]).map(function(file){return {file:file,type:attachmentType};})};
+  }
+  async function saveMedicalEditor(){
+    var draft=collectMedicalEditorDraft();
+    if(!draft.beneficiaryName){toast("اسم متلقي الخدمة مطلوب","warning");return;}
+    if(!draft.serviceTypes.length&&!draft.otherService){toast("اختر نوع خدمة واحدًا على الأقل","warning");return;}
+    if(medicalEditorState.mode==="direct"){
+      var api=medicalBridge(),button=$("drMedicalEditorSave");
+      if(!api||typeof api.createLinkedResearchRequest!=="function"){toast("ربط الخدمات الطبية غير متاح في هذه النسخة","error");return;}
+      button.disabled=true;button.textContent="جاري الحفظ...";
+      try{
+        var result=await api.createLinkedResearchRequest(medicalEditorState.research,draft,{silent:true,refresh:false});
+        var research=medicalEditorState.research;closeMedicalEditor();
+        toast(result.warning?"تم حفظ الخدمة، مع ملاحظة في المرفقات: "+result.warning:"تم حفظ الخدمة الطبية وربطها بالبحث",result.warning?"warning":"success",result.warning?7000:3500);
+        if(api.refreshInBackground)api.refreshInBackground();
+        await renderDetailsLinkedMedical(research);
+      }catch(error){toast(error&&error.message||"تعذر حفظ الخدمة الطبية","error",7000);}
+      finally{button.disabled=false;button.textContent="اعتماد الخدمة";}
+      return;
+    }
+    if(medicalEditorState.index>=0)medicalDrafts[medicalEditorState.index]=draft;else medicalDrafts.push(draft);
+    renderMedicalManager();closeMedicalEditor();
+  }
+  function medicalManagerActionHandler(event){
+    var add=event.target&&event.target.closest&&event.target.closest("[data-dr-add-medical-draft]");if(add){openMedicalEditor("draft",-1);return;}
+    var edit=event.target&&event.target.closest&&event.target.closest("[data-dr-edit-medical-draft]");if(edit){openMedicalEditor("draft",Number(edit.getAttribute("data-dr-edit-medical-draft")));return;}
+    var remove=event.target&&event.target.closest&&event.target.closest("[data-dr-delete-medical-draft]");if(remove){var index=Number(remove.getAttribute("data-dr-delete-medical-draft"));if(Number.isInteger(index)&&index>=0&&confirm("حذف الخدمة الطبية المضافة من البحث؟")){medicalDrafts.splice(index,1);renderMedicalManager();}}
+  }
+  async function saveMedicalDraftsForResearch(research){
+    var pending=medicalDrafts.slice(),api=medicalBridge(),success=0,warnings=[],failures=[];
+    if(!pending.length)return {success:0,warnings:warnings,failures:failures};
+    if(!api||typeof api.createLinkedResearchRequest!=="function")return {success:0,warnings:warnings,failures:pending.map(function(draft){return {draft:draft,error:new Error("ربط الخدمات الطبية غير متاح")};})};
+    for(const draft of pending){
+      try{var result=await api.createLinkedResearchRequest(research,draft,{silent:true,refresh:false});success+=1;if(result.warning)warnings.push(result.warning);}
+      catch(error){failures.push({draft:draft,error:error});}
+    }
+    medicalDrafts=failures.map(function(item){return item.draft;});
+    try{existingLinkedMedicalRows=await api.getByResearchId(research.id);}catch(_){ }
+    renderMedicalManager();
+    if(success&&api.refreshInBackground)api.refreshInBackground();
+    return {success:success,warnings:warnings,failures:failures};
+  }
+
+  function linkedMedicalDetailsRowsHtml(rows){
+    if(!rows.length)return '<div class="dr-medical-empty">لا توجد خدمات طبية مرتبطة بهذا البحث.</div>';
+    return '<div class="dr-details-medical-list">'+rows.map(function(row){return '<article class="dr-details-medical-item"><button type="button" data-dr-open-linked-medical="'+esc(row.id||row.medicalId||"")+'"><b>'+esc(row.beneficiaryName||"بدون اسم")+'</b><small>'+esc([row.relation,medicalServiceLabel(row),row.medicalId].filter(Boolean).join(" • "))+'</small></button><span>'+esc(row.status||"جديد")+'</span></article>';}).join("")+'</div>';
+  }
+  function linkedMedicalDetailsSectionHtml(){
+    return '<section class="dr-details-section" id="drLinkedMedicalDetails"><div class="dr-details-medical-head"><h3>الخدمات الطبية المرتبطة</h3>'+(can("canAddMedical")?'<button type="button" class="dr-btn primary" data-dr-add-linked-medical>+ إضافة خدمة طبية</button>':'')+'</div><div class="dr-details-medical-loading">جاري تحميل الخدمات المرتبطة...</div></section>';
+  }
+  async function renderDetailsLinkedMedical(research){
+    var host=$("drLinkedMedicalDetails");if(!host||!research)return;
+    var api=medicalBridge(),rows=[];
+    try{if(api&&typeof api.getByResearchId==="function")rows=await api.getByResearchId(research.id);}
+    catch(error){host.innerHTML='<div class="dr-medical-empty">تعذر تحميل الخدمات الطبية المرتبطة: '+esc(error&&error.message||"خطأ غير معروف")+'</div>';return;}
+    host.innerHTML='<div class="dr-details-medical-head"><h3>الخدمات الطبية المرتبطة — '+rows.length.toLocaleString("ar-EG")+'</h3>'+(can("canAddMedical")?'<button type="button" class="dr-btn primary" data-dr-add-linked-medical>+ إضافة خدمة طبية</button>':'')+'</div>'+linkedMedicalDetailsRowsHtml(rows);
   }
 
   function researchImageIds(side){
@@ -645,14 +990,12 @@
         '<label class="dr-field"><span>التعليم</span><select id="drEducation"><option value="">اختر</option>'+optionList(EDUCATION, normalizeEducation(row.education))+'</select></label>'+
         '<div class="dr-full dr-warning" id="drNationalWarning"></div>'+
       '</div>')+
-      section("صور البطاقة الشخصية", '<div class="dr-image-grid">'+researchImageUploaderHtml("front","وجه البطاقة")+researchImageUploaderHtml("back","ظهر البطاقة")+'</div><div class="dr-image-note">الصور اختيارية. عند نقص صورة الوجه أو الظهر سيظهر تنبيه يسمح بالرجوع أو متابعة الحفظ، وكل صورة مختارة تمر على محرر القص والتدوير والتحسين.</div><div id="drResearchImageStatus" class="dr-image-status"></div>')+
+      section("صور البطاقة الشخصية", '<div class="dr-image-grid">'+researchImageUploaderHtml("front","وجه البطاقة")+researchImageUploaderHtml("back","ظهر البطاقة")+'</div><div class="dr-image-note">تأكد من قص حدود الصور بشكل ملائم للطباعة.</div><div id="drResearchImageStatus" class="dr-image-status"></div>')+
       section("الحالة الاجتماعية", '<div class="dr-grid">'+
         '<label class="dr-field"><span>الحالة</span><select id="drMaritalStatus"><option value="">اختر</option>'+optionList(MARITAL, row.marital_status)+'</select></label>'+
         '<label class="dr-field"><span>اسم الزوج / الزوجة</span><input id="drSpouseName" value="'+esc(row.spouse_name || "")+'"></label>'+
         '<label class="dr-field"><span>عدد الأبناء</span><input id="drChildrenCount" inputmode="numeric" value="'+esc(row.children_count == null ? "" : row.children_count)+'"></label>'+
-        '<div class="dr-full">'+tableRows("family", [
-          {key:"name", label:"الاسم"}, {key:"relation", label:"الصلة"}, {key:"age", label:"السن"}, {key:"education", label:"التعليم"}, {key:"health_note", label:"الحالة الصحية / ملاحظة"}
-        ], row.family_members)+'</div></div>')+
+        '<div class="dr-full">'+collectionListHtml("family")+'</div></div>')+
       section("الحالة الاقتصادية", '<div class="dr-grid">'+
         '<label class="dr-field"><span>العمل</span><input id="drWork" value="'+esc(row.work || "")+'"></label>'+
         '<label class="dr-field"><span>الدخل من هذا العمل</span><input id="drWorkIncome" inputmode="decimal" value="'+esc(row.work_income == null ? "" : row.work_income)+'"></label>'+
@@ -663,7 +1006,7 @@
         '<label class="dr-field dr-full"><span>تفاصيل الأملاك / الأصول</span><textarea id="drAssetsDetails">'+esc(row.assets_details || "")+'</textarea></label>'+
         '<label class="dr-field"><span>هل توجد ديون؟</span><select id="drHasDebts"><option value="">اختر</option><option value="yes">نعم</option><option value="no">لا</option></select></label>'+
         '<div class="dr-grid dr-full" id="drDebtsBox">'+
-          '<label class="dr-field"><span>مجدولة؟</span><select id="drDebtsScheduled"><option value="">اختر</option><option value="yes">نعم</option><option value="no">لا</option></select></label>'+
+          '<label class="dr-field"><span>هل الديون مجدولة شهريًا؟</span><select id="drDebtsScheduled"><option value="">اختر</option><option value="yes">نعم</option><option value="no">لا</option></select></label>'+
           '<label class="dr-field"><span>إجمالي الديون</span><input id="drDebtsTotal" inputmode="decimal" value="'+esc(row.debts_total == null ? "" : row.debts_total)+'"></label>'+
           '<label class="dr-field"><span>سبب الديون</span><input id="drDebtsReason" value="'+esc(row.debts_reason || "")+'"></label>'+
           '<label class="dr-field"><span>الصلة بالدائن أو صاحب الدين</span><input id="drCreditorRelation" value="'+esc(row.creditor_relation || "")+'"></label>'+
@@ -680,9 +1023,8 @@
       section("الحالة الصحية", '<div class="dr-grid">'+
         '<label class="dr-field"><span>هل يوجد تأمين صحي؟</span><select id="drHasHealthInsurance"><option value="">اختر</option><option value="yes">نعم</option><option value="no">لا</option></select></label>'+
         '<label class="dr-field"><span>هل يوجد مرض مزمن؟</span><select id="drHasChronicDisease"><option value="">اختر</option><option value="yes">نعم</option><option value="no">لا</option><option value="unknown">غير محدد</option></select></label>'+
-        '<div class="dr-full" id="drPatientsBox">'+tableRows("patients", [
-          {key:"patient_name", label:"اسم المريض"}, {key:"disease_details", label:"تفاصيل المرض"}, {key:"treatment_cost", label:"تكلفة العلاج"}
-        ], row.chronic_patients)+'</div></div>')+
+        '<div class="dr-full" id="drPatientsBox">'+collectionListHtml("patients")+'</div></div>')+
+      section("الخدمات الطبية المرتبطة", medicalManagerHtml())+
       section("قصة الأسرة", '<div class="dr-grid"><label class="dr-field dr-full"><span>قصة الأسرة</span><textarea id="drFamilyStory">'+esc(row.family_story || "")+'</textarea></label></div>')+
       '<div class="dr-actions"><button class="dr-btn" id="drBackBtn2">رجوع</button><button class="dr-btn primary" id="drSaveBtn2">حفظ البحث</button></div>'+
       '</div>';
@@ -701,6 +1043,8 @@
     if(id && !can("canEdit")){ toast("ليس لديك صلاحية تعديل البحث", "warning"); return; }
     currentMode = "form";
     editingId = id || "";
+    medicalDrafts = [];
+    existingLinkedMedicalRows = [];
     ensureStyles(); ensureSection();
     var page = $("detailedResearchPage");
     page.innerHTML = '<div class="dr-empty">جاري تجهيز الاستمارة...</div>';
@@ -711,10 +1055,13 @@
         var row = result[0];
         row = row || {};
         currentResearchImages = result[2] || {front:null,back:null};
+        setCollectionRows("family", row.family_members);
+        setCollectionRows("patients", row.chronic_patients);
         page.innerHTML = '<div class="dr-hero"><h2>'+(id ? "تعديل بحث حالة تفصيلي" : "إضافة بحث حالة تفصيلي")+'</h2><p>استمارة رسمية ثابتة الحقول للبحث الاجتماعي والتوثيق.</p></div>' + formHtml(row);
         applyFormValues(row);
         bindForm();
         registerResearchImageUploaders();
+        if(id) loadExistingMedicalForForm(id);
       })
       .catch(function(error){ page.innerHTML = '<div class="dr-empty">'+esc(describeError(error))+'</div>'; });
   }
@@ -723,25 +1070,8 @@
     ["drSaveBtn","drSaveBtn2"].forEach(function(id){ $(id).addEventListener("click", saveForm); });
     $("drNationalId").addEventListener("input", refreshAge);
     ["drHasDebts","drHousingType","drHasChronicDisease"].forEach(function(id){ $(id).addEventListener("change", refreshConditional); });
-    document.querySelectorAll("[data-dr-add-row]").forEach(function(btn){
-      btn.addEventListener("click", function(){
-        var name = btn.getAttribute("data-dr-add-row");
-        var table = document.querySelector('table[data-dr-table="'+name+'"]');
-        var columns = name === "family"
-          ? [{key:"name",label:"الاسم"},{key:"relation",label:"الصلة"},{key:"age",label:"السن"},{key:"education",label:"التعليم"},{key:"health_note",label:"الحالة الصحية / ملاحظة"}]
-          : [{key:"patient_name",label:"اسم المريض"},{key:"disease_details",label:"تفاصيل المرض"},{key:"treatment_cost",label:"تكلفة العلاج"}];
-        table.querySelector("tbody").insertAdjacentHTML("beforeend", tableRowHtml(name, columns, {}));
-      });
-    });
-    document.addEventListener("click", removeRowHandler, true);
-  }
-  function removeRowHandler(event){
-    var btn = event.target && event.target.closest && event.target.closest("[data-dr-remove-row]");
-    if(!btn || !$("detailedResearch") || !$("detailedResearch").classList.contains("active")) return;
-    var tbody = btn.closest("tbody");
-    var row = btn.closest("tr");
-    if(tbody && row && tbody.querySelectorAll("tr").length > 1) row.remove();
-    else if(row) row.querySelectorAll("input").forEach(function(input){ input.value = ""; });
+    var form = document.querySelector("#detailedResearch .dr-form");
+    if(form) form.addEventListener("click", function(event){collectionActionHandler(event);medicalManagerActionHandler(event);});
   }
   function refreshAge(){
     var result = calculateAgeFromNationalId(val("drNationalId"));
@@ -758,15 +1088,7 @@
     if($("drPatientsBox")) $("drPatientsBox").style.display = chronic ? "" : "none";
   }
   function readTable(name){
-    var table = document.querySelector('table[data-dr-table="'+name+'"]');
-    if(!table) return [];
-    return Array.from(table.querySelectorAll("tbody tr")).map(function(tr){
-      var out = {};
-      tr.querySelectorAll("[data-dr-row-field]").forEach(function(input){
-        out[input.getAttribute("data-dr-row-field")] = String(input.value || "").trim();
-      });
-      return out;
-    }).filter(function(row){
+    return collectionRows(name).map(function(row){ return Object.assign({}, row); }).filter(function(row){
       return Object.keys(row).some(function(key){ return String(row[key] || "").trim(); });
     });
   }
@@ -825,6 +1147,8 @@
     var ageInfo = calculateAgeFromNationalId(val("drNationalId"));
     if(!ageInfo.valid && !confirm(ageInfo.message + "\nهل تريد الحفظ بدون اعتماد السن؟")) return;
     if(!validateResearchImagesBeforeSave()) return;
+    if(medicalDrafts.length && !can("canAddMedical")){ toast("ليس لديك صلاحية حفظ الخدمات الطبية المضافة داخل البحث", "error", 6500); return; }
+    if(medicalDrafts.length && (!medicalBridge() || typeof medicalBridge().createLinkedResearchRequest !== "function")){ toast("تعذر تجهيز ربط الخدمات الطبية في هذه النسخة", "error", 6500); return; }
     var btns = [$("drSaveBtn"), $("drSaveBtn2")].filter(Boolean);
     btns.forEach(function(btn){ btn.disabled = true; btn.textContent = "جاري الحفظ..."; });
     try{
@@ -856,7 +1180,19 @@
         toast("تم حفظ بيانات البحث، لكن تعذر حفظ إحدى صور البطاقة: " + (imageError && imageError.message || "خطأ غير معروف") + ". الاستمارة ما زالت مفتوحة لإعادة المحاولة دون إنشاء بحث مكرر.", "error", 9000);
         return;
       }
-      toast(changedImages.length ? "تم حفظ البحث وصور البطاقة" : "تم حفظ بحث الحالة التفصيلي", "success");
+      var medicalResult = await saveMedicalDraftsForResearch(saved);
+      if(medicalResult.failures.length){
+        editingId = saved.id;
+        setVal("drResearchCode", saved.research_code || "");
+        var firstMedicalError = medicalResult.failures[0] && medicalResult.failures[0].error;
+        toast("تم حفظ البحث"+(medicalResult.success?" و"+medicalResult.success.toLocaleString("ar-EG")+" خدمة طبية":"")+"، وتعذر حفظ "+medicalResult.failures.length.toLocaleString("ar-EG")+" خدمة. الخدمات غير المحفوظة ما زالت موجودة لإعادة المحاولة. "+(firstMedicalError&&firstMedicalError.message||""), "error", 10000);
+        return;
+      }
+      if(medicalResult.success){
+        toast("تم حفظ البحث و"+medicalResult.success.toLocaleString("ar-EG")+" خدمة طبية مرتبطة به"+(medicalResult.warnings.length?"، مع ملاحظة في بعض المرفقات":""), medicalResult.warnings.length?"warning":"success", medicalResult.warnings.length?8000:4000);
+      }else{
+        toast(changedImages.length ? "تم حفظ البحث وصور البطاقة" : "تم حفظ بحث الحالة التفصيلي", "success");
+      }
       editingId = saved && saved.id || editingId;
       var savedId = editingId;
       renderListSkeleton();
@@ -909,6 +1245,8 @@
   }
   function detailsLayerCanCloseOnEscape(){
     var lightbox = $("imgLightbox");
+    var medicalEditor = $("drMedicalEditor");
+    if(medicalEditor && medicalEditor.classList.contains("is-open")) return false;
     return !(lightbox && lightbox.classList.contains("open"));
   }
   function ensureDetailsModal(){
@@ -921,6 +1259,16 @@
     modal.innerHTML = '<div class="dr-details-backdrop" data-dr-close-details></div><div class="dr-details-dialog" role="dialog" aria-modal="true" aria-labelledby="drDetailsTitle"><header class="dr-details-header"><div><span class="dr-details-kicker">بحث حالة تفصيلي</span><h2 id="drDetailsTitle">تفاصيل البحث</h2></div><button type="button" class="dr-details-close" data-dr-close-details aria-label="إغلاق">×</button></header><div id="drDetailsBody" class="dr-details-body"><div class="dr-empty">جاري تحميل التفاصيل...</div></div><footer class="dr-details-footer"><button class="dr-btn" id="drViewEdit">تعديل</button><button class="dr-btn" id="drViewPrint">طباعة PDF</button><button class="dr-btn primary" id="drViewMedical">إضافة خدمة طبية</button></footer></div>';
     document.body.appendChild(modal);
     modal.querySelectorAll("[data-dr-close-details]").forEach(function(element){ element.addEventListener("click", closeDetailedResearchDetails); });
+    modal.addEventListener("click",function(event){
+      var add=event.target&&event.target.closest&&event.target.closest("[data-dr-add-linked-medical]");
+      if(add&&activeDetailsResearchRow){openMedicalEditor("direct",-1,activeDetailsResearchRow);return;}
+      var open=event.target&&event.target.closest&&event.target.closest("[data-dr-open-linked-medical]");
+      if(open){
+        var id=open.getAttribute("data-dr-open-linked-medical"),api=medicalUi();
+        if(!api||typeof api.openDetails!=="function"){toast("تعذر فتح تفاصيل الخدمة الطبية","error");return;}
+        leaveDetailedResearchDetails(function(){api.openDetails(id);});
+      }
+    });
     return modal;
   }
   function hideDetailedResearchDetails(){
@@ -933,6 +1281,7 @@
     document.body.classList.remove("dr-details-open");
     activeDetailsId = "";
     activeDetailsSnapshot = null;
+    activeDetailsResearchRow = null;
     if(snapshot) setTimeout(function(){ window.scrollTo({top:Number(snapshot.scrollY)||0,left:0,behavior:"auto"}); },0);
   }
   function closeDetailedResearchDetails(){
@@ -1031,6 +1380,7 @@
         {key:"patient_name",label:"اسم المريض"},{key:"disease_details",label:"تفاصيل المرض"},{key:"treatment_cost",label:"تكلفة العلاج"}
       ], row.chronic_patients)+
       story+
+      linkedMedicalDetailsSectionHtml()+
       '<section class="dr-details-section"><h3>صور البطاقة الشخصية</h3>'+researchImagesViewHtml(viewImages,row)+'</section>'+
       viewSection("معلومات السجل", meta);
   }
@@ -1048,11 +1398,13 @@
     var row = result[0];
     var viewImages = result[1] || {front:null,back:null};
     if(!row) return;
+    activeDetailsResearchRow = row;
     await resolveProfileNames([row.created_by,row.updated_by]);
     var title = $("drDetailsTitle");
     if(title) title.textContent = (row.beneficiary_name || "تفاصيل البحث") + " — " + (row.research_code || "");
     var body = $("drDetailsBody");
     if(body) body.innerHTML = buildFullDetailsHtml(row, viewImages);
+    renderDetailsLinkedMedical(row);
     var editButton = $("drViewEdit"), printButton = $("drViewPrint"), medicalButton = $("drViewMedical");
     if(editButton) editButton.onclick = function(){ leaveDetailedResearchDetails(function(){ openForm(row.id); }); };
     if(printButton) printButton.onclick = function(){
@@ -1060,7 +1412,7 @@
       var printWindow = openPrintShell();
       if(printWindow) printResearch(row, printWindow, viewImages);
     };
-    if(medicalButton) medicalButton.onclick = function(){ leaveDetailedResearchDetails(function(){ openMedicalFromResearch(row); }); };
+    if(medicalButton) medicalButton.onclick = function(){ openMedicalEditor("direct",-1,row); };
   }
   async function printById(id, printWindow){
     try{

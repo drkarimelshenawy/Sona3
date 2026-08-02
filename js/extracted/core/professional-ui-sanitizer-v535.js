@@ -5,7 +5,7 @@
   if(window.__SONA3_V535_PRO_UI_SANITIZER__) return;
   window.__SONA3_V535_PRO_UI_SANITIZER__ = true;
 
-  const TECH_RE = /(Supabase|Apps Script|Google Sheet|Google Drive|Edge Function|Edge Functions|R2|Worker|worker|bridge|schema|RLS|profiles|audit_logs|export_templates|notification_reads|settings|system_settings|public\.|\/rest\/v1|\/auth\/v1|rnliavliecgcfpocriya|script\.google|macros\/s|جوجل|سوبابيز|ابب\s*سكريبت|آب\s*سكريبت|قاعدة البيانات|جدول|الخادم|السكيما|الصلاحيات التقنية)/i;
+  const TECH_RE = /(Supabase|Apps Script|Google Sheet|Google Drive|Edge Function|Edge Functions|R2|Worker|worker|bridge|schema|RLS|profiles|audit_logs|export_templates|notification_reads|settings|system_settings|public\.|\/rest\/v1|\/auth\/v1|rnliavliecgcfpocriya|script\.google|macros\/s|جوجل|سوبابيز|ابب\s*سكريبت|آب\s*سكريبت|قاعدة البيانات|الخادم|السكيما|الصلاحيات التقنية)/i;
   const LOGIN_RE = /(invalid login credentials|invalid credentials|jwt|token|فشل تسجيل الدخول|لم يتم تسجيل الدخول|كلمة مرور المستخدم|auth|session)/i;
   const LOADING_RE = /(جاري|تحميل|حفظ|حذف|تحديث|تجهيز|استعادة|فتح|إنشاء|انشاء|رفع|processing|loading|saving|deleting|updating)/i;
   const FIELD_LABELS = Object.freeze({
@@ -98,8 +98,19 @@
     window.showLoader = wrapped;
   }
 
+  const MESSAGE_SCOPE_SELECTOR = [
+    ".toast", ".toast-message", "#toastContainer", ".notification", ".notification-message",
+    "#globalLoader", "#globalLoaderText", ".loader-message", ".loader-text",
+    "[role=alert]", "[aria-live=polite]", "[aria-live=assertive]", ".error-message", ".status-message"
+  ].join(",");
+
+  function isMessageTextNode(node){
+    var parent = node && node.parentElement;
+    return !!(parent && parent.closest && parent.closest(MESSAGE_SCOPE_SELECTOR));
+  }
+
   function sanitizeNodeText(node){
-    if(!node || node.nodeType !== 3) return;
+    if(!node || node.nodeType !== 3 || !isMessageTextNode(node)) return;
     const value = node.nodeValue || "";
     if(TECH_RE.test(value) || LOGIN_RE.test(value)){
       node.nodeValue = LOADING_RE.test(value)
@@ -110,9 +121,15 @@
 
   function sanitizeTree(root){
     try{
-      const walker = document.createTreeWalker(root || document.body, NodeFilter.SHOW_TEXT);
-      let node;
-      while((node = walker.nextNode())) sanitizeNodeText(node);
+      var scope = root && root.querySelectorAll ? root : document;
+      var containers = [];
+      if(scope.matches && scope.matches(MESSAGE_SCOPE_SELECTOR)) containers.push(scope);
+      if(scope.querySelectorAll) containers = containers.concat(Array.from(scope.querySelectorAll(MESSAGE_SCOPE_SELECTOR)));
+      containers.forEach(function(container){
+        const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+        let node;
+        while((node = walker.nextNode())) sanitizeNodeText(node);
+      });
     }catch(_){}
   }
 

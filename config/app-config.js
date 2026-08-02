@@ -1,6 +1,35 @@
 (function(){
   "use strict";
 
+  // Local previews must not be controlled by an old production service worker.
+  // config/app-config.js is network-first, so this reset still runs even when
+  // a stale worker has cached the rest of the application shell.
+  var localHost = /^(localhost|127\.0\.0\.1|::1)$/.test(String(location.hostname || ""));
+  if(localHost && "serviceWorker" in navigator){
+    var resetKey = "sona3-local-sw-reset-v620-dmi-bootfix1";
+    if(sessionStorage.getItem(resetKey) !== "done"){
+      var wasControlled = !!navigator.serviceWorker.controller;
+      var unregister = navigator.serviceWorker.getRegistrations()
+        .then(function(registrations){
+          return Promise.all(registrations.map(function(registration){ return registration.unregister(); }));
+        })
+        .catch(function(){ return []; });
+      var clearCaches = (window.caches && caches.keys)
+        ? caches.keys().then(function(keys){
+            return Promise.all(
+              keys
+                .filter(function(name){ return /^sona3-.*-static$/.test(name); })
+                .map(function(name){ return caches.delete(name); })
+            );
+          }).catch(function(){ return []; })
+        : Promise.resolve([]);
+      Promise.all([unregister, clearCaches]).finally(function(){
+        sessionStorage.setItem(resetKey, "done");
+        if(wasControlled) location.reload();
+      });
+    }
+  }
+
   window.SONA3_CONFIG = Object.assign({
     appName: "منظومة حالات صناع الحياة أبو المطامير",
     appShortName: "صناع الحياة",

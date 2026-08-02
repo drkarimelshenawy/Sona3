@@ -225,6 +225,24 @@ if (manifest.start_url !== "/" || manifest.id !== "/") fail("PWA start URL/id mu
 if (shellMatch && /splash-(?:bg|logo)-v619/.test(shellMatch[1])) fail("Service worker still precaches custom splash assets");
 const releaseCss = read("css/release/sona3-v619-release.css");
 if (!releaseCss.includes("#sidePanel .sidebar-dark-toggle{left:54px!important}")) fail("Sidebar dark-mode/close-button spacing fix is missing");
+const detailedResearchSource = read("js/extracted/features/detailed-research/detailed-research.js");
+const uiSanitizerSource = read("js/extracted/core/professional-ui-sanitizer-v535.js");
+if (!detailedResearchSource.includes("تأكد من قص حدود الصور بشكل ملائم للطباعة.")) fail("Detailed research image guidance is stale");
+if (!detailedResearchSource.includes("+ إضافة فرد من العائلة") || !detailedResearchSource.includes("+ إضافة حالة مرضية")) fail("Detailed research compact collection editors are missing");
+if (detailedResearchSource.includes('data-dr-table="family"') || detailedResearchSource.includes('data-dr-table="patients"')) fail("Detailed research horizontal sub-tables remain");
+if (!detailedResearchSource.includes("هل الديون مجدولة شهريًا؟")) fail("Debt scheduling label is incorrect");
+if (!uiSanitizerSource.includes("MESSAGE_SCOPE_SELECTOR") || uiSanitizerSource.includes("|جدول|")) fail("UI sanitizer can still rewrite static form labels");
+
+const medicalBridgeSource = read("js/extracted/sona3-v085-medical-supabase-bridge.js");
+const medicalSaveSegment = medicalBridgeSource.match(/async function saveRemoteForm\(\)\{[\s\S]*?\n  async function deleteRemote/)?.[0] || "";
+for (const token of ["fetchWithTimeout", "REQUEST_TIMEOUT_MS", "refreshRemoteAfterSave", "upsertSavedRemoteItem"]) {
+  if (!medicalBridgeSource.includes(token)) fail(`Medical save stability misses ${token}`);
+}
+for (const column of ["expected_cost", "requested_amount", "approved_amount", "paid_amount"]) {
+  if (!medicalBridgeSource.includes(`${column}: nullableNumberValue`)) fail(`Medical finance field is not nullable: ${column}`);
+}
+if (medicalSaveSegment.includes("await loadRemote()")) fail("Medical save still blocks on full list refresh");
+if (!fs.existsSync(path.join(root,"tests/medical-save-flow.mjs"))) fail("Medical save browserless regression test is missing");
 
 const bundleManifest = JSON.parse(read("scripts/runtime-bundle-sources.json"));
 const expectedCssBundle = bundleManifest.css.map((relative) =>

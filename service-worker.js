@@ -1,6 +1,6 @@
 /* Sona3 V6.2.0 — atomic app shell, version owner and developer-center isolation. */
 const SONA3_APP_VERSION = "v6.2.0";
-const SONA3_SW_VERSION = "sona3-v620-20260801-hotfix-dr-image-education";
+const SONA3_SW_VERSION = "sona3-v620-20260802-detailed-medical-integration-bootfix1";
 // Release lineage: sona3-v620-20260730-remediation2
 const SONA3_STATIC_CACHE = `${SONA3_SW_VERSION}-static`;
 const CACHE_READY_PATH = "__sona3_v620_release_ready__";
@@ -84,7 +84,17 @@ function validResponseFor(response, requestOrPath){
   const type = contentType(response);
   const kind = expectedKind(requestOrPath);
 
-  if(kind === "style") return type.includes("text/css");
+  if(kind === "style"){
+    // Some Android localhost servers return valid .css files as text/plain,
+    // application/octet-stream, or without a Content-Type header. Reject only
+    // HTML/fallback documents while accepting those safe local MIME variants.
+    return !type.includes("text/html") && (
+      type.includes("text/css")
+      || type.includes("text/plain")
+      || type.includes("application/octet-stream")
+      || type === ""
+    );
+  }
   if(kind === "script"){
     return type.includes("javascript")
       || type.includes("ecmascript")

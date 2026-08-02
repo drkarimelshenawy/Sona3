@@ -5,9 +5,12 @@
   if(window.__SONA3_V600_PWA_UPDATE__) return;
   window.__SONA3_V600_PWA_UPDATE__ = true;
 
+  var isLocalDevelopment = /^(localhost|127\.0\.0\.1|::1)$/.test(String(location.hostname || ""));
+
   if(
     !("serviceWorker" in navigator) ||
-    !/^https?:$/.test(location.protocol)
+    !/^https?:$/.test(location.protocol) ||
+    isLocalDevelopment
   ){
     return;
   }
