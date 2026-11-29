@@ -1,0 +1,2 @@
+# 6.2.6 smart-update acceptance
+Only normal sidebar update check; no pilot dialog. Existing paired devices retain pairing and consent. New notification installations use dedicated Firebase anonymous identity and separate owner-readable registration, no case/user identity. Anonymous authentication is not device attestation. Web permission requires a user gesture; Android OS permission remains authoritative. No extra analytics SDK. Test delivery from 62006 to 62007 using real signed artifact and owner-published release record, then verify actual device. No silent install.

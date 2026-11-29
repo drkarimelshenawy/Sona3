@@ -43,6 +43,8 @@ final class VerifiedPilotApk {
             try {
                 File directory=new File(activity.getCacheDir(),"documents");
                 if(!directory.isDirectory()&&!directory.mkdirs())throw new java.io.IOException();
+                File[] stale=directory.listFiles((dir,name)->name.startsWith("sona3-update-")&&name.endsWith(".apk"));
+                if(stale!=null)for(File old:stale)if(System.currentTimeMillis()-old.lastModified()>86400000L)old.delete();
                 file=File.createTempFile("sona3-update-",".apk",directory);
                 if(!download(file,address).equals(expected)||!authentic(activity,file,code))throw new SecurityException();
                 File verified=file;

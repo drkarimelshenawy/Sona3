@@ -34,7 +34,7 @@
       pending.delete(reply.id);
       global.clearTimeout(request.timeout);
       if (reply.ok) request.resolve(reply.value);
-      else {const e=Error('تعذر إتمام العملية على Android');e.code=/^[a-z-]{1,60}$/.test(reply.code??'')?reply.code:'native-operation-failed';request.reject(e);}
+      else {const e=Error('تعذر إتمام العملية على Android');e.code=/^[a-z_-]{1,60}$/.test(reply.code??'')?reply.code:'native-operation-failed';request.reject(e);}
     };
   }
 
