@@ -47,8 +47,8 @@ assert.equal((await client.registerDevice({storage,now:now+5000,fetchImpl:()=>{
 }})).status,'deferred');
 console.log('PASS owner-paired pilot registration and heartbeat cooldown');
 
-assert.equal(client.identity.buildNumber,62004);
-assert.equal(client.identity.version,'6.2.3-dev');
+assert.equal(client.identity.buildNumber,62005);
+assert.equal(client.identity.version,'6.2.4-dev');
 const read=(p)=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 assert.match(read('platform/android/app/src/main/java/com/sona3/app/MainActivity.java'),/onRequestPermissionsResult/);
 assert.doesNotMatch(read('platform/android/app/src/main/java/com/sona3/app/MainActivity.java'),/addFlags\(WindowManager.LayoutParams.FLAG_SECURE\)/);
@@ -65,3 +65,28 @@ assert.match(read('shared/push/worker.js'),/importScripts\(/);
 assert.match(read('shared/push/worker.js'),/classic-compat-11\.10\.0/);
 assert.match(read('shared/push/client.mjs'),/await verifyPushWorker\(registration\)/);
 console.log('PASS classic Firebase worker and initialization handshake');
+
+const gradle=read('platform/android/app/build.gradle'), manifest=read('platform/android/app/src/main/AndroidManifest.xml'), native=read('platform/android/app/src/main/java/com/sona3/app/FirebasePilotDiagnostics.java');
+assert.match(gradle,/firebase-analytics'/);
+assert.match(gradle,/firebase-perf'/);
+assert.doesNotMatch(gradle,/implementation.*firebase-crashlytics|id ['"]com.google.firebase.firebase-perf/);
+for(const name of ['firebase_analytics_collection_enabled','firebase_performance_collection_enabled','google_analytics_automatic_screen_reporting_enabled','google_analytics_adid_collection_enabled','firebase_crashlytics_collection_enabled'])assert.ok(manifest.includes('android:name="'+name+'" android:value="false"'));
+assert.match(native,/logEvent\("sona3_pilot_diagnostic",event\)/);
+assert.match(native,/newTrace\("sona3_pilot_probe"\)/);
+assert.doesNotMatch(native,/setUserId\(|setUserProperty\(|recordException\(|newHttpMetric\(/);
+console.log('PASS native provider opt-in, fixed event and trace, no raw crash SDK or automatic network plugin');
+
+// Regression: revocation while the native crash counter is being read must not start a Firestore write.
+let readCount, writes=0;
+platform.statePilotMetrics=async()=>{};
+platform.peekPilotCrashes=()=>new Promise(resolve=>{readCount=resolve;});
+window.fetch=async()=>{writes++;return {ok:true,body:null};};
+await client.setPilotMetrics(true);
+const inflight=client.sendPilotMetrics();
+const stopped=client.setPilotMetrics(false);
+readCount(1);
+await Promise.all([inflight,stopped]);
+assert.equal(writes,0);
+await client.sendPilotMetrics();
+assert.equal(writes,0);
+console.log('PASS consent revocation during asynchronous metrics preparation');

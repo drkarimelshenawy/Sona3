@@ -3,7 +3,7 @@
   'use strict';
   const projectId = 'sona3';
   const platform = global.Sona3Platform.id;
-  const identity = Object.freeze({projectId, platform, version: '6.2.3-dev', buildNumber: 62004});
+  const identity = Object.freeze({projectId, platform, version: '6.2.4-dev', buildNumber: 62005});
   const gateway = 'https://appcore-poc.dr-karimelshenawy.workers.dev/api/v1/';
   const cacheKey = 'appcore:v1:sona3:' + platform;
   const defaults = () => ({maintenance:false, flags:{}, revision:0, source:'local'});
@@ -135,6 +135,8 @@
   }
   function forgetPilotDevice() {
     pairingEpoch++;
+    void setPilotMetrics(false).catch(()=>{});
+    if(global.Sona3Platform.stopFirebaseDiagnostics)void global.Sona3Platform.stopFirebaseDiagnostics().catch(()=>{});
     try { pilotStorage().removeItem(pilotDeviceKey); } catch (_) {}
   }
   if(global.document){
@@ -154,12 +156,12 @@
     if(!/^[a-f0-9]{64}$/.test(value?.token??'')){const e=Error('اقرن جهاز الاختبار أولاً');e.code='not-paired';throw e;}
     return 'projects/appcore-2026/databases/(default)/documents/pairedDevices/sona3/items/'+value.token;
   }
-  async function updatePilotFields(fields,timestamp){
+  async function updatePilotFields(fields,timestamp,options={}){
     const response=await global.fetch(firestoreUrl,{
-      method:'POST',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(7000),
+      method:'POST',credentials:'omit',redirect:'error',signal:options.signal??AbortSignal.timeout(7000),
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({writes:[{
-        update:{name:pairedName(),fields},updateMask:{fieldPaths:Object.keys(fields)},
+        update:{name:options.name??pairedName(),fields},updateMask:{fieldPaths:Object.keys(fields)},
         updateTransforms:[{fieldPath:timestamp,setToServerValue:'REQUEST_TIME'}],currentDocument:{exists:true}
       }]})
     });
@@ -192,27 +194,46 @@
       if(native)await native();else await (await getPilotPushModule()).disablePush();
     }
   }
+  let metricsPending,lastMetrics=0,metricsEpoch=0,metricsAbort=null,metricsTransition=Promise.resolve();
   async function setPilotMetrics(enabled){
     if(typeof enabled!=='boolean')throw Error('Invalid consent');
-    pairedName();
-    if(global.Sona3Platform.statePilotMetrics)await global.Sona3Platform.statePilotMetrics(enabled);
-    setConsent({...consent(),metrics:enabled});launches=enabled?1:0;errors=0;
+    const epoch=++metricsEpoch;
+    if(enabled)pairedName();
+    // Revoke synchronously, before any asynchronous native or network operation.
+    setConsent({...consent(),metrics:false});
+    launches=0;errors=0;
+    metricsAbort?.abort();
+    const pending=metricsPending;
+    const work=metricsTransition.catch(()=>{}).then(async()=>{
+      if(pending)await pending.catch(()=>{});
+      if(epoch!==metricsEpoch)return;
+      if(global.Sona3Platform.statePilotMetrics)await global.Sona3Platform.statePilotMetrics(enabled);
+      if(epoch!==metricsEpoch)return;
+      if(enabled){pairedName();setConsent({...consent(),metrics:true});launches=1;lastMetrics=0;}
+    });
+    metricsTransition=work;
+    return work;
   }
-  let metricsPending,lastMetrics=0;
   async function sendPilotMetrics(){
     if(metricsPending||!consent().metrics||Date.now()-lastMetrics<3600000)return;
+    const epoch=metricsEpoch,name=pairedName(),controller=new AbortController();
+    metricsAbort=controller;
+    const allowed=()=>epoch===metricsEpoch&&consent().metrics===true&&!controller.signal.aborted&&pairedName()===name;
     lastMetrics=Date.now();
+    const timer=setTimeout(()=>controller.abort(),7000);
     metricsPending=(async()=>{
       const count=await global.Sona3Platform.peekPilotCrashes?.()??0;
+      if(!allowed())return;
       const nativeCrashes=Number.isSafeInteger(count)?Math.min(1000,Math.max(0,count)):0;
       if(!launches&&!errors&&!nativeCrashes)return;
       const captured={launches,errors,startupBucket,nativeCrashes};
       const fields=Object.fromEntries(Object.entries(captured).map(([k,v])=>[k,{integerValue:String(v)}]));
-      await updatePilotFields({metrics:{mapValue:{fields}}},'metricsAt');
+      await updatePilotFields({metrics:{mapValue:{fields}}},'metricsAt',{name,signal:controller.signal});
+      if(!allowed())return;
       launches=Math.max(0,launches-captured.launches);errors=Math.max(0,errors-captured.errors);
       if(nativeCrashes)await global.Sona3Platform.ackPilotCrashes?.(nativeCrashes);
     })();
-    try{await metricsPending;}catch(error){lastMetrics=Date.now()-55*60*1000;throw error;}finally{metricsPending=null;}
+    try{await metricsPending;}catch(error){if(epoch===metricsEpoch){lastMetrics=Date.now()-55*60*1000;throw error;}}finally{clearTimeout(timer);metricsPending=null;if(metricsAbort===controller)metricsAbort=null;}
   }
   function readPilotDocument(collection,{fetchImpl=global.fetch.bind(global)}={}){
     return fetchImpl('https://firestore.googleapis.com/v1/projects/appcore-2026/databases/(default)/documents/'+collection+'/sona3',{
@@ -296,7 +317,7 @@
       const value=token.value.trim();token.value='';
       const result=await pairPilotDevice({token:value});return ({paired:'تم ربط الجهاز بنجاح',rejected:'رفض الربط؛ تحقق من الرمز أو مهلة التحديث',unavailable:'تعذر الاتصال بخدمة الربط',not_paired:'رمز الربط غير صالح',deferred:'الجهاز مرتبط بالفعل'})[result.status]??'تعذر تأكيد الربط';
     }),button('تفعيل إشعار اختبار',async()=>{await enablePilotPush(true);return 'تم تسجيل رمز الإشعارات؛ اختبر الإرسال من AppCore';}),button('إيقاف إشعارات الاختبار',disablePilotPush),
-    button('السماح بقياسات اختبار مجهّلة',async()=>{await setPilotMetrics(true);await sendPilotMetrics();}),
+    button('السماح بقياسات اختبار محدودة',async()=>{if(!global.confirm('ترسل عدادات فقط إلى AppCore مرتبطة برمز جهاز الاختبار، بدون بيانات الحالات. هل توافق؟'))return 'أُلغي الطلب';await setPilotMetrics(true);await sendPilotMetrics();}),
     button('إيقاف القياسات',()=>setPilotMetrics(false)),
     button('فحص إعدادات Pilot',async()=>{const cfg=await readConfig({pilot:true});return 'المصدر '+cfg.source+' | المراجعة '+cfg.revision+' | الصيانة '+(cfg.maintenance?'مفعلة':'متوقفة')+' | تنبيه الخدمة '+(cfg.flags.service_notice?'مفعّل':'متوقف');}),
     button('عرض إعلان Pilot',async()=>{const data=await readPilotBulletin();return data?data.title+' — '+data.body:'لا يوجد إعلان نشط';}),
@@ -308,6 +329,8 @@
       await global.Sona3Platform.verifyUpdate(release);
       return 'تم التحقق من الملف';
     }),button('إغلاق',()=>{panel.close();}));
+    if(global.Sona3Platform.startFirebaseDiagnostics){grid.append(button('اختبار GA4 والأداء (Android)',async()=>{pairedName();await global.Sona3Platform.startFirebaseDiagnostics();return 'تم طلب إرسال حدث وقياس تجريبيين؛ ظهور البيانات في Google يحتاج تحققًا مستقلًا.';}),button('إيقاف تشخيص Google',async()=>{await global.Sona3Platform.stopFirebaseDiagnostics();return 'تم إيقاف الجمع الاختياري الجديد.';}),button('حالة تشخيص Google',async()=>await global.Sona3Platform.firebaseDiagnosticsState()?'مسموح محليًا على جهاز Pilot':'متوقف'));}
+    const privacy=doc.createElement('p');privacy.textContent='القياسات الأساسية مرتبطة برمز جهاز الاختبار وليست مجهّلة تمامًا. لا يُرسل نص الأخطاء أو محتوى الحالات. إيقاف القياسات يمنع إرسالًا جديدًا؛ العينات السابقة محفوظة وفق سياسة AppCore.';privacy.style.cssText='font-size:.8rem;line-height:1.5';panel.insertBefore(privacy,grid);
     const onNotice=()=>{if(panel.isConnected)status.textContent='وصل إشعار AppCore اختباري';else global.removeEventListener('sona3:pilot-notification',onNotice);};
     global.addEventListener('sona3:pilot-notification',onNotice);
     panel.addEventListener('close',()=>{global.removeEventListener('sona3:pilot-notification',onNotice);panel.remove();},{once:true});

@@ -2,12 +2,22 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.sona3.app'
     compileSdk 35
-    defaultConfig { applicationId 'com.sona3.app'; minSdk 26; targetSdk 35; versionCode 62004; versionName '6.2.3-dev' }
+    defaultConfig { applicationId 'com.sona3.app'; minSdk 26; targetSdk 35; versionCode 62005; versionName '6.2.4-dev' }
     buildFeatures { buildConfig true }
     for (def key : ['SONA3_FIREBASE_ANDROID_APP_ID', 'SONA3_FIREBASE_API_KEY']) {
         def value = providers.gradleProperty(key).orElse('').get()
         if (!(value ==~ /[A-Za-z0-9:_-]*/)) throw new GradleException('Invalid Firebase build configuration')
         defaultConfig.buildConfigField('String', key, '"' + value + '"')
+    }
+    // Official Firebase resource names used by the default native app.
+    def gaAppId = providers.gradleProperty('SONA3_FIREBASE_ANDROID_APP_ID').orElse('').get()
+    def gaKey = providers.gradleProperty('SONA3_FIREBASE_API_KEY').orElse('').get()
+    if (gaAppId || gaKey) {
+        if (gaAppId != '1:316863421809:android:b61b97bc7e38ab5c4f2ad0' || !(gaKey ==~ /AIza[A-Za-z0-9_-]{35}/)) throw new GradleException('Unexpected Sona3 Firebase identity')
+        defaultConfig.resValue 'string', 'google_app_id', gaAppId
+        defaultConfig.resValue 'string', 'google_api_key', gaKey
+        defaultConfig.resValue 'string', 'project_id', 'appcore-2026'
+        defaultConfig.resValue 'string', 'gcm_defaultSenderId', '316863421809'
     }
     signingConfigs {
         permanent {
@@ -26,5 +36,9 @@ android {
 dependencies {
     implementation 'androidx.core:core:1.13.1'
     implementation 'androidx.webkit:webkit:1.12.1'
-    implementation 'com.google.firebase:firebase-messaging:24.1.2'
+    implementation platform('com.google.firebase:firebase-bom:33.16.0')
+    implementation 'com.google.firebase:firebase-messaging'
+    implementation 'com.google.firebase:firebase-analytics'
+    implementation 'com.google.firebase:firebase-perf'
+    // No Crashlytics SDK and no Performance bytecode/network instrumentation plugin.
 }
