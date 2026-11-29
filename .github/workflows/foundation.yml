@@ -1,0 +1,27 @@
+name: Foundation build
+on: workflow_dispatch
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '20'}
+      - run: npm run build && npm test && npm run android:prepare
+      - uses: actions/upload-artifact@v4
+        with: {name: sona3-web-source, path: 'platform/android/app/src/main/assets/web/', retention-days: 3}
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '20'}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: "8.10.2"}
+      - run: npm run android:prepare
+      - run: gradle assembleDebug
+        working-directory: platform/android
+      - uses: actions/upload-artifact@v4
+        with: {name: sona3-debug-apk, path: platform/android/app/build/outputs/apk/debug/*.apk, retention-days: 3}

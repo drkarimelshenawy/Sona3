@@ -1,0 +1,10 @@
+node_modules/
+.gradle/
+**/build/
+platform/android/app/src/main/assets/web/
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+local.properties

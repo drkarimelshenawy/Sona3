@@ -88,7 +88,7 @@ const mainHtml = validateHtml("index.html");
 const developerHtml = validateHtml("developer-center/index.html");
 const mainScripts = [...mainHtml.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/gi)].map((match) => match[1]);
 const mainStyles = [...mainHtml.matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*\bhref="([^"]+)"/gi)].map((match) => match[1]);
-if (mainScripts.length !== 4) fail(`index.html: expected 4 scripts, found ${mainScripts.length}`);
+if (mainScripts.length !== 6) fail(`index.html: expected 6 scripts, found ${mainScripts.length}`);
 if (mainStyles.filter((value) => !/^https?:/i.test(value)).length !== 2) {
   fail("index.html: expected two local stylesheets");
 }

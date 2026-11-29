@@ -13,7 +13,7 @@ const CRITICAL_APP_SHELL = [
   "/assets/icons/icon-192.png", "/assets/icons/icon-512.png", "/assets/icons/icon-maskable-192.png", "/assets/icons/icon-maskable-512.png",
   "/assets/icons/favicon-16.png", "/assets/icons/favicon-32.png", "/assets/icons/apple-touch-icon.png",
   "/css/core/sona3-early-safety-v620.css", "/dist/sona3-v620-runtime.css",
-  "/js/extracted/core/bootstrap-flags-v620.js", "/js/extracted/sona3-v081-no-sw-guard.js",
+  "/shared/platform.js", "/shared/appcore.js", "/js/extracted/core/bootstrap-flags-v620.js", "/js/extracted/sona3-v081-no-sw-guard.js",
   "/dist/sona3-v620-runtime.js", "/release-v620.json"
 ];
 
