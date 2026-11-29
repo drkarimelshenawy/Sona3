@@ -76,6 +76,12 @@
   }
   function downloadBlob(blob, fileName){
     if(!(blob instanceof Blob)) blob = new Blob([blob == null ? "" : blob]);
+    const adapter = window.Sona3Platform;
+    if (adapter?.exportBlob) {
+      const name = asText(fileName).trim() || "مستند";
+      adapter.exportBlob(blob, name).catch(error => window.alert(error.message));
+      return name;
+    }
     var link = document.createElement("a");
     var url = URL.createObjectURL(blob);
     link.href = url;

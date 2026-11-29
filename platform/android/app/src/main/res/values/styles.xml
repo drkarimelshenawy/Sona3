@@ -1,0 +1,3 @@
+<resources>
+    <style name="Sona3Theme" parent="android:style/Theme.Material.Light.NoActionBar"><item name="android:windowBackground">#082b5d</item></style>
+</resources>

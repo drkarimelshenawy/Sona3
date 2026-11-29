@@ -826,7 +826,11 @@
 	      });
 	      const row = Array.isArray(rows) ? rows[0] : rows;
 	      if(row){
-	        const total = Number(row.total_count ?? row.total ?? 0) || 0;
+	        const rawTotal = row.total_count ?? row.total;
+            if (rawTotal == null || rawTotal === "" || !Number.isSafeInteger(Number(rawTotal)) || Number(rawTotal) < 0) {
+              throw new Error("Invalid accessible case total");
+            }
+            const total = Number(rawTotal);
 	        const missingNational = Number(row.missing_national_count ?? row.missingNational ?? 0) || 0;
 	        const missingPhone = Number(row.missing_phone_count ?? row.missingPhone ?? 0) || 0;
 	        const missingBoth = Number(row.missing_both_count ?? row.missingBoth ?? 0) || 0;

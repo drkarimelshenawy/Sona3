@@ -24,8 +24,40 @@ public final class MainActivity extends Activity {
     private static final String ORIGIN = "https://appassets.androidplatform.net";
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
+    private Uri captureUri;
+    private byte[] pendingExport;
+
+    private Intent cameraIntent() throws java.io.IOException {
+        java.io.File directory = new java.io.File(getCacheDir(), "capture");
+        if (!directory.isDirectory() && !directory.mkdirs()) throw new java.io.IOException("Camera cache");
+        java.io.File image = java.io.File.createTempFile("image-", ".jpg", directory);
+        captureUri = androidx.core.content.FileProvider.getUriForFile(this, getPackageName() + ".files", image);
+        Intent capture = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+        capture.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, captureUri);
+        capture.setClipData(android.content.ClipData.newRawUri("image", captureUri));
+        capture.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        return capture;
+    }
+
+    private void exportError() {
+        android.widget.Toast.makeText(this, "تعذر تصدير الملف", android.widget.Toast.LENGTH_SHORT).show();
+    }
+
     private final class PlatformBridge {
         @JavascriptInterface public String platform() { return "android"; }
+        @JavascriptInterface public void exportFile(String filename, String mime, String encoded) {
+            if (encoded == null || encoded.length() > 28_000_000) return;
+            runOnUiThread(() -> {
+                if (pendingExport != null) { exportError(); return; }
+                try {
+                    pendingExport = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT);
+                    Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE);
+                    save.setType(mime != null && mime.matches("[a-zA-Z0-9.+-]+/[a-zA-Z0-9.+-]+") ? mime : "application/octet-stream");
+                    save.putExtra(Intent.EXTRA_TITLE, filename.replace('/', '_').replace('\\', '_'));
+                    startActivityForResult(save, 43);
+                } catch (RuntimeException e) { pendingExport = null; exportError(); }
+            });
+        }
         @JavascriptInterface public void printPage() {
             runOnUiThread(() -> {
                 android.print.PrintManager manager = (android.print.PrintManager)getSystemService(PRINT_SERVICE);
@@ -92,8 +124,25 @@ public final class MainActivity extends Activity {
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = callback;
-                try { startActivityForResult(params.createIntent(), 42); return true; }
-                catch (Exception e) { fileCallback = null; callback.onReceiveValue(null); return false; }
+                captureUri = null;
+                try {
+                    Intent picker = params.createIntent();
+                    boolean images = java.util.Arrays.stream(params.getAcceptTypes()).anyMatch(type -> type.startsWith("image/"));
+                    if (images) {
+                        try {
+                            Intent camera = cameraIntent();
+                            if (params.isCaptureEnabled()) {
+                                try { startActivityForResult(camera, 42); return true; }
+                                catch (android.content.ActivityNotFoundException ignored) { captureUri = null; }
+                            } else {
+                                picker = Intent.createChooser(picker, "اختر صورة")
+                                    .putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{camera});
+                            }
+                        } catch (java.io.IOException | IllegalArgumentException ignored) { captureUri = null; }
+                    }
+                    startActivityForResult(picker, 42);
+                } catch (RuntimeException e) { fileCallback = null; callback.onReceiveValue(null); }
+                return true;
             }
         });
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
@@ -104,8 +153,26 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == 42 && fileCallback != null) {
-            fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
+            Uri[] selected = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+            if (selected == null && resultCode == RESULT_OK && captureUri != null) selected = new Uri[]{captureUri};
+            if (selected != null) selected = java.util.Arrays.stream(selected)
+                .filter(uri -> "content".equals(uri.getScheme())).toArray(Uri[]::new);
+            ValueCallback<Uri[]> callback = fileCallback;
             fileCallback = null;
+            captureUri = null;
+            callback.onReceiveValue(selected);
+        }
+        if (requestCode == 43) {
+            byte[] bytes = pendingExport;
+            pendingExport = null;
+            if (resultCode != RESULT_OK || data == null || data.getData() == null || bytes == null) return;
+            Uri target = data.getData();
+            new Thread(() -> {
+                try (java.io.OutputStream stream = getContentResolver().openOutputStream(target, "wt")) {
+                    if (stream == null) throw new java.io.IOException("Export destination unavailable");
+                    stream.write(bytes);
+                } catch (java.io.IOException | RuntimeException e) { runOnUiThread(this::exportError); }
+            }).start();
         }
     }
     @Override public void onBackPressed() {

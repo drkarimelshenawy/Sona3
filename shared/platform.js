@@ -10,6 +10,16 @@
     selectFile: unsupported,
     notify: unsupported,
     update: unsupported,
+    exportBlob: android ? async (blob, filename) => {
+      if (blob.size > 20 * 1024 * 1024) throw Error('حجم الملف أكبر من الحد المتاح للتصدير');
+      const reader = new FileReader();
+      const encoded = await new Promise((resolve, reject) => {
+        reader.onerror = () => reject(Error('تعذر قراءة الملف'));
+        reader.onload = () => resolve(String(reader.result).split(',')[1]);
+        reader.readAsDataURL(blob);
+      });
+      global.Sona3Native.exportFile(filename, blob.type.split(';')[0], encoded);
+    } : null,
     print: async () => { if(android) global.Sona3Native.printPage(); else global.print(); },
     networkOnline: () => android ? global.Sona3Native.networkOnline() : navigator.onLine,
     onNetworkChange: callback => {

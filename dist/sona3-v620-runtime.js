@@ -1390,6 +1390,12 @@ window.SONA3_LEGACY_AUTH = Object.assign(window.SONA3_LEGACY_AUTH || {}, {
   }
   function downloadBlob(blob, fileName){
     if(!(blob instanceof Blob)) blob = new Blob([blob == null ? "" : blob]);
+    const adapter = window.Sona3Platform;
+    if (adapter?.exportBlob) {
+      const name = asText(fileName).trim() || "مستند";
+      adapter.exportBlob(blob, name).catch(error => window.alert(error.message));
+      return name;
+    }
     var link = document.createElement("a");
     var url = URL.createObjectURL(blob);
     link.href = url;
@@ -3567,6 +3573,8 @@ async function refreshAccessibleCaseCount(){
         updateTotalCasesBadge();
         return total;
     }catch(error){
+        window.__SONA3_CASES_LOAD_ERROR__ = true;
+        updateTotalCasesBadge();
         console.warn("تعذر تحديث إجمالي الحالات المتاحة", error);
         return getReliableCasesTotal();
     }
@@ -3585,7 +3593,9 @@ function updateTotalCasesBadge(){
     const badgeEl = document.getElementById("totalCasesBadge");
     const target = spanEl || badgeEl;
     if(target){
-        const nextText = `إجمالي الحالات = ${count} حالة`;
+        const nextText = window.__SONA3_CASES_LOAD_ERROR__ && count === 0
+            ? "تعذر تحميل الحالات — تحقق من الاتصال ثم حدّث"
+            : `إجمالي الحالات = ${count} حالة`;
         if(target.textContent !== nextText) target.textContent = nextText;
     }
     updateHomeDashboard();
@@ -17022,7 +17032,11 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
 	      });
 	      const row = Array.isArray(rows) ? rows[0] : rows;
 	      if(row){
-	        const total = Number(row.total_count ?? row.total ?? 0) || 0;
+	        const rawTotal = row.total_count ?? row.total;
+            if (rawTotal == null || rawTotal === "" || !Number.isSafeInteger(Number(rawTotal)) || Number(rawTotal) < 0) {
+              throw new Error("Invalid accessible case total");
+            }
+            const total = Number(rawTotal);
 	        const missingNational = Number(row.missing_national_count ?? row.missingNational ?? 0) || 0;
 	        const missingPhone = Number(row.missing_phone_count ?? row.missingPhone ?? 0) || 0;
 	        const missingBoth = Number(row.missing_both_count ?? row.missingBoth ?? 0) || 0;
@@ -17333,6 +17347,7 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
             window.__SONA3_HOME_RECENT_ROWS__ = allRows.slice(0,3);
             window.__SONA3_HOME_RECENT_CHECKED__ = true;
             window.__SONA3_HOME_RECENT_ERROR__ = "";
+            window.__SONA3_CASES_LOAD_ERROR__ = false;
 		        window.__SONA3_CASES_TOTAL__ = Math.max(Number(firstPage.total) || 0, allRows.length);
 		        window.__SONA3_ACCESSIBLE_CASES_COUNT__ = Math.max(Number(firstPage.total) || 0, allRows.length);
 		        window.__SONA3_CASES_LAST_PAGE__ = firstPage;
@@ -17353,6 +17368,8 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
               window.__SONA3_HOME_RECENT_ERROR__ = e && e.message || "تعذر تحميل أحدث الحالات حاليًا";
               window.__SONA3_HOME_RECENT_CHECKED__ = true;
             }
+            window.__SONA3_CASES_LOAD_ERROR__ = true;
+            safe(function(){ if(typeof updateTotalCasesBadge === "function") updateTotalCasesBadge(); });
             debug("load.failure", {loadId:loadId,code:e && e.code || "",message:e && e.message || String(e)}, "error");
 	        console.error("v067 Supabase load failed", e);
 	        if(!backgroundLoad) toast(e.message || "تعذر تحميل الحالات", "error", 5000);

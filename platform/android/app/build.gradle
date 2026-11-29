@@ -16,3 +16,5 @@ android {
         release { minifyEnabled false; signingConfig signingConfigs.permanent }
     }
 }
+
+dependencies { implementation 'androidx.core:core:1.13.1' }
