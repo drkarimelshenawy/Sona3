@@ -1,0 +1,50 @@
+name: Sona3 preserve audited signed release draft
+on:
+  push:
+    branches: [feat/unified-foundation-20261129]
+    paths: ['.github/workflows/signed-release-draft.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: sona3-signed-release-draft
+  cancel-in-progress: false
+jobs:
+  draft:
+    if: github.repository == 'drkarimelshenawy/Sona3' && contains(github.event.head_commit.message, '[sona3-release-audit-only]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46290826755
+          name: sona3-signed-apk
+          path: audited
+      - name: Preserve exactly the audited APK as a nonpublic draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: drkarimelshenawy/Sona3
+          TAG: v6.2.3-dev-vc62004
+          DIGEST: a2676dbbbbf5b066e3c0a52a0660a3ff7a08a2d36985b0302c9dded2b9ae1738
+        run: |
+          set -euo pipefail
+          cd audited
+          apk=Sona3-6.2.3-dev-vc62004-signed.apk
+          printf '%s  %s\n' "$DIGEST" "$apk" | sha256sum -c -
+          sha256sum -c SHA256SUMS.txt
+          test -s certificate.txt
+          existing="$(gh api --paginate repos/$GH_REPO/releases --jq '.[] | select(.tag_name=="v6.2.3-dev-vc62004") | .id')"
+          if [[ -n "$existing" ]]; then echo 'Release already exists; refusing overwrite'; exit 1; fi
+          gh release create "$TAG" "$apk" SHA256SUMS.txt certificate.txt --draft --prerelease --target 14a02cb7853f7541088288e1f1cae166cb2100ea --title 'Sona3 6.2.3-dev — reviewed pilot APK (62004)' --notes 'Nonpublic pilot preservation draft. Exact previously signed and audited APK; not a production release. Do not publish or configure AppCore release delivery without owner approval. Source build 46290826755; independent audit 46295837614. No new APK built.'
+          gh release view "$TAG" --json isDraft,isPrerelease,tagName,assets,url > "$RUNNER_TEMP/release.json"
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          r=json.loads((Path(os.environ['RUNNER_TEMP'])/'release.json').read_text())
+          assert r['isDraft'] and r['isPrerelease'] and r['tagName']==os.environ['TAG']
+          assert {a['name'] for a in r['assets']}=={'Sona3-6.2.3-dev-vc62004-signed.apk','SHA256SUMS.txt','certificate.txt'}
+          print('Verified nonpublic draft release:',r['url'])
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
+              f.write('Audited APK preserved as a draft, not published. '+r['url']+'\n')
+          PY
