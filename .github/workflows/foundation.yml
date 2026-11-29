@@ -74,21 +74,27 @@ jobs:
           actual="$(keytool -exportcert -keystore "$SONA3_KEYSTORE_PATH" -alias "$SONA3_KEY_ALIAS" -storepass:env SONA3_KEYSTORE_PASSWORD | sha256sum | cut -d ' ' -f 1)"
           test "$actual" = "${EXPECTED_SIGNER,,}"
           gradle assembleRelease --no-daemon
+      - name: Verify APK signature and package identity
+        working-directory: platform/android
+        env:
+          EXPECTED_SIGNER: ${{ vars.SONA3_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
-          test -s "$APK"
+          test -s "$APK" || { echo "::error::Expected release APK not found"; exit 1; }
+          echo "Release APK present"
           SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Missing Android SDK}}"
           SIGNER="$(find "$SDK/build-tools" -type f -name apksigner | sort -V | tail -1)"
+          test -x "$SIGNER" || { echo "::error::apksigner unavailable"; exit 1; }
           AAPT="$(dirname "$SIGNER")/aapt"
-          "$SIGNER" verify --verbose --print-certs "$APK" > "$RUNNER_TEMP/sona3-cert.txt"
-          APK_SIGNER="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/sona3-cert.txt")"
-          test "$APK_SIGNER" = "${EXPECTED_SIGNER,,}"
+          test -x "$AAPT" || { echo "::error::aapt unavailable"; exit 1; }
+          "$SIGNER" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/sona3-cert.txt"
           "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/sona3-badging.txt"
-          grep -Fq "package: name='com.sona3.app' versionCode='62002'" "$RUNNER_TEMP/sona3-badging.txt"
-          if grep -q '^application-debuggable' "$RUNNER_TEMP/sona3-badging.txt"; then exit 1; fi
+          python ../../scripts/verify-signed-apk.py "$RUNNER_TEMP/sona3-cert.txt" "$RUNNER_TEMP/sona3-badging.txt"
           mkdir -p ../../delivery
           cp "$APK" ../../delivery/Sona3-6.2.1-dev-vc62002-signed.apk
           (cd ../../delivery && sha256sum *.apk > SHA256SUMS.txt)
           cp "$RUNNER_TEMP/sona3-cert.txt" ../../delivery/certificate.txt
-          echo "Verified package com.sona3.app, versionCode 62002, signer $APK_SIGNER" >> "$GITHUB_STEP_SUMMARY"
+          echo "Verified package com.sona3.app, versionCode 62002, permanent signer, non-debuggable" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with: {name: sona3-signed-apk, path: delivery/, retention-days: 7}
