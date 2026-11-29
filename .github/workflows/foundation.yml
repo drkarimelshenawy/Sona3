@@ -7,6 +7,7 @@ permissions:
   contents: read
 jobs:
   web:
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[sona3-release-audit-only]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,7 +28,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: {name: sona3-web-pilot, path: '${{ runner.temp }}/sona3-web-pilot/', retention-days: 3}
   android-compile:
-    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[sona3-web-only]')
+    if: github.event_name == 'workflow_dispatch' || (!contains(github.event.head_commit.message, '[sona3-web-only]') && !contains(github.event.head_commit.message, '[sona3-release-audit-only]'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

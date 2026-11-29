@@ -1,0 +1,53 @@
+name: Sona3 signed update artifact audit
+on:
+  push:
+    branches: [feat/unified-foundation-20261129]
+    paths: ['.github/workflows/signed-update-audit.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    if: contains(github.event.head_commit.message, '[sona3-release-audit-only]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46284510046
+          name: sona3-signed-apk
+          path: previous
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46290826755
+          name: sona3-signed-apk
+          path: current
+      - name: Verify existing APK integrity, signer and version ordering
+        env:
+          EXPECTED_SIGNER: e5a2449657887a0486dda20edad8884cfb3fc85393e22ecd998ef0509e7a1511
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Missing SDK}}"
+          signer="$(find "$sdk/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          aapt="$(dirname "$signer")/aapt"
+          test -x "$signer" && test -x "$aapt"
+          for d in previous current; do
+            (cd "$d" && sha256sum -c SHA256SUMS.txt)
+            apk="$(find "$d" -maxdepth 1 -type f -name '*.apk')"
+            test -f "$apk"
+            "$signer" verify --verbose --print-certs "$apk" > "$d/verified-cert.txt"
+            "$aapt" dump badging "$apk" > "$d/badging.txt"
+          done
+          python scripts/audit-existing-update.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-update-audit
+          path: |
+            previous/verified-cert.txt
+            previous/badging.txt
+            current/verified-cert.txt
+            current/badging.txt
+          retention-days: 7
