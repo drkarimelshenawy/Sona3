@@ -5,8 +5,12 @@ const required=(name,regex)=>{
  if(!regex.test(value))throw Error('Missing or invalid public Firebase setting: '+name);
  return value;
 };
-required('SONA3_FIREBASE_ANDROID_APP_ID',/^1:316863421809:android:[a-f0-9]+$/);
-required('SONA3_FIREBASE_API_KEY',/^AIza[A-Za-z0-9_-]{35}$/);
+const mode=process.argv[2]??'android';
+if(!['web','android'].includes(mode))throw Error('Expected web or android target');
+if(mode==='android'){
+ required('SONA3_FIREBASE_ANDROID_APP_ID',/^1:316863421809:android:[a-f0-9]+$/);
+ required('SONA3_FIREBASE_API_KEY',/^AIza[A-Za-z0-9_-]{35}$/);
+}
 const value={
  projectId:'appcore-2026',
  appId:required('SONA3_FIREBASE_WEB_APP_ID',/^1:316863421809:web:[a-f0-9]+$/),
