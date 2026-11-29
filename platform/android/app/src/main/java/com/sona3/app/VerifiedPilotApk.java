@@ -32,6 +32,12 @@ final class VerifiedPilotApk {
             || !expected.matches("[a-f0-9]{64}") || code<=BuildConfig.VERSION_CODE || !downloading.compareAndSet(false,true)){
             reply(id,response,false,"invalid_update");return;
         }
+        if(!activity.getPackageManager().canRequestPackageInstalls()){
+            downloading.set(false);
+            try{activity.startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,android.net.Uri.parse("package:"+activity.getPackageName())));reply(id,response,false,"install_permission_required");}
+            catch(RuntimeException e){reply(id,response,false,"installer_unavailable");}
+            return;
+        }
         new Thread(()->{
             File file=null;
             try {
@@ -44,13 +50,12 @@ final class VerifiedPilotApk {
                     try{
                         if(activity.isFinishing()||activity.isDestroyed()){verified.delete();return;}
                         android.net.Uri uri=FileProvider.getUriForFile(activity,activity.getPackageName()+".files",verified);
-                        Intent send=new Intent(Intent.ACTION_SEND).setType("application/vnd.android.package-archive");
-                        send.putExtra(Intent.EXTRA_STREAM,uri);
-                        send.setClipData(ClipData.newRawUri("Sona3 verified APK",uri));
-                        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                        activity.startActivity(Intent.createChooser(send,"حفظ أو مشاركة تحديث Sona3 المتحقق منه"));
-                        reply(id,response,true,"verified");
-                    }catch(RuntimeException failure){verified.delete();reply(id,response,false,"share_unavailable");}
+                        Intent install=new Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive");
+                        install.setClipData(ClipData.newRawUri("Sona3 verified APK",uri));
+                        install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        activity.startActivity(install);
+                        reply(id,response,true,"installer_opened");
+                    }catch(RuntimeException failure){verified.delete();reply(id,response,false,"installer_unavailable");}
                     finally{downloading.set(false);}
                 });
             }catch(Exception failure){

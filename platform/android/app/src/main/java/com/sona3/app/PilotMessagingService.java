@@ -70,15 +70,21 @@ public final class PilotMessagingService extends FirebaseMessagingService {
         FirebaseMessaging.getInstance().deleteToken().addOnCompleteListener(task->reply(response,id,task.isSuccessful(),null));
     }
     @Override public void onMessageReceived(RemoteMessage message) {
-        if(!"sona3_test".equals(message.getData().get("type"))||!permitted(this)||
+        String type=message.getData().get("type");
+        if(!("sona3_test".equals(type)||"sona3_notice".equals(type))||!permitted(this)||
             !getSharedPreferences("sona3-pilot-notifications",MODE_PRIVATE).getBoolean("enabled",false))return;
+        String title="صُنّاع الحياة",body="إشعار AppCore اختباري";
+        if("sona3_notice".equals(type)){
+            title=message.getData().get("title");body=message.getData().get("body");
+            if(title==null||title.trim().isEmpty()||title.length()>80||body==null||body.trim().isEmpty()||body.length()>400)return;
+        }
         NotificationManager manager=getSystemService(NotificationManager.class);
-        manager.createNotificationChannel(new NotificationChannel(CHANNEL,"اختبار AppCore",NotificationManager.IMPORTANCE_DEFAULT));
+        manager.createNotificationChannel(new NotificationChannel(CHANNEL,"إشعارات صُنّاع الحياة",NotificationManager.IMPORTANCE_DEFAULT));
         PendingIntent open=PendingIntent.getActivity(this,603,new Intent(this,MainActivity.class),
             PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         manager.notify(603,new android.app.Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.sona3_notification_brand)
             .setLargeIcon(android.graphics.BitmapFactory.decodeResource(getResources(),R.drawable.sona3_icon))
-            .setContentTitle("صُنّاع الحياة").setContentText("إشعار AppCore اختباري")
+            .setContentTitle(title).setContentText(body).setStyle(new android.app.Notification.BigTextStyle().bigText(body))
             .setContentIntent(open).setAutoCancel(true).build());
     }
 }

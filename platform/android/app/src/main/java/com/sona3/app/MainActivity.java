@@ -182,25 +182,13 @@ public final class MainActivity extends Activity {
                                 || !new JSONObject(pairing).getString("token").matches("[a-f0-9]{64}"))) {
                                 throw new IllegalArgumentException("Invalid pairing");
                             }
-                            if (pairing == null || !pairing.equals(storedPairing)) {
-                                FirebasePilotDiagnostics.disable(this);
-                                PilotCrashCounter.setEnabled(this,false);
-                            }
+                            if (pairing == null || !pairing.equals(storedPairing)) PilotCrashCounter.setEnabled(this,false);
                             pairingVault.write(pairing);
                             storedPairing = pairing;
                             refreshBootstrap();
                             break;
                         case "save": case "share": case "pdf": openDocument(request, operation); break;
                         case "print": printPage(); break;
-                        case "firebase-diagnostics-start":
-                            FirebasePilotDiagnostics.start(this,storedPairing!=null,id,reply);
-                            return;
-                        case "firebase-diagnostics-stop":
-                            FirebasePilotDiagnostics.disable(this);
-                            break;
-                        case "firebase-diagnostics-state":
-                            reply.postMessage(new JSONObject().put("id",id).put("ok",true).put("value",FirebasePilotDiagnostics.enabled(this)).toString());
-                            return;
                         case "metrics-consent":
                             PilotCrashCounter.setEnabled(this, request.getBoolean("enabled"));
                             break;
@@ -285,7 +273,6 @@ public final class MainActivity extends Activity {
         vault = new SessionVault(this);
         pairingVault = new SessionVault(this, "encrypted_pilot_pairing", "sona3-pilot-pairing-v1");
         try { storedPairing = pairingVault.read(); } catch (Exception ignored) { storedPairing = null; }
-        if (storedPairing == null || !FirebasePilotDiagnostics.enabled(this)) FirebasePilotDiagnostics.disable(this);
         try { storedSession = vault.read(); } catch (Exception ignored) { storedSession = null; }
         refreshBootstrap();
         attachBridge();

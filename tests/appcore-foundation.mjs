@@ -47,8 +47,8 @@ assert.equal((await client.registerDevice({storage,now:now+5000,fetchImpl:()=>{
 }})).status,'deferred');
 console.log('PASS owner-paired pilot registration and heartbeat cooldown');
 
-assert.equal(client.identity.buildNumber,62005);
-assert.equal(client.identity.version,'6.2.4-dev');
+assert.equal(client.identity.buildNumber,62006);
+assert.equal(client.identity.version,'6.2.5');
 const read=(p)=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 assert.match(read('platform/android/app/src/main/java/com/sona3/app/MainActivity.java'),/onRequestPermissionsResult/);
 assert.doesNotMatch(read('platform/android/app/src/main/java/com/sona3/app/MainActivity.java'),/addFlags\(WindowManager.LayoutParams.FLAG_SECURE\)/);
@@ -66,16 +66,13 @@ assert.match(read('shared/push/worker.js'),/classic-compat-11\.10\.0/);
 assert.match(read('shared/push/client.mjs'),/await verifyPushWorker\(registration\)/);
 console.log('PASS classic Firebase worker and initialization handshake');
 
-const gradle=read('platform/android/app/build.gradle'), manifest=read('platform/android/app/src/main/AndroidManifest.xml'), native=read('platform/android/app/src/main/java/com/sona3/app/FirebasePilotDiagnostics.java');
-assert.match(gradle,/firebase-analytics'/);
-assert.match(gradle,/firebase-perf'/);
-assert.doesNotMatch(gradle,/implementation.*firebase-crashlytics|id ['"]com.google.firebase.firebase-perf/);
-for(const name of ['firebase_analytics_collection_enabled','firebase_performance_collection_enabled','google_analytics_automatic_screen_reporting_enabled','google_analytics_adid_collection_enabled','firebase_crashlytics_collection_enabled'])assert.ok(manifest.includes('android:name="'+name+'" android:value="false"'));
-assert.match(native,/logEvent\("sona3_pilot_diagnostic",event\)/);
-assert.match(native,/newTrace\("sona3_pilot_probe"\)/);
-assert.doesNotMatch(native,/setUserId\(|setUserProperty\(|recordException\(|newHttpMetric\(/);
-console.log('PASS native provider opt-in, fixed event and trace, no raw crash SDK or automatic network plugin');
-
+assert.doesNotMatch(read('platform/android/app/build.gradle'),/firebase-analytics|firebase-perf|firebase-crashlytics/);
+assert.match(read('platform/android/app/src/main/AndroidManifest.xml'),/REQUEST_INSTALL_PACKAGES/);
+assert.match(read('platform/android/app/src/main/java/com/sona3/app/VerifiedPilotApk.java'),/Intent.ACTION_VIEW/);
+assert.match(read('shared/appcore.js'),/void offerUpdate\(\)/);
+assert.match(read('shared/push/worker.js'),/sona3_notice/);
+assert.match(read('platform/android/app/src/main/java/com/sona3/app/PilotMessagingService.java'),/sona3_notice/);
+console.log('PASS scoped release: safe installer, normal update entry, bounded paired notices, no optional raw telemetry SDK');
 // Regression: revocation while the native crash counter is being read must not start a Firestore write.
 let readCount, writes=0;
 platform.statePilotMetrics=async()=>{};

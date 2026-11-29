@@ -3,7 +3,7 @@
   'use strict';
   const projectId = 'sona3';
   const platform = global.Sona3Platform.id;
-  const identity = Object.freeze({projectId, platform, version: '6.2.4-dev', buildNumber: 62005});
+  const identity = Object.freeze({projectId, platform, version: '6.2.5', buildNumber: 62006});
   const gateway = 'https://appcore-poc.dr-karimelshenawy.workers.dev/api/v1/';
   const cacheKey = 'appcore:v1:sona3:' + platform;
   const defaults = () => ({maintenance:false, flags:{}, revision:0, source:'local'});
@@ -136,7 +136,6 @@
   function forgetPilotDevice() {
     pairingEpoch++;
     void setPilotMetrics(false).catch(()=>{});
-    if(global.Sona3Platform.stopFirebaseDiagnostics)void global.Sona3Platform.stopFirebaseDiagnostics().catch(()=>{});
     try { pilotStorage().removeItem(pilotDeviceKey); } catch (_) {}
   }
   if(global.document){
@@ -292,16 +291,16 @@
     const panel=doc.createElement('dialog');
     panel.dir='rtl';
     panel.id='sona3-appcore-pilot';
-    panel.setAttribute('aria-label','اختبار AppCore');
+    panel.setAttribute('aria-label','الإشعارات والتحديثات');
     panel.style.cssText='box-sizing:border-box;width:min(30rem,calc(100vw - 28px));max-width:100%;max-height:82dvh;overflow:auto;padding:18px;border:1px solid #a5bbc9;border-radius:20px;background:Canvas;color:CanvasText;box-shadow:0 16px 60px #0005;font:inherit';
-    const heading=doc.createElement('h2');heading.textContent='اختبار AppCore';heading.style.cssText='margin:0 0 8px;font-size:1.25rem;color:#168296';
+    const heading=doc.createElement('h2');heading.textContent='الإشعارات والتحديثات';heading.style.cssText='margin:0 0 8px;font-size:1.25rem;color:#168296';
     const state=doc.createElement('p');state.style.cssText='font-size:.86rem;line-height:1.6;margin:0 0 12px;overflow-wrap:anywhere';
     const refreshState=()=>{let paired=false;try{paired=/^[a-f0-9]{64}$/.test(JSON.parse(pilotStorage().getItem(pilotDeviceKey))?.token??'');}catch(_){}const c=consent();state.textContent='المنصة: '+platform+' · '+(paired?'مرتبط محليًا':'غير مرتبط')+' | الإشعارات: '+(c.push?'مفعّلة محليًا':'غير مفعّلة')+' | القياسات: '+(c.metrics?'مسموح بها':'متوقفة');};
-    const labels={'not-paired':'اربط جهاز الاختبار أولاً','permission-denied':'لم يتم منح إذن الإشعارات','permission-pending':'طلب الإذن قيد الانتظار','firebase-unconfigured':'إعداد Firebase غير موجود','firebase-init-failed':'تعذر تهيئة Firebase','firebase-installation-auth':'تعذر اعتماد تثبيت Firebase','fcm-authentication':'تعذر مصادقة FCM','fcm-service-unavailable':'خدمة FCM غير متاحة الآن','fcm-token-failed':'تعذر إنشاء رمز FCM','invalid-push-token':'رمز الإشعارات غير صالح','firestore-403':'رفضت Firestore تحديث الجهاز؛ تحقق من الربط أو مهلة إعادة التسجيل','firestore-404':'جهاز الاختبار غير موجود','worker-timeout':'لم يصبح عامل الإشعارات جاهزًا','worker-redundant':'تعذر تثبيت عامل الإشعارات','worker-security':'رفض المتصفح تسجيل عامل الإشعارات لأسباب أمنية','worker-registration-failed':'فشل تسجيل ملف عامل الإشعارات','worker-init-unconfirmed':'لم يؤكد عامل الإشعارات الجديد اكتمال تهيئة Firebase','unsupported':'المتصفح لا يدعم الإشعارات'};
+    const labels={'not-paired':'اربط جهاز الاختبار أولاً','permission-denied':'لم يتم منح إذن الإشعارات','permission-pending':'طلب الإذن قيد الانتظار','firebase-unconfigured':'إعداد Firebase غير موجود','firebase-init-failed':'تعذر تهيئة Firebase','firebase-installation-auth':'تعذر اعتماد تثبيت Firebase','fcm-authentication':'تعذر مصادقة FCM','fcm-service-unavailable':'خدمة FCM غير متاحة الآن','fcm-token-failed':'تعذر إنشاء رمز FCM','invalid-push-token':'رمز الإشعارات غير صالح','firestore-403':'رفضت Firestore تحديث الجهاز؛ تحقق من الربط أو مهلة إعادة التسجيل','firestore-404':'جهاز الاختبار غير موجود','worker-timeout':'لم يصبح عامل الإشعارات جاهزًا','worker-redundant':'تعذر تثبيت عامل الإشعارات','worker-security':'رفض المتصفح تسجيل عامل الإشعارات لأسباب أمنية','worker-registration-failed':'فشل تسجيل ملف عامل الإشعارات','worker-init-unconfirmed':'لم يؤكد عامل الإشعارات الجديد اكتمال تهيئة Firebase','unsupported':'المتصفح لا يدعم الإشعارات','install_permission_required':'اسمح بتثبيت التحديثات من صُنّاع الحياة ثم أعد فحص التحديث','installer_unavailable':'تعذر فتح مثبت Android','verification_failed':'فشل التحقق من الملف أو توقيعه'};
     const errorLabel=e=>{const code=String(e?.code??'');return labels[code]??(/^(?:messaging|installations|app)\/[a-z0-9-]{1,64}$/.test(code)?'Firebase: '+code:'تعذر إتمام العملية؛ أعد المحاولة بعد التحقق من الاتصال.');};
     const grid=doc.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px';
     const token=doc.createElement('input');
-    token.type='password';token.autocomplete='off';token.placeholder='رمز جهاز Pilot';token.setAttribute('aria-label','رمز ربط الجهاز');
+    token.type='password';token.autocomplete='off';token.placeholder='رمز ربط الجهاز من المسؤول';token.setAttribute('aria-label','رمز ربط الجهاز');
     token.style.cssText='box-sizing:border-box;width:100%;min-height:46px;border:1px solid #a5bbc9;border-radius:10px;padding:10px;margin-bottom:10px;background:Canvas;color:CanvasText;font:inherit;direction:ltr';
     const status=doc.createElement('p');status.setAttribute('role','status');status.style.cssText='margin:14px 0 0;padding:10px;border-radius:10px;background:color-mix(in srgb, CanvasText 7%, Canvas);overflow-wrap:anywhere;line-height:1.6';
     const button=(label,fn)=>{
@@ -316,20 +315,19 @@
     grid.append(button('ربط الجهاز',async()=>{
       const value=token.value.trim();token.value='';
       const result=await pairPilotDevice({token:value});return ({paired:'تم ربط الجهاز بنجاح',rejected:'رفض الربط؛ تحقق من الرمز أو مهلة التحديث',unavailable:'تعذر الاتصال بخدمة الربط',not_paired:'رمز الربط غير صالح',deferred:'الجهاز مرتبط بالفعل'})[result.status]??'تعذر تأكيد الربط';
-    }),button('تفعيل إشعار اختبار',async()=>{await enablePilotPush(true);return 'تم تسجيل رمز الإشعارات؛ اختبر الإرسال من AppCore';}),button('إيقاف إشعارات الاختبار',disablePilotPush),
+    }),button('تفعيل الإشعارات',async()=>{await enablePilotPush(true);return 'تم تسجيل الجهاز لاستقبال الإشعارات';}),button('إيقاف الإشعارات',disablePilotPush),
     button('السماح بقياسات اختبار محدودة',async()=>{if(!global.confirm('ترسل عدادات فقط إلى AppCore مرتبطة برمز جهاز الاختبار، بدون بيانات الحالات. هل توافق؟'))return 'أُلغي الطلب';await setPilotMetrics(true);await sendPilotMetrics();}),
     button('إيقاف القياسات',()=>setPilotMetrics(false)),
     button('فحص إعدادات Pilot',async()=>{const cfg=await readConfig({pilot:true});return 'المصدر '+cfg.source+' | المراجعة '+cfg.revision+' | الصيانة '+(cfg.maintenance?'مفعلة':'متوقفة')+' | تنبيه الخدمة '+(cfg.flags.service_notice?'مفعّل':'متوقف');}),
     button('عرض إعلان Pilot',async()=>{const data=await readPilotBulletin();return data?data.title+' — '+data.body:'لا يوجد إعلان نشط';}),
     button('فحص تحديث Pilot',async()=>await readPilotRelease()?'ظهر سجل اختبار تحديث؛ لا يوجد ملف للتثبيت':'لا يوجد تحديث اختباري'),
-    button('فحص التحديث الموقّع',async()=>{
+    button('فحص تحديث التطبيق',async()=>{
       const release=await checkUpdate();
       if(!release||!global.Sona3Platform.verifyUpdate)return 'لا يوجد تحديث Android متاح';
       if(!global.confirm('تنزيل الإصدار '+release.version+' والتحقق من توقيعه؟'))return 'أُلغي الطلب';
       await global.Sona3Platform.verifyUpdate(release);
-      return 'تم التحقق من الملف';
+      return 'تم التحقق من الملف وفتح مثبّت Android. أكمل التثبيت بنفسك.';
     }),button('إغلاق',()=>{panel.close();}));
-    if(global.Sona3Platform.startFirebaseDiagnostics){grid.append(button('اختبار GA4 والأداء (Android)',async()=>{pairedName();await global.Sona3Platform.startFirebaseDiagnostics();return 'تم طلب إرسال حدث وقياس تجريبيين؛ ظهور البيانات في Google يحتاج تحققًا مستقلًا.';}),button('إيقاف تشخيص Google',async()=>{await global.Sona3Platform.stopFirebaseDiagnostics();return 'تم إيقاف الجمع الاختياري الجديد.';}),button('حالة تشخيص Google',async()=>await global.Sona3Platform.firebaseDiagnosticsState()?'مسموح محليًا على جهاز Pilot':'متوقف'));}
     const privacy=doc.createElement('p');privacy.textContent='القياسات الأساسية مرتبطة برمز جهاز الاختبار وليست مجهّلة تمامًا. لا يُرسل نص الأخطاء أو محتوى الحالات. إيقاف القياسات يمنع إرسالًا جديدًا؛ العينات السابقة محفوظة وفق سياسة AppCore.';privacy.style.cssText='font-size:.8rem;line-height:1.5';panel.insertBefore(privacy,grid);
     const onNotice=()=>{if(panel.isConnected)status.textContent='وصل إشعار AppCore اختباري';else global.removeEventListener('sona3:pilot-notification',onNotice);};
     global.addEventListener('sona3:pilot-notification',onNotice);
@@ -337,18 +335,32 @@
     doc.body.prepend(panel);
     panel.showModal();
   }
+  let updateNoticeChecked=false;
+  async function offerUpdate(){
+    if(platform!=='android'||updateNoticeChecked||!global.Sona3Platform.verifyUpdate)return;
+    updateNoticeChecked=true;
+    try{
+      const release=await checkUpdate();
+      if(!release||!global.document?.body)return;
+      const notice=global.document.createElement('aside');
+      notice.setAttribute('role','status');
+      notice.style.cssText='padding:.65rem 1rem;text-align:center;background:#e9f5f7;color:#143342';
+      const label=global.document.createElement('span');label.textContent='يتوفر تحديث لصُنّاع الحياة: '+release.version+' ';
+      const install=global.document.createElement('button');install.type='button';install.textContent='تنزيل وتثبيت';
+      const close=global.document.createElement('button');close.type='button';close.textContent='لاحقًا';
+      install.onclick=async()=>{if(!global.confirm('تنزيل التحديث والتحقق منه قبل فتح المثبّت؟'))return;install.disabled=true;try{await global.Sona3Platform.verifyUpdate(release);label.textContent='تم فتح المثبّت؛ أكمل التثبيت. ';}catch(e){label.textContent=e?.code==='install_permission_required'?'اسمح بالتثبيت من صُنّاع الحياة ثم أعد المحاولة. ':'تعذر التحقق أو فتح التحديث. ';}finally{install.disabled=false;}};
+      close.onclick=()=>notice.remove();notice.append(label,install,close);global.document.body.prepend(notice);
+    }catch{ /* offline or invalid release: preserve app access */ }
+  }
   if(global.document)global.document.addEventListener('DOMContentLoaded',()=>{
     const developer=global.document.getElementById('sideDeveloperModeItem');
-    if(!developer)return;
-    const launch=global.document.createElement('button');
-    launch.type='button';launch.className='side-item';launch.textContent='اختبار AppCore';
-    const visibility=()=>{
-      launch.hidden=developer.style.display==='none'||developer.getAttribute('aria-hidden')==='true';
-      launch.style.display=launch.hidden?'none':'';
-    };
-    launch.onclick=()=>{visibility();if(!launch.hidden){global.closeSidebar?.();openPilotTools();}};
-    new MutationObserver(visibility).observe(developer,{attributes:true,attributeFilter:['style','aria-hidden']});
-    developer.after(launch);visibility();
+    if(developer){
+      const launch=global.document.createElement('button');
+      launch.type='button';launch.className='side-item';launch.textContent='الإشعارات والتحديثات';
+      launch.onclick=()=>{global.closeSidebar?.();openPilotTools();};
+      developer.after(launch);
+    }
+    void offerUpdate();
   },{once:true});
   global.Sona3AppCore = Object.freeze({
     identity, readConfig, refresh,

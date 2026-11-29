@@ -43,9 +43,12 @@ async function setup(){
   // An active old module worker is not sufficient: require the new worker's initialization receipt.
   await verifyPushWorker(registration);
   onMessage(messaging,message=>{
-   if(message?.data?.type==='sona3_test'){
+   const d=message?.data;
+   if(d?.type==='sona3_test'){
     window.dispatchEvent(new Event('sona3:pilot-notification'));
     registration.showNotification('صُنّاع الحياة',{body:'إشعار AppCore اختباري',icon:'/assets/icons/icon-192.png',tag:'sona3-pilot-test',renotify:false}).catch(()=>{});
+   }else if(d?.type==='sona3_notice'&&typeof d.title==='string'&&d.title.trim()&&d.title.length<=80&&typeof d.body==='string'&&d.body.trim()&&d.body.length<=400){
+    registration.showNotification(d.title,{body:d.body,icon:'/assets/icons/icon-192.png',tag:'sona3-notice',renotify:false}).catch(()=>{});
    }
   });
   return {registration,vapidKey};
