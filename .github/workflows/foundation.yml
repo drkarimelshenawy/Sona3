@@ -37,6 +37,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: {gradle-version: "8.10.2"}
       - run: npm run android:prepare
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python -m pip install --disable-pip-version-check Pillow==11.3.0 && python scripts/normalize-android-icon.py
       - run: gradle :app:processDebugResources :app:compileDebugJavaWithJavac --no-daemon
         working-directory: platform/android
   android:
@@ -105,9 +108,9 @@ jobs:
           "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/sona3-badging.txt"
           python ../../scripts/verify-signed-apk.py "$RUNNER_TEMP/sona3-cert.txt" "$RUNNER_TEMP/sona3-badging.txt"
           mkdir -p ../../delivery
-          cp "$APK" ../../delivery/Sona3-6.2.2-dev-vc62003-signed.apk
+          cp "$APK" ../../delivery/Sona3-6.2.3-dev-vc62004-signed.apk
           (cd ../../delivery && sha256sum *.apk > SHA256SUMS.txt)
           cp "$RUNNER_TEMP/sona3-cert.txt" ../../delivery/certificate.txt
-          echo "Verified package com.sona3.app, versionCode 62003, permanent signer, non-debuggable" >> "$GITHUB_STEP_SUMMARY"
+          echo "Verified package com.sona3.app, versionCode 62004, permanent signer, non-debuggable" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with: {name: sona3-signed-apk, path: delivery/, retention-days: 7}

@@ -23,7 +23,10 @@ async function setup(){
   let registration;try{registration=await navigator.serviceWorker.register(new URL('./worker.js',import.meta.url),{type:'module',scope:'/shared/push/',updateViaCache:'none'});}catch{throw fail('worker-redundant');}
   await waitForActive(registration);
   onMessage(messaging,message=>{
-   if(message?.data?.type==='sona3_test')window.dispatchEvent(new Event('sona3:pilot-notification'));
+   if(message?.data?.type==='sona3_test'){
+    window.dispatchEvent(new Event('sona3:pilot-notification'));
+    registration.showNotification('صُنّاع الحياة',{body:'إشعار AppCore اختباري',icon:'/assets/icons/icon-192.png',tag:'sona3-pilot-test',renotify:false}).catch(()=>{});
+   }
   });
   return {registration,vapidKey};
  })().catch(error=>{boot=null;throw error;});

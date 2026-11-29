@@ -47,10 +47,15 @@ assert.equal((await client.registerDevice({storage,now:now+5000,fetchImpl:()=>{
 }})).status,'deferred');
 console.log('PASS owner-paired pilot registration and heartbeat cooldown');
 
-assert.equal(client.identity.buildNumber,62003);
-assert.equal(client.identity.version,'6.2.2-dev');
+assert.equal(client.identity.buildNumber,62004);
+assert.equal(client.identity.version,'6.2.3-dev');
 const read=(p)=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 assert.match(read('platform/android/app/src/main/java/com/sona3/app/MainActivity.java'),/onRequestPermissionsResult/);
 assert.doesNotMatch(read('platform/android/app/src/main/java/com/sona3/app/MainActivity.java'),/addFlags\(WindowManager.LayoutParams.FLAG_SECURE\)/);
 assert.match(read('shared/push/client.mjs'),/await waitForActive\(registration\)/);
 console.log('PASS pilot release identity, permission continuation and dedicated worker activation guard');
+
+assert.match(read('service-worker.js'),/if\(IS_PILOT\) await self.skipWaiting\(\)/);
+assert.match(read('service-worker.js'),/IS_PILOT && \(relative.startsWith/);
+assert.match(read('shared/push/client.mjs'),/registration.showNotification/);
+console.log('PASS pilot-only cache transition and foreground notification wiring');

@@ -3,7 +3,7 @@
   'use strict';
   const projectId = 'sona3';
   const platform = global.Sona3Platform.id;
-  const identity = Object.freeze({projectId, platform, version: '6.2.2-dev', buildNumber: 62003});
+  const identity = Object.freeze({projectId, platform, version: '6.2.3-dev', buildNumber: 62004});
   const gateway = 'https://appcore-poc.dr-karimelshenawy.workers.dev/api/v1/';
   const cacheKey = 'appcore:v1:sona3:' + platform;
   const defaults = () => ({maintenance:false, flags:{}, revision:0, source:'local'});
@@ -168,6 +168,7 @@
   }
   async function getPilotPushModule(){return import('/shared/push/client.mjs');}
   let pushPending,lastPushRefresh=0;
+  let lastPushToken=null;
   function enablePilotPush(interactive=true){
     if(pushPending)return pushPending;
     if(!interactive&&(!consent().push||Date.now()-lastPushRefresh<3600000))return;
@@ -177,14 +178,14 @@
     pushPending=Promise.resolve().then(async()=>{
       const token=native?await native(interactive):await (await getPilotPushModule()).enablePush(interactive);
       if(typeof token!=='string'||token.length<20||token.length>4096){const e=Error('لا يوجد رمز إشعارات صالح');e.code='invalid-push-token';throw e;}
-      await updatePilotFields({pushToken:{stringValue:token}},'pushUpdatedAt');
+      if(token!==lastPushToken || !consent().push){await updatePilotFields({pushToken:{stringValue:token}},'pushUpdatedAt');lastPushToken=token;}
       setConsent({...consent(),push:true});
     }).catch(error=>{lastPushRefresh=0;throw error;}).finally(()=>{pushPending=null;});
     return pushPending;
   }
   async function disablePilotPush(){
     if(pushPending)await pushPending.catch(()=>{});
-    setConsent({...consent(),push:false});
+    setConsent({...consent(),push:false});lastPushToken=null;
     try{await updatePilotFields({pushToken:{stringValue:''}},'pushUpdatedAt');}
     finally{
       const native=global.Sona3Platform.disablePush;
@@ -211,7 +212,7 @@
       launches=Math.max(0,launches-captured.launches);errors=Math.max(0,errors-captured.errors);
       if(nativeCrashes)await global.Sona3Platform.ackPilotCrashes?.(nativeCrashes);
     })();
-    try{await metricsPending;}finally{metricsPending=null;}
+    try{await metricsPending;}catch(error){lastMetrics=Date.now()-55*60*1000;throw error;}finally{metricsPending=null;}
   }
   function readPilotDocument(collection,{fetchImpl=global.fetch.bind(global)}={}){
     return fetchImpl('https://firestore.googleapis.com/v1/projects/appcore-2026/databases/(default)/documents/'+collection+'/sona3',{

@@ -5,6 +5,7 @@
   if(window.__SONA3_V600_PWA_UPDATE__) return;
   window.__SONA3_V600_PWA_UPDATE__ = true;
 
+  var isPilot = /^appcore-2026--sona3-web-pilot-[a-z0-9]+\.web\.app$/.test(location.hostname);
   var isLocalDevelopment = /^(localhost|127\.0\.0\.1|::1)$/.test(String(location.hostname || ""));
 
   if(
@@ -72,6 +73,7 @@
           });
         });
 
+        if(isPilot && registration.waiting)registration.waiting.postMessage({type:"SKIP_WAITING"});
         registration.update().catch(function(error){
           debug("update-check-failure", error, "warn");
         });

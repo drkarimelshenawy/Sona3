@@ -76,7 +76,8 @@ public final class PilotMessagingService extends FirebaseMessagingService {
         manager.createNotificationChannel(new NotificationChannel(CHANNEL,"اختبار AppCore",NotificationManager.IMPORTANCE_DEFAULT));
         PendingIntent open=PendingIntent.getActivity(this,603,new Intent(this,MainActivity.class),
             PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-        manager.notify(603,new android.app.Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ic_notification)
+        manager.notify(603,new android.app.Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.sona3_notification_brand)
+            .setLargeIcon(android.graphics.BitmapFactory.decodeResource(getResources(),R.drawable.sona3_icon))
             .setContentTitle("صُنّاع الحياة").setContentText("إشعار AppCore اختباري")
             .setContentIntent(open).setAutoCancel(true).build());
     }

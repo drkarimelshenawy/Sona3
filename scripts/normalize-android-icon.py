@@ -30,3 +30,26 @@ try:
 finally:
     temp.unlink(missing_ok=True)
 print('Normalized Sona3 launcher artwork for AAPT2.')
+
+# Android notification small icons are alpha masks, not full-color launcher tiles.
+# Retain the light neutral strokes from the approved artwork, excluding its navy field.
+from PIL import ImageChops
+rgb = image.convert('RGB')
+r, g, b = rgb.split()
+light = ImageChops.darker(ImageChops.darker(r, g), b)
+alpha = light.point(lambda v: max(0, min(255, round((v-140)*255/90))))
+alpha = ImageChops.multiply(alpha, image.getchannel('A'))
+box = alpha.getbbox()
+if not box:
+    raise ValueError('No visible brand silhouette')
+alpha = alpha.crop(box)
+alpha.thumbnail((84,84), Image.Resampling.LANCZOS)
+mask = Image.new('RGBA',(96,96),(255,255,255,0))
+shape = Image.new('RGBA',alpha.size,(255,255,255,0))
+shape.putalpha(alpha)
+mask.paste(shape,((96-alpha.width)//2,(96-alpha.height)//2))
+coverage = sum(1 for v in mask.getchannel('A').getdata() if v>64)
+if not 80 <= coverage <= 7000:
+    raise ValueError('Unexpected brand silhouette coverage')
+mask.save(target.parent/'sona3_notification_brand.png', format='PNG')
+print('Generated monochrome notification silhouette from official launcher artwork; visible pixels:',coverage)

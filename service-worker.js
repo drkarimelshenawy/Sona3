@@ -1,7 +1,8 @@
 /* Sona3 V6.2.0 — atomic app shell, version owner and developer-center isolation. */
 const SONA3_APP_VERSION = "v6.2.0";
-const SONA3_SW_VERSION = "sona3-v622-20261129-pilot-diagnostics";
+const SONA3_SW_VERSION = "sona3-v623-20261129-pilot-refresh";
 // Release lineage: sona3-v620-20260730-remediation2
+const IS_PILOT = /^appcore-2026--sona3-web-pilot-[a-z0-9]+\.web\.app$/.test(self.location.hostname);
 const SONA3_STATIC_CACHE = `${SONA3_SW_VERSION}-static`;
 const CACHE_READY_PATH = "__sona3_v620_release_ready__";
 
@@ -186,7 +187,8 @@ self.addEventListener("install", event => {
         try{ await putVerified(cache, path); }catch(_){}
       }
 
-      // Deliberately do not call skipWaiting here.
+      if(IS_PILOT) await self.skipWaiting();
+      // Production waits for normal application close; pilot activates only after verified shell installation.
       // The active page keeps one coherent app version. The verified worker
       // becomes active after the application is closed normally.
     }catch(error){
@@ -358,7 +360,8 @@ self.addEventListener("fetch", event => {
   // Every stylesheet is network-first, not only the newest release CSS.
   const forceNetworkFirst =
     event.request.destination === "style"
-    || NETWORK_FIRST_PATHS.has(relative);
+    || NETWORK_FIRST_PATHS.has(relative)
+    || (IS_PILOT && (relative.startsWith("/shared/") || relative === "/config/appcore-push.mjs"));
 
   if(forceNetworkFirst){
     event.respondWith(networkFirstStatic(event.request));
