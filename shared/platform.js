@@ -10,7 +10,8 @@
     selectFile: unsupported,
     notify: unsupported,
     update: unsupported,
-    networkOnline: () => navigator.onLine,
+    print: async () => { if(android) global.Sona3Native.printPage(); else global.print(); },
+    networkOnline: () => android ? global.Sona3Native.networkOnline() : navigator.onLine,
     onNetworkChange: callback => {
       const handler = () => callback(navigator.onLine);
       global.addEventListener('online', handler);

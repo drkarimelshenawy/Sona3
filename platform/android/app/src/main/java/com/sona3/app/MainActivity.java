@@ -26,6 +26,17 @@ public final class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private final class PlatformBridge {
         @JavascriptInterface public String platform() { return "android"; }
+        @JavascriptInterface public void printPage() {
+            runOnUiThread(() -> {
+                android.print.PrintManager manager = (android.print.PrintManager)getSystemService(PRINT_SERVICE);
+                manager.print("Sona3", web.createPrintDocumentAdapter("Sona3"), new android.print.PrintAttributes.Builder().build());
+            });
+        }
+        @JavascriptInterface public boolean networkOnline() {
+            android.net.ConnectivityManager manager = (android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+            android.net.NetworkCapabilities caps = manager.getNetworkCapabilities(manager.getActiveNetwork());
+            return caps != null && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        }
     }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -79,6 +90,7 @@ public final class MainActivity extends Activity {
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = callback;
                 try { startActivityForResult(params.createIntent(), 42); return true; }
                 catch (Exception e) { fileCallback = null; callback.onReceiveValue(null); return false; }
@@ -103,5 +115,10 @@ public final class MainActivity extends Activity {
             if (web.canGoBack()) web.goBack(); else moveTaskToBack(true);
         });
     }
-    @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+    @Override protected void onPause() { web.onPause(); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); }
+    @Override protected void onDestroy() {
+        if (fileCallback != null) fileCallback.onReceiveValue(null);
+        web.removeJavascriptInterface("Sona3Native"); web.destroy(); super.onDestroy();
+    }
 }

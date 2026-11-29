@@ -3,5 +3,16 @@ android {
     namespace 'com.sona3.app'
     compileSdk 35
     defaultConfig { applicationId 'com.sona3.app'; minSdk 26; targetSdk 35; versionCode 62001; versionName '6.2.1-dev' }
-    buildTypes { release { minifyEnabled false } }
+    signingConfigs {
+        permanent {
+            storeFile file(System.getenv('SONA3_KEYSTORE_PATH') ?: 'missing-signing-key')
+            storePassword System.getenv('SONA3_KEYSTORE_PASSWORD')
+            keyAlias System.getenv('SONA3_KEY_ALIAS')
+            keyPassword System.getenv('SONA3_KEY_PASSWORD')
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.permanent }
+        release { minifyEnabled false; signingConfig signingConfigs.permanent }
+    }
 }
