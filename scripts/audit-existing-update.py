@@ -9,11 +9,17 @@ def read_candidate(folder):
     cert = (root/'verified-cert.txt').read_text()
     badging = (root/'badging.txt').read_text()
     assert re.search(r'^Verified using v2 scheme .*: true$',cert,re.M)
-    signers = re.findall(r'^Signer #\d+ certificate SHA-256 digest: ([a-f0-9]{64})$',cert,re.M)
-    assert len(signers)==1 and signers[0]==os.environ['EXPECTED_SIGNER']
+    signers = set()
+    for line in cert.splitlines():
+        match = re.fullmatch(r'\s*(?:Signer #\d+|V[123](?:\.\d+)? Signer(?: #\d+)?)\s*:\s*certificate SHA-256 digest:\s*([a-fA-F0-9:]+)\s*',line)
+        if not match:
+            match = re.fullmatch(r'\s*Signer #\d+ certificate SHA-256 digest:\s*([a-fA-F0-9:]+)\s*',line)
+        if match:
+            signers.add(match.group(1).replace(':','').lower())
+    assert signers=={os.environ['EXPECTED_SIGNER']}, f'Unexpected signer set: {sorted(signers)}'
     name, code, version = re.search(r"^package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'",badging,re.M).groups()
     assert name=='com.sona3.app' and 'application-debuggable' not in badging
-    return name, int(code), version, signers[0], hashlib.sha256(apk.read_bytes()).hexdigest()
+    return name, int(code), version, next(iter(signers)), hashlib.sha256(apk.read_bytes()).hexdigest()
 
 old,new=read_candidate('previous'),read_candidate('current')
 assert old[1:3]==(62003,'6.2.2-dev') and new[1:3]==(62004,'6.2.3-dev')

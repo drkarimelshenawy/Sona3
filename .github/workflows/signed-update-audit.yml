@@ -2,7 +2,7 @@ name: Sona3 signed update artifact audit
 on:
   push:
     branches: [feat/unified-foundation-20261129]
-    paths: ['.github/workflows/signed-update-audit.yml']
+    paths: ['.github/workflows/signed-update-audit.yml', 'scripts/audit-existing-update.py']
 permissions:
   contents: read
   actions: read
