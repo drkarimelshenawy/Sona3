@@ -9,6 +9,7 @@
     "test:staging": "node tests/staging-rls.mjs",
     "test:all": "npm run build && npm test && npm run test:medical && npm run test:browser",
     "test:medical": "node tests/medical-save-flow.mjs",
-    "android:prepare": "npm run build && node scripts/prepare-android.mjs"
+    "android:prepare": "npm run build && node scripts/prepare-android.mjs",
+    "test:appcore": "node tests/appcore-foundation.mjs"
   }
 }

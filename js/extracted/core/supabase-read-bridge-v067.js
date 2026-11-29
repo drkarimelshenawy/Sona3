@@ -1137,6 +1137,7 @@
             window.__SONA3_HOME_RECENT_ROWS__ = allRows.slice(0,3);
             window.__SONA3_HOME_RECENT_CHECKED__ = true;
             window.__SONA3_HOME_RECENT_ERROR__ = "";
+            window.__SONA3_CASES_LOAD_ERROR__ = false;
 		        window.__SONA3_CASES_TOTAL__ = Math.max(Number(firstPage.total) || 0, allRows.length);
 		        window.__SONA3_ACCESSIBLE_CASES_COUNT__ = Math.max(Number(firstPage.total) || 0, allRows.length);
 		        window.__SONA3_CASES_LAST_PAGE__ = firstPage;
@@ -1157,6 +1158,8 @@
               window.__SONA3_HOME_RECENT_ERROR__ = e && e.message || "تعذر تحميل أحدث الحالات حاليًا";
               window.__SONA3_HOME_RECENT_CHECKED__ = true;
             }
+            window.__SONA3_CASES_LOAD_ERROR__ = true;
+            safe(function(){ if(typeof updateTotalCasesBadge === "function") updateTotalCasesBadge(); });
             debug("load.failure", {loadId:loadId,code:e && e.code || "",message:e && e.message || String(e)}, "error");
 	        console.error("v067 Supabase load failed", e);
 	        if(!backgroundLoad) toast(e.message || "تعذر تحميل الحالات", "error", 5000);

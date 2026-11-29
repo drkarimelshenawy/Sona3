@@ -105,6 +105,8 @@ async function refreshAccessibleCaseCount(){
         updateTotalCasesBadge();
         return total;
     }catch(error){
+        window.__SONA3_CASES_LOAD_ERROR__ = true;
+        updateTotalCasesBadge();
         console.warn("تعذر تحديث إجمالي الحالات المتاحة", error);
         return getReliableCasesTotal();
     }
@@ -123,7 +125,9 @@ function updateTotalCasesBadge(){
     const badgeEl = document.getElementById("totalCasesBadge");
     const target = spanEl || badgeEl;
     if(target){
-        const nextText = `إجمالي الحالات = ${count} حالة`;
+        const nextText = window.__SONA3_CASES_LOAD_ERROR__ && count === 0
+            ? "تعذر تحميل الحالات — تحقق من الاتصال ثم حدّث"
+            : `إجمالي الحالات = ${count} حالة`;
         if(target.textContent !== nextText) target.textContent = nextText;
     }
     updateHomeDashboard();

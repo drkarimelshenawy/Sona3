@@ -10,7 +10,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: '20'}
-      - run: npm run build && npm test && npm run android:prepare
+      - run: npm run build && npm test && npm run test:appcore && npm run android:prepare
       - uses: actions/upload-artifact@v4
         with: {name: sona3-web-source, path: 'platform/android/app/src/main/assets/web/', retention-days: 3}
   android:
