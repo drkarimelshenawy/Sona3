@@ -20,7 +20,7 @@
     return raw===null ? true : raw==="true";
   }
   function clearAuthData(){
-    safeRemove(localStorage,SESSION_KEY);
+    if (window.Sona3Platform?.sessionStorage) window.Sona3Platform.sessionStorage.remove(); else localStorage.removeItem("sona3_v067_supabase_session");
     safeRemove(localStorage,USER_KEY);
     safeRemove(sessionStorage,TAB_MARKER);
   }

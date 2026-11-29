@@ -24,7 +24,7 @@
   }
 
   function session(){
-    return safe(function(){ return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); }, null);
+    return safe(function(){ return JSON.parse((window.Sona3Platform?.sessionStorage ? window.Sona3Platform.sessionStorage.get() : localStorage.getItem("sona3_v067_supabase_session")) || "null"); }, null);
   }
 
   function token(){

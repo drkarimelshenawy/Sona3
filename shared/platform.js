@@ -1,32 +1,116 @@
-/* Shared runtime boundary; existing business/UI bundles run unchanged on both platforms. */
 (function (global) {
   'use strict';
-  const android = Boolean(global.Sona3Native && typeof global.Sona3Native.platform === 'function');
-  const platform = android ? 'android' : 'web';
-  const unsupported = async () => ({status: 'pending', reason: 'Native adapter unavailable'});
-  global.Sona3Platform = Object.freeze({
-    id: platform,
-    capabilities: Object.freeze({camera: android, files: android, notifications: false, secureStorage: false}),
-    selectFile: unsupported,
-    notify: unsupported,
-    update: unsupported,
-    exportBlob: android ? async (blob, filename) => {
-      if (blob.size > 20 * 1024 * 1024) throw Error('حجم الملف أكبر من الحد المتاح للتصدير');
+  const bridge = global.Sona3Native;
+  const bootstrap = global.__sona3NativeStart;
+  delete global.__sona3NativeStart;
+  const android = Boolean(bootstrap && bridge && typeof bridge.postMessage === 'function');
+  const sessionKey = 'sona3_v067_supabase_session';
+  let session = android ? bootstrap.session : null;
+  let online = android ? bootstrap.online : navigator.onLine;
+  let nextRequest = 0;
+  const pending = new Map();
+
+  function invoke(op, fields = {}) {
+    return new Promise((resolve, reject) => {
+      const id = ++nextRequest;
+      const timeout = global.setTimeout(() => {
+        pending.delete(id);
+        reject(Error('تعذر إتمام العملية على Android'));
+      }, 15000);
+      pending.set(id, {resolve, reject, timeout});
+      try { bridge.postMessage(JSON.stringify({id, op, ...fields})); }
+      catch (error) { global.clearTimeout(timeout); pending.delete(id); reject(error); }
+    });
+  }
+
+  if (android) {
+    bridge.onmessage = event => {
+      let reply;
+      try { reply = JSON.parse(event.data); } catch (_) { return; }
+      const request = pending.get(reply.id);
+      if (!request) return;
+      pending.delete(reply.id);
+      global.clearTimeout(request.timeout);
+      if (reply.ok) request.resolve();
+      else request.reject(Error('تعذر إتمام العملية على Android'));
+    };
+  }
+
+  function warnStorage() {
+    const message = 'تعذر تحديث التخزين الآمن للجلسة على هذا الجهاز';
+    if (typeof global.showToast === 'function') global.showToast(message, 'error');
+    else global.alert(message);
+  }
+
+  const sessionStorage = Object.freeze({
+    get: () => android ? session : global.localStorage.getItem(sessionKey),
+    set(value) {
+      if (!android) { global.localStorage.setItem(sessionKey, value); return; }
+      session = value;
+      invoke('session', {value}).catch(warnStorage);
+    },
+    remove() {
+      global.localStorage.removeItem(sessionKey);
+      if (!android) return;
+      session = null;
+      invoke('session', {value:null}).catch(warnStorage);
+    }
+  });
+
+  if (android) {
+    const legacy = global.localStorage.getItem(sessionKey);
+    if (legacy !== null) {
+      global.localStorage.removeItem(sessionKey);
+      if (session === null && legacy !== 'null') sessionStorage.set(legacy);
+    }
+  }
+
+  async function sendBlob(op, blob, name) {
+    if (blob.size > 20 * 1024 * 1024) throw Error('حجم الملف أكبر من الحد المتاح للتصدير');
+    const data = await new Promise((resolve, reject) => {
       const reader = new FileReader();
-      const encoded = await new Promise((resolve, reject) => {
-        reader.onerror = () => reject(Error('تعذر قراءة الملف'));
-        reader.onload = () => resolve(String(reader.result).split(',')[1]);
-        reader.readAsDataURL(blob);
-      });
-      global.Sona3Native.exportFile(filename, blob.type.split(';')[0], encoded);
-    } : null,
-    print: async () => { if(android) global.Sona3Native.printPage(); else global.print(); },
-    networkOnline: () => android ? global.Sona3Native.networkOnline() : navigator.onLine,
-    onNetworkChange: callback => {
-      const handler = () => callback(navigator.onLine);
+      reader.onerror = () => reject(Error('تعذر قراءة الملف'));
+      reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+      reader.readAsDataURL(blob);
+    });
+    await invoke(op, {name, mime:blob.type.split(';')[0], data});
+  }
+
+  if (android) global.print = () => {
+    invoke('print').catch(error => global.alert(error.message));
+  };
+
+  if (android) document.addEventListener('click', event => {
+    const link = event.target.closest?.('a[download]');
+    if (!link || !link.href.startsWith('blob:')) return;
+    event.preventDefault();
+    fetch(link.href).then(response => response.blob())
+      .then(blob => sendBlob('save', blob, link.download || 'مستند'))
+      .catch(error => global.alert(error.message));
+  }, true);
+
+  global.Sona3Platform = Object.freeze({
+    id: android ? 'android' : 'web',
+    capabilities: Object.freeze({camera:android, files:android, notifications:false, secureStorage:android}),
+    sessionStorage,
+    exportBlob: android ? (blob, name) => sendBlob('save', blob, name) : null,
+    shareBlob: android ? (blob, name) => sendBlob('share', blob, name) : null,
+    viewPdf: android ? (blob, name) => sendBlob('pdf', blob, name) : null,
+    print: async () => { if (android) await invoke('print'); else global.print(); },
+    networkOnline: () => android ? online : navigator.onLine,
+    setNetworkOnline(value) {
+      if (!android || online === Boolean(value)) return;
+      online = Boolean(value);
+      global.dispatchEvent(new Event(online ? 'online' : 'offline'));
+    },
+    onNetworkChange(callback) {
+      const handler = () => callback(android ? online : navigator.onLine);
       global.addEventListener('online', handler);
       global.addEventListener('offline', handler);
-      return () => { global.removeEventListener('online', handler); global.removeEventListener('offline', handler); };
+      return () => {
+        global.removeEventListener('online', handler);
+        global.removeEventListener('offline', handler);
+      };
     }
   });
 })(window);

@@ -76,15 +76,15 @@
   }
 
   function savedSession(){
-    return safe(function(){ return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); }, null);
+    return safe(function(){ return JSON.parse((window.Sona3Platform?.sessionStorage ? window.Sona3Platform.sessionStorage.get() : localStorage.getItem("sona3_v067_supabase_session")) || "null"); }, null);
   }
 
   function saveSession(session){
-    localStorage.setItem(SESSION_KEY, JSON.stringify(session || null));
+    (window.Sona3Platform?.sessionStorage?.set || (value => localStorage.setItem("sona3_v067_supabase_session", value)))(JSON.stringify(session || null));
   }
 
   function clearSession(){
-    localStorage.removeItem(SESSION_KEY);
+    if (window.Sona3Platform?.sessionStorage) window.Sona3Platform.sessionStorage.remove(); else localStorage.removeItem("sona3_v067_supabase_session");
   }
 
   function accessToken(){

@@ -33,7 +33,7 @@
   function bool(value){ return value === true || String(value || "").toLowerCase() === "true" || String(value) === "1"; }
   function roleOf(user){ return String(user && (user.roleCode || user.role) || "").trim().toLowerCase().replace(/[\s-]+/g,"_"); }
   function isSuper(user){ var role=roleOf(user); return role === "super_admin" || role === "superadmin" || role === "owner" || role === "system_owner"; }
-  function getSession(){ return safeParse(localStorage.getItem(SESSION_KEY)); }
+  function getSession(){ return safeParse((window.Sona3Platform?.sessionStorage ? window.Sona3Platform.sessionStorage.get() : localStorage.getItem("sona3_v067_supabase_session"))); }
   function getUser(){ return window.currentUser || safeParse(localStorage.getItem(USER_KEY)); }
   function saveUser(user, silent){
     var clean = user || null;
@@ -44,7 +44,7 @@
     return clean;
   }
   function clear(){
-    localStorage.removeItem(SESSION_KEY);
+    if (window.Sona3Platform?.sessionStorage) window.Sona3Platform.sessionStorage.remove(); else localStorage.removeItem("sona3_v067_supabase_session");
     localStorage.removeItem(USER_KEY);
     saveUser(null, true);
     document.dispatchEvent(new CustomEvent("sona3:session-cleared"));

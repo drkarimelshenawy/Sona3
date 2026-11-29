@@ -89,7 +89,7 @@
   let currentEditCompatibilityValues = {};
   let fieldIdByKeyCache = null;
 
-  function session(){ try{ return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); }catch(_){ return null; } }
+  function session(){ try{ return JSON.parse((window.Sona3Platform?.sessionStorage ? window.Sona3Platform.sessionStorage.get() : localStorage.getItem("sona3_v067_supabase_session")) || "null"); }catch(_){ return null; } }
   function token(){ const s = session(); return s && s.access_token || ""; }
   function headers(extra){
     return Object.assign({

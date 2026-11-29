@@ -13,8 +13,21 @@ jobs:
       - run: npm run build && npm test && npm run test:appcore && npm run android:prepare
       - uses: actions/upload-artifact@v4
         with: {name: sona3-web-source, path: 'platform/android/app/src/main/assets/web/', retention-days: 3}
+  android-compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '20'}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: "8.10.2"}
+      - run: npm run android:prepare
+      - run: gradle :app:processDebugResources :app:compileDebugJavaWithJavac --no-daemon
+        working-directory: platform/android
   android:
-    if: github.event_name == 'workflow_dispatch' || vars.SONA3_ENABLE_SIGNED_BUILD == 'true'
+    if: github.event_name == 'workflow_dispatch' || (vars.SONA3_ENABLE_SIGNED_BUILD == 'true' && contains(github.event.head_commit.message, '[sona3-signed-build]'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

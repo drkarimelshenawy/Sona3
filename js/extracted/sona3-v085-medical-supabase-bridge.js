@@ -30,7 +30,7 @@
   function safe(fn, fallback){ try{return fn();}catch(_){return fallback;} }
   function $(id){ return document.getElementById(id); }
   function nowIso(){ return new Date().toISOString(); }
-  function session(){ return safe(function(){return JSON.parse(localStorage.getItem(SESSION_KEY) || "null");}, null); }
+  function session(){ return safe(function(){return JSON.parse((window.Sona3Platform?.sessionStorage ? window.Sona3Platform.sessionStorage.get() : localStorage.getItem("sona3_v067_supabase_session")) || "null");}, null); }
   function token(){ const s = session(); return s && s.access_token || ""; }
   function userId(){
     const s = session();

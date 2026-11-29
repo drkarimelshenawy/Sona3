@@ -1659,7 +1659,7 @@ function ensureDownloadedImageExtension(name, mime, url){
     return name + "." + ext;
 }
 
-async function downloadLightboxOriginal(){
+async function downloadLightboxOriginal(share = false){
     let url = sona3LightboxState.originalUrl || sona3LightboxState.displayUrl;
     if(sona3LightboxState.r2Key && window.SONA3_SECURE_IMAGES && typeof window.SONA3_SECURE_IMAGES.refreshUrlFor === "function"){
         try{
@@ -1681,8 +1681,12 @@ async function downloadLightboxOriginal(){
         if(!blob || !blob.size){ throw new Error("الملف الأصلي فارغ"); }
         const baseName = sanitizeDownloadedImageName(sona3LightboxState.fileName || [sona3LightboxState.caseName,sona3LightboxState.description].filter(Boolean).join(" - "));
         const fileName = ensureDownloadedImageExtension(baseName, blob.type || sona3LightboxState.mimeType, url);
-        window.SONA3_EXPORT_MANAGER.downloadBlob(blob, fileName);
-        if(typeof showToast === "function"){ showToast("تم تنزيل الصورة الأصلية", "success", 3000); }
+        if (share === true && window.Sona3Platform?.shareBlob) await window.Sona3Platform.shareBlob(blob, fileName);
+        else if (window.Sona3Platform?.exportBlob) await window.Sona3Platform.exportBlob(blob, fileName);
+        else {
+            window.SONA3_EXPORT_MANAGER.downloadBlob(blob, fileName);
+            if(typeof showToast === "function"){ showToast("تم تنزيل الصورة الأصلية", "success", 3000); }
+        }
     }catch(error){
         if(typeof showToast === "function"){ showToast(error && error.message || "تعذر تنزيل الصورة الأصلية", "error", 5000); }
     }finally{
@@ -1691,6 +1695,17 @@ async function downloadLightboxOriginal(){
     }
 }
 window.downloadLightboxOriginal = downloadLightboxOriginal;
+if (window.Sona3Platform?.shareBlob) {
+    const saveImage = document.getElementById("imgLightboxDownload");
+    if (saveImage) {
+        const shareImage = document.createElement("button");
+        shareImage.type = "button";
+        shareImage.className = saveImage.className;
+        shareImage.textContent = "مشاركة";
+        shareImage.addEventListener("click", () => downloadLightboxOriginal(true));
+        saveImage.after(shareImage);
+    }
+}
 window.SONA3_IMAGE_VIEWER = Object.freeze({
     normalizeContext: lightboxOptionsFromSource,
     open: openLightbox,

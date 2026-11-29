@@ -115,7 +115,7 @@
     return raw===null ? true : raw==="true";
   }
   function clearAuthData(){
-    safeRemove(localStorage,SESSION_KEY);
+    if (window.Sona3Platform?.sessionStorage) window.Sona3Platform.sessionStorage.remove(); else localStorage.removeItem("sona3_v067_supabase_session");
     safeRemove(localStorage,USER_KEY);
     safeRemove(sessionStorage,TAB_MARKER);
   }
@@ -293,7 +293,7 @@ if(typeof document !== "undefined"){
 
   function safe(fn, fallback){ try{ return fn(); }catch(_){ return fallback; } }
   function toast(message, type, ms){ try{ if(typeof showToast === "function") showToast(message, type || "info", ms || 3500); }catch(_){} }
-  function savedSession(){ return safe(function(){ return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); }, null); }
+  function savedSession(){ return safe(function(){ return JSON.parse((window.Sona3Platform?.sessionStorage ? window.Sona3Platform.sessionStorage.get() : localStorage.getItem("sona3_v067_supabase_session")) || "null"); }, null); }
   function accessToken(){ const s = savedSession(); return s && s.access_token; }
   function currentUserId(){ const u = safe(function(){ return currentUser || window.currentUser || JSON.parse(localStorage.getItem("currentUser") || "null"); }, null) || {}; return u.id || u.userId || null; }
   function headers(authenticated, extra){
@@ -3331,7 +3331,7 @@ function ensureDownloadedImageExtension(name, mime, url){
     return name + "." + ext;
 }
 
-async function downloadLightboxOriginal(){
+async function downloadLightboxOriginal(share = false){
     let url = sona3LightboxState.originalUrl || sona3LightboxState.displayUrl;
     if(sona3LightboxState.r2Key && window.SONA3_SECURE_IMAGES && typeof window.SONA3_SECURE_IMAGES.refreshUrlFor === "function"){
         try{
@@ -3353,8 +3353,12 @@ async function downloadLightboxOriginal(){
         if(!blob || !blob.size){ throw new Error("الملف الأصلي فارغ"); }
         const baseName = sanitizeDownloadedImageName(sona3LightboxState.fileName || [sona3LightboxState.caseName,sona3LightboxState.description].filter(Boolean).join(" - "));
         const fileName = ensureDownloadedImageExtension(baseName, blob.type || sona3LightboxState.mimeType, url);
-        window.SONA3_EXPORT_MANAGER.downloadBlob(blob, fileName);
-        if(typeof showToast === "function"){ showToast("تم تنزيل الصورة الأصلية", "success", 3000); }
+        if (share === true && window.Sona3Platform?.shareBlob) await window.Sona3Platform.shareBlob(blob, fileName);
+        else if (window.Sona3Platform?.exportBlob) await window.Sona3Platform.exportBlob(blob, fileName);
+        else {
+            window.SONA3_EXPORT_MANAGER.downloadBlob(blob, fileName);
+            if(typeof showToast === "function"){ showToast("تم تنزيل الصورة الأصلية", "success", 3000); }
+        }
     }catch(error){
         if(typeof showToast === "function"){ showToast(error && error.message || "تعذر تنزيل الصورة الأصلية", "error", 5000); }
     }finally{
@@ -3363,6 +3367,17 @@ async function downloadLightboxOriginal(){
     }
 }
 window.downloadLightboxOriginal = downloadLightboxOriginal;
+if (window.Sona3Platform?.shareBlob) {
+    const saveImage = document.getElementById("imgLightboxDownload");
+    if (saveImage) {
+        const shareImage = document.createElement("button");
+        shareImage.type = "button";
+        shareImage.className = saveImage.className;
+        shareImage.textContent = "مشاركة";
+        shareImage.addEventListener("click", () => downloadLightboxOriginal(true));
+        saveImage.after(shareImage);
+    }
+}
 window.SONA3_IMAGE_VIEWER = Object.freeze({
     normalizeContext: lightboxOptionsFromSource,
     open: openLightbox,
@@ -5095,7 +5110,7 @@ async function loadRegionCasesPage(page,pageSize){
   let currentEditCompatibilityValues = {};
   let fieldIdByKeyCache = null;
 
-  function session(){ try{ return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); }catch(_){ return null; } }
+  function session(){ try{ return JSON.parse((window.Sona3Platform?.sessionStorage ? window.Sona3Platform.sessionStorage.get() : localStorage.getItem("sona3_v067_supabase_session")) || "null"); }catch(_){ return null; } }
   function token(){ const s = session(); return s && s.access_token || ""; }
   function headers(extra){
     return Object.assign({
@@ -8080,7 +8095,7 @@ function getActiveExportFields(){
 
 function getSupabaseSessionTokenForReports(){
     try{
-        const session = JSON.parse(localStorage.getItem("sona3_v067_supabase_session") || "null") || {};
+        const session = JSON.parse((window.Sona3Platform?.sessionStorage ? window.Sona3Platform.sessionStorage.get() : localStorage.getItem("sona3_v067_supabase_session")) || "null") || {};
         return session.access_token || "";
     }catch(_){
         return "";
@@ -10290,7 +10305,7 @@ async function deleteNotificationFromCenter(notificationId){
       input.checked = values.indexOf(input.value) !== -1;
     });
   }
-  function session(){ return safe(function(){return JSON.parse(localStorage.getItem(SESSION_KEY) || "null");}, null); }
+  function session(){ return safe(function(){return JSON.parse((window.Sona3Platform?.sessionStorage ? window.Sona3Platform.sessionStorage.get() : localStorage.getItem("sona3_v067_supabase_session")) || "null");}, null); }
   function token(){ var s = session(); return s && s.access_token || ""; }
   function userId(){
     var s = session();
@@ -13233,7 +13248,7 @@ window.v493ApplyRegionDropdownScope = function(){
 
 
   function savedSession(){
-    return safe(function(){ return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); }, null);
+    return safe(function(){ return JSON.parse((window.Sona3Platform?.sessionStorage ? window.Sona3Platform.sessionStorage.get() : localStorage.getItem("sona3_v067_supabase_session")) || "null"); }, null);
   }
 
   function saveSession(session){
@@ -13241,7 +13256,7 @@ window.v493ApplyRegionDropdownScope = function(){
     const merged = Object.assign({}, previous, session || {});
     if(!merged.refresh_token && previous.refresh_token) merged.refresh_token = previous.refresh_token;
     if(!merged.user && previous.user) merged.user = previous.user;
-    localStorage.setItem(SESSION_KEY, JSON.stringify(merged || null));
+    (window.Sona3Platform?.sessionStorage?.set || (value => localStorage.setItem("sona3_v067_supabase_session", value)))(JSON.stringify(merged || null));
     if(window.SONA3_AUTH_STORAGE) window.SONA3_AUTH_STORAGE.afterSessionSaved();
     return merged;
   }
@@ -13263,7 +13278,7 @@ window.v493ApplyRegionDropdownScope = function(){
   }
 
   function clearSession(){
-    localStorage.removeItem(SESSION_KEY);
+    if (window.Sona3Platform?.sessionStorage) window.Sona3Platform.sessionStorage.remove(); else localStorage.removeItem("sona3_v067_supabase_session");
     if(window.SONA3_AUTH_STORAGE) window.SONA3_AUTH_STORAGE.onSessionCleared();
   }
 
@@ -16282,15 +16297,15 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
   }
 
   function savedSession(){
-    return safe(function(){ return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); }, null);
+    return safe(function(){ return JSON.parse((window.Sona3Platform?.sessionStorage ? window.Sona3Platform.sessionStorage.get() : localStorage.getItem("sona3_v067_supabase_session")) || "null"); }, null);
   }
 
   function saveSession(session){
-    localStorage.setItem(SESSION_KEY, JSON.stringify(session || null));
+    (window.Sona3Platform?.sessionStorage?.set || (value => localStorage.setItem("sona3_v067_supabase_session", value)))(JSON.stringify(session || null));
   }
 
   function clearSession(){
-    localStorage.removeItem(SESSION_KEY);
+    if (window.Sona3Platform?.sessionStorage) window.Sona3Platform.sessionStorage.remove(); else localStorage.removeItem("sona3_v067_supabase_session");
   }
 
   function accessToken(){
@@ -17480,7 +17495,7 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
   }
 
   function session(){
-    return safe(function(){ return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); }, null);
+    return safe(function(){ return JSON.parse((window.Sona3Platform?.sessionStorage ? window.Sona3Platform.sessionStorage.get() : localStorage.getItem("sona3_v067_supabase_session")) || "null"); }, null);
   }
 
   function token(){
@@ -18136,7 +18151,7 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
     }, null);
     if(!user) user = readJson("currentUser");
     if(!user){
-      var session = readJson("sona3_v067_supabase_session");
+      var session = safe(function(){return JSON.parse((window.Sona3Platform?.sessionStorage ? window.Sona3Platform.sessionStorage.get() : localStorage.getItem("sona3_v067_supabase_session")) || "null");}, null);
       var authUser = session && session.user;
       var meta = authUser && (authUser.user_metadata || authUser.app_metadata || {});
       if(authUser){
@@ -19123,7 +19138,7 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
   function safe(fn, fallback){ try{return fn();}catch(_){return fallback;} }
   function $(id){ return document.getElementById(id); }
   function nowIso(){ return new Date().toISOString(); }
-  function session(){ return safe(function(){return JSON.parse(localStorage.getItem(SESSION_KEY) || "null");}, null); }
+  function session(){ return safe(function(){return JSON.parse((window.Sona3Platform?.sessionStorage ? window.Sona3Platform.sessionStorage.get() : localStorage.getItem("sona3_v067_supabase_session")) || "null");}, null); }
   function token(){ const s = session(); return s && s.access_token || ""; }
   function userId(){
     const s = session();
@@ -20816,7 +20831,7 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
   function bool(value){ return value === true || String(value || "").toLowerCase() === "true" || String(value) === "1"; }
   function roleOf(user){ return String(user && (user.roleCode || user.role) || "").trim().toLowerCase().replace(/[\s-]+/g,"_"); }
   function isSuper(user){ var role=roleOf(user); return role === "super_admin" || role === "superadmin" || role === "owner" || role === "system_owner"; }
-  function getSession(){ return safeParse(localStorage.getItem(SESSION_KEY)); }
+  function getSession(){ return safeParse((window.Sona3Platform?.sessionStorage ? window.Sona3Platform.sessionStorage.get() : localStorage.getItem("sona3_v067_supabase_session"))); }
   function getUser(){ return window.currentUser || safeParse(localStorage.getItem(USER_KEY)); }
   function saveUser(user, silent){
     var clean = user || null;
@@ -20827,7 +20842,7 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
     return clean;
   }
   function clear(){
-    localStorage.removeItem(SESSION_KEY);
+    if (window.Sona3Platform?.sessionStorage) window.Sona3Platform.sessionStorage.remove(); else localStorage.removeItem("sona3_v067_supabase_session");
     localStorage.removeItem(USER_KEY);
     saveUser(null, true);
     document.dispatchEvent(new CustomEvent("sona3:session-cleared"));
@@ -20995,7 +21010,7 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
     if(window.SONA3_LOADING_DEBUG && typeof window.SONA3_LOADING_DEBUG.log === "function") return window.SONA3_LOADING_DEBUG.log("images."+stage,detail||{},level);
     try{ console[level === "error" ? "error" : level === "warn" ? "warn" : "info"]("[SONA3:IMAGES]",stage,detail||{}); }catch(_){ }
   }
-  function session(){ try{return JSON.parse(localStorage.getItem("sona3_v067_supabase_session") || "null");}catch(_){return null;} }
+  function session(){ try{return JSON.parse((window.Sona3Platform?.sessionStorage ? window.Sona3Platform.sessionStorage.get() : localStorage.getItem("sona3_v067_supabase_session")) || "null");}catch(_){return null;} }
   function token(){var s=session(); return s && s.access_token || "";}
   function epochMs(value){
     if(typeof value === "string" && !/^\d+(?:\.\d+)?$/.test(value)) { var parsed=Date.parse(value); return Number.isFinite(parsed)?parsed:0; }
@@ -21056,7 +21071,7 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
   if(window.__SONA3_ACTION_PASSWORD_V600__) return;
   window.__SONA3_ACTION_PASSWORD_V600__=true;
   var CONFIG=window.SONA3_CONFIG||{},SESSION_KEY="sona3_v067_supabase_session";
-  function token(){try{return (JSON.parse(localStorage.getItem(SESSION_KEY)||"null")||{}).access_token||"";}catch(_){return "";}}
+  function token(){try{return (JSON.parse((window.Sona3Platform?.sessionStorage ? window.Sona3Platform.sessionStorage.get() : localStorage.getItem("sona3_v067_supabase_session"))||"null")||{}).access_token||"";}catch(_){return "";}}
   async function verify(action,candidate){
     var access=token();if(!access)throw new Error("انتهت جلسة الدخول");
     var response=await fetch(CONFIG.supabaseUrl+"/rest/v1/rpc/verify_action_password",{method:"POST",headers:{apikey:CONFIG.supabaseAnonKey,Authorization:"Bearer "+access,"Content-Type":"application/json"},body:JSON.stringify({requested_action:action,candidate:candidate}),cache:"no-store"});
@@ -21239,11 +21254,15 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
   async function createAndDeliver(options){
     options=options||{}; if(!options.rows||!options.rows.length)throw new Error("لا توجد بيانات لإصدار التقرير");
     var name=fileName(options);
-    var previewWindow=options.preview?openPreviewShell(withoutPdfExtension(name)):null;
-    if(options.preview&&!previewWindow)throw new Error("المتصفح منع فتح نافذة المعاينة. اسمح بالنوافذ المنبثقة ثم أعد المحاولة.");
+    var previewWindow=options.preview&&!window.Sona3Platform?.viewPdf?openPreviewShell(withoutPdfExtension(name)):null;
+    if(options.preview&&!previewWindow&&!window.Sona3Platform?.viewPdf)throw new Error("المتصفح منع فتح نافذة المعاينة. اسمح بالنوافذ المنبثقة ثم أعد المحاولة.");
     try{
       var rendered=await renderPages(options);
       var blob=pdfFromJpegs(rendered.images,rendered.orientation);
+      if(options.preview && window.Sona3Platform?.viewPdf) {
+        await window.Sona3Platform.viewPdf(blob,name);
+        return;
+      }
       if(options.preview){
         var doc=previewWindow.document,status=doc.getElementById("pdfPreviewStatus"),pages=doc.getElementById("pdfPreviewPages"),downloadHost=doc.getElementById("pdfPreviewDownload");
         var pdfUrl=URL.createObjectURL(blob),imageUrls=[];

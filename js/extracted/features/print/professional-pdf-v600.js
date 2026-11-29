@@ -144,11 +144,15 @@
   async function createAndDeliver(options){
     options=options||{}; if(!options.rows||!options.rows.length)throw new Error("لا توجد بيانات لإصدار التقرير");
     var name=fileName(options);
-    var previewWindow=options.preview?openPreviewShell(withoutPdfExtension(name)):null;
-    if(options.preview&&!previewWindow)throw new Error("المتصفح منع فتح نافذة المعاينة. اسمح بالنوافذ المنبثقة ثم أعد المحاولة.");
+    var previewWindow=options.preview&&!window.Sona3Platform?.viewPdf?openPreviewShell(withoutPdfExtension(name)):null;
+    if(options.preview&&!previewWindow&&!window.Sona3Platform?.viewPdf)throw new Error("المتصفح منع فتح نافذة المعاينة. اسمح بالنوافذ المنبثقة ثم أعد المحاولة.");
     try{
       var rendered=await renderPages(options);
       var blob=pdfFromJpegs(rendered.images,rendered.orientation);
+      if(options.preview && window.Sona3Platform?.viewPdf) {
+        await window.Sona3Platform.viewPdf(blob,name);
+        return;
+      }
       if(options.preview){
         var doc=previewWindow.document,status=doc.getElementById("pdfPreviewStatus"),pages=doc.getElementById("pdfPreviewPages"),downloadHost=doc.getElementById("pdfPreviewDownload");
         var pdfUrl=URL.createObjectURL(blob),imageUrls=[];

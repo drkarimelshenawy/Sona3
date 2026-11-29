@@ -240,7 +240,7 @@
 
 
   function savedSession(){
-    return safe(function(){ return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); }, null);
+    return safe(function(){ return JSON.parse((window.Sona3Platform?.sessionStorage ? window.Sona3Platform.sessionStorage.get() : localStorage.getItem("sona3_v067_supabase_session")) || "null"); }, null);
   }
 
   function saveSession(session){
@@ -248,7 +248,7 @@
     const merged = Object.assign({}, previous, session || {});
     if(!merged.refresh_token && previous.refresh_token) merged.refresh_token = previous.refresh_token;
     if(!merged.user && previous.user) merged.user = previous.user;
-    localStorage.setItem(SESSION_KEY, JSON.stringify(merged || null));
+    (window.Sona3Platform?.sessionStorage?.set || (value => localStorage.setItem("sona3_v067_supabase_session", value)))(JSON.stringify(merged || null));
     if(window.SONA3_AUTH_STORAGE) window.SONA3_AUTH_STORAGE.afterSessionSaved();
     return merged;
   }
@@ -270,7 +270,7 @@
   }
 
   function clearSession(){
-    localStorage.removeItem(SESSION_KEY);
+    if (window.Sona3Platform?.sessionStorage) window.Sona3Platform.sessionStorage.remove(); else localStorage.removeItem("sona3_v067_supabase_session");
     if(window.SONA3_AUTH_STORAGE) window.SONA3_AUTH_STORAGE.onSessionCleared();
   }
 

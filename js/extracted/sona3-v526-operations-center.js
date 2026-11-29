@@ -26,7 +26,7 @@
     }, null);
     if(!user) user = readJson("currentUser");
     if(!user){
-      var session = readJson("sona3_v067_supabase_session");
+      var session = safe(function(){return JSON.parse((window.Sona3Platform?.sessionStorage ? window.Sona3Platform.sessionStorage.get() : localStorage.getItem("sona3_v067_supabase_session")) || "null");}, null);
       var authUser = session && session.user;
       var meta = authUser && (authUser.user_metadata || authUser.app_metadata || {});
       if(authUser){

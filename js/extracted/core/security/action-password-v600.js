@@ -4,7 +4,7 @@
   if(window.__SONA3_ACTION_PASSWORD_V600__) return;
   window.__SONA3_ACTION_PASSWORD_V600__=true;
   var CONFIG=window.SONA3_CONFIG||{},SESSION_KEY="sona3_v067_supabase_session";
-  function token(){try{return (JSON.parse(localStorage.getItem(SESSION_KEY)||"null")||{}).access_token||"";}catch(_){return "";}}
+  function token(){try{return (JSON.parse((window.Sona3Platform?.sessionStorage ? window.Sona3Platform.sessionStorage.get() : localStorage.getItem("sona3_v067_supabase_session"))||"null")||{}).access_token||"";}catch(_){return "";}}
   async function verify(action,candidate){
     var access=token();if(!access)throw new Error("انتهت جلسة الدخول");
     var response=await fetch(CONFIG.supabaseUrl+"/rest/v1/rpc/verify_action_password",{method:"POST",headers:{apikey:CONFIG.supabaseAnonKey,Authorization:"Bearer "+access,"Content-Type":"application/json"},body:JSON.stringify({requested_action:action,candidate:candidate}),cache:"no-store"});

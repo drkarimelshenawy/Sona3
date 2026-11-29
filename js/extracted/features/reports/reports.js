@@ -628,7 +628,7 @@ function getActiveExportFields(){
 
 function getSupabaseSessionTokenForReports(){
     try{
-        const session = JSON.parse(localStorage.getItem("sona3_v067_supabase_session") || "null") || {};
+        const session = JSON.parse((window.Sona3Platform?.sessionStorage ? window.Sona3Platform.sessionStorage.get() : localStorage.getItem("sona3_v067_supabase_session")) || "null") || {};
         return session.access_token || "";
     }catch(_){
         return "";

@@ -10,7 +10,7 @@
     if(window.SONA3_LOADING_DEBUG && typeof window.SONA3_LOADING_DEBUG.log === "function") return window.SONA3_LOADING_DEBUG.log("images."+stage,detail||{},level);
     try{ console[level === "error" ? "error" : level === "warn" ? "warn" : "info"]("[SONA3:IMAGES]",stage,detail||{}); }catch(_){ }
   }
-  function session(){ try{return JSON.parse(localStorage.getItem("sona3_v067_supabase_session") || "null");}catch(_){return null;} }
+  function session(){ try{return JSON.parse((window.Sona3Platform?.sessionStorage ? window.Sona3Platform.sessionStorage.get() : localStorage.getItem("sona3_v067_supabase_session")) || "null");}catch(_){return null;} }
   function token(){var s=session(); return s && s.access_token || "";}
   function epochMs(value){
     if(typeof value === "string" && !/^\d+(?:\.\d+)?$/.test(value)) { var parsed=Date.parse(value); return Number.isFinite(parsed)?parsed:0; }

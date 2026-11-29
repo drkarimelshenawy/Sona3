@@ -13,7 +13,12 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
-import android.webkit.JavascriptInterface;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+import androidx.webkit.ScriptHandler;
+import org.json.JSONObject;
+import java.io.ByteArrayInputStream;
+import java.util.Collections;
 import android.webkit.WebChromeClient;
 import android.webkit.ValueCallback;
 import android.content.Intent;
@@ -30,6 +35,10 @@ public final class MainActivity extends Activity {
     private Intent cameraIntent() throws java.io.IOException {
         java.io.File directory = new java.io.File(getCacheDir(), "capture");
         if (!directory.isDirectory() && !directory.mkdirs()) throw new java.io.IOException("Camera cache");
+        java.io.File[] old = directory.listFiles();
+        if (old != null) for (java.io.File file : old) {
+            if (System.currentTimeMillis() - file.lastModified() > 3600000) file.delete();
+        }
         java.io.File image = java.io.File.createTempFile("image-", ".jpg", directory);
         captureUri = androidx.core.content.FileProvider.getUriForFile(this, getPackageName() + ".files", image);
         Intent capture = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
@@ -43,33 +52,129 @@ public final class MainActivity extends Activity {
         android.widget.Toast.makeText(this, "تعذر تصدير الملف", android.widget.Toast.LENGTH_SHORT).show();
     }
 
-    private final class PlatformBridge {
-        @JavascriptInterface public String platform() { return "android"; }
-        @JavascriptInterface public void exportFile(String filename, String mime, String encoded) {
-            if (encoded == null || encoded.length() > 28_000_000) return;
-            runOnUiThread(() -> {
-                if (pendingExport != null) { exportError(); return; }
-                try {
-                    pendingExport = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT);
-                    Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE);
-                    save.setType(mime != null && mime.matches("[a-zA-Z0-9.+-]+/[a-zA-Z0-9.+-]+") ? mime : "application/octet-stream");
-                    save.putExtra(Intent.EXTRA_TITLE, filename.replace('/', '_').replace('\\', '_'));
-                    startActivityForResult(save, 43);
-                } catch (RuntimeException e) { pendingExport = null; exportError(); }
-            });
+    private SessionVault vault;
+    private ScriptHandler bootstrap;
+    private String storedSession;
+    private android.net.ConnectivityManager connectivity;
+    private boolean connectivityRegistered;
+    private boolean pageReady;
+
+    private boolean online() {
+        android.net.NetworkCapabilities caps = connectivity.getNetworkCapabilities(connectivity.getActiveNetwork());
+        return caps != null && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+    }
+
+    private void publishConnectivity() {
+        runOnUiThread(() -> {
+            if (pageReady && !isDestroyed()) web.evaluateJavascript(
+                "window.Sona3Platform?.setNetworkOnline(" + online() + ")", null);
+        });
+    }
+
+    private final android.net.ConnectivityManager.NetworkCallback networkCallback =
+        new android.net.ConnectivityManager.NetworkCallback() {
+            @Override public void onAvailable(android.net.Network network) { publishConnectivity(); }
+            @Override public void onLost(android.net.Network network) { publishConnectivity(); }
+            @Override public void onCapabilitiesChanged(android.net.Network network, android.net.NetworkCapabilities caps) {
+                publishConnectivity();
+            }
+        };
+
+    private void refreshBootstrap() {
+        if (bootstrap != null) bootstrap.remove();
+        String session = storedSession == null ? "null" : JSONObject.quote(storedSession);
+        bootstrap = WebViewCompat.addDocumentStartJavaScript(web,
+            "if(window===top&&['/','/index.html'].includes(location.pathname)){window.__sona3NativeStart={session:" + session + ",online:" + online() + "};}",
+            Collections.singleton(ORIGIN));
+    }
+
+    private void printPage() {
+        android.print.PrintManager manager = (android.print.PrintManager)getSystemService(PRINT_SERVICE);
+        manager.print("Sona3", web.createPrintDocumentAdapter("Sona3"), new android.print.PrintAttributes.Builder().build());
+    }
+
+    private java.io.File cacheDocument(String filename, byte[] bytes) throws java.io.IOException {
+        java.io.File directory = new java.io.File(getCacheDir(), "documents");
+        if (!directory.isDirectory() && !directory.mkdirs()) throw new java.io.IOException("Document cache");
+        java.io.File[] old = directory.listFiles();
+        if (old != null) for (java.io.File file : old) {
+            if (System.currentTimeMillis() - file.lastModified() > 3600000) file.delete();
         }
-        @JavascriptInterface public void printPage() {
-            runOnUiThread(() -> {
-                android.print.PrintManager manager = (android.print.PrintManager)getSystemService(PRINT_SERVICE);
-                manager.print("Sona3", web.createPrintDocumentAdapter("Sona3"), new android.print.PrintAttributes.Builder().build());
-            });
+        java.io.File file = java.io.File.createTempFile("sona3-", "-" + filename, directory);
+        try (java.io.FileOutputStream stream = new java.io.FileOutputStream(file)) { stream.write(bytes); }
+        return file;
+    }
+
+    private void openDocument(JSONObject request, String operation) throws Exception {
+        String encoded = request.getString("data");
+        if (encoded.length() > 28_000_000) throw new java.io.IOException("Document too large");
+        String filename = request.getString("name").replaceAll("[/\\\\\\p{Cntrl}]", "_");
+        if (filename.length() > 100) filename = filename.substring(filename.length() - 100);
+        String mime = request.optString("mime");
+        if (!mime.matches("[a-zA-Z0-9.+-]+/[a-zA-Z0-9.+-]+")) mime = "application/octet-stream";
+        byte[] bytes = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT);
+        if ("save".equals(operation)) {
+            if (pendingExport != null) throw new IllegalStateException("Export already open");
+            Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(mime).putExtra(Intent.EXTRA_TITLE, filename);
+            pendingExport = bytes;
+            try { startActivityForResult(save, 43); }
+            catch (RuntimeException error) { pendingExport = null; throw error; }
+            return;
         }
-        @JavascriptInterface public boolean networkOnline() {
-            android.net.ConnectivityManager manager = (android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
-            android.net.NetworkCapabilities caps = manager.getNetworkCapabilities(manager.getActiveNetwork());
-            return caps != null && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        if ("pdf".equals(operation) && !"application/pdf".equals(mime)) throw new IllegalArgumentException("PDF required");
+        java.io.File file = cacheDocument(filename, bytes);
+        Uri document = androidx.core.content.FileProvider.getUriForFile(this, getPackageName() + ".files", file);
+        if ("pdf".equals(operation)) {
+            startActivity(new Intent(this, PdfActivity.class).setData(document));
+        } else {
+            Intent share = new Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, document)
+                .setClipData(android.content.ClipData.newRawUri(filename, document))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(share, "مشاركة الملف"));
         }
     }
+
+    private void attachBridge() {
+        WebViewCompat.addWebMessageListener(web, "Sona3Native", Collections.singleton(ORIGIN),
+            (view, message, source, mainFrame, reply) -> {
+                String current = view.getUrl();
+                if (!mainFrame || !ORIGIN.equals(source.toString())
+                    || !(ORIGIN.concat("/index.html").equals(current) || ORIGIN.concat("/").equals(current))) return;
+                int id = -1;
+                try {
+                    String data = message.getData();
+                    if (data == null || data.length() > 28_005_000) return;
+                    JSONObject request = new JSONObject(data);
+                    id = request.getInt("id");
+                    String operation = request.getString("op");
+                    switch (operation) {
+                        case "session":
+                            String value = request.isNull("value") ? null : request.getString("value");
+                            if (value != null && value.length() > 65536) throw new IllegalArgumentException("Session too large");
+                            vault.write(value);
+                            storedSession = value;
+                            refreshBootstrap();
+                            break;
+                        case "save": case "share": case "pdf": openDocument(request, operation); break;
+                        case "print": printPage(); break;
+                        default: throw new IllegalArgumentException("Unknown operation");
+                    }
+                    reply.postMessage(new JSONObject().put("id", id).put("ok", true).toString());
+                } catch (Exception error) {
+                    reply.postMessage("{\"id\":" + id + ",\"ok\":false}");
+                }
+            });
+    }
+
+    private static boolean isHomeLink(Intent intent) {
+        Uri uri = intent.getData();
+        return Intent.ACTION_VIEW.equals(intent.getAction()) && uri != null
+            && "sona3".equals(uri.getScheme()) && "open".equals(uri.getEncodedAuthority())
+            && (uri.getPath() == null || uri.getPath().isEmpty() || "/".equals(uri.getPath()))
+            && uri.getEncodedQuery() == null && uri.getEncodedFragment() == null;
+    }
+
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(Color.TRANSPARENT);
@@ -94,33 +199,55 @@ public final class MainActivity extends Activity {
                 insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
             return insets.consumeSystemWindowInsets();
         });
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setJavaScriptCanOpenWindowsAutomatically(false);
         web.getSettings().setSupportMultipleWindows(false);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(false);
+        web.getSettings().setAllowFileAccessFromFileURLs(false);
+        web.getSettings().setAllowUniversalAccessFromFileURLs(false);
         web.getSettings().setAllowContentAccess(false);
         web.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        web.addJavascriptInterface(new PlatformBridge(), "Sona3Native");
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
+            || !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            android.widget.TextView notice = new android.widget.TextView(this);
+            notice.setText("حدّث Android System WebView أو Chrome لتشغيل صُنّاع الحياة.");
+            root.addView(notice);
+            setContentView(root);
+            return;
+        }
+        connectivity = (android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+        vault = new SessionVault(this);
+        try { storedSession = vault.read(); } catch (Exception ignored) { storedSession = null; }
+        refreshBootstrap();
+        attachBridge();
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 if (!ORIGIN.equals(uri.getScheme() + "://" + uri.getAuthority())) return null;
                 String path = uri.getPath();
-                if (path == null || path.contains("..")) return null;
+                if (path == null || path.contains("..")) return localNotFound();
                 if ("/".equals(path)) path = "/index.html";
                 try {
                     InputStream stream = getAssets().open("web" + path);
                     String mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(android.webkit.MimeTypeMap.getFileExtensionFromUrl(path));
                     return new WebResourceResponse(mime == null ? "application/octet-stream" : mime, "UTF-8", stream);
-                } catch (Exception ignored) { return null; }
+                } catch (Exception ignored) { return localNotFound(); }
+            }
+            @Override public void onPageFinished(WebView view, String url) {
+                pageReady = url != null && url.startsWith(ORIGIN + "/");
+                publishConnectivity();
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return !ORIGIN.equals(request.getUrl().getScheme() + "://" + request.getUrl().getAuthority());
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            @Override public void onPermissionRequest(android.webkit.PermissionRequest request) {
+                request.deny();
+            }
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = callback;
@@ -148,7 +275,19 @@ public final class MainActivity extends Activity {
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         root.requestApplyInsets();
+        if (Intent.ACTION_VIEW.equals(getIntent().getAction()) && !isHomeLink(getIntent())) {
+            finish();
+            return;
+        }
         web.loadUrl(ORIGIN + "/index.html");
+    }
+    private WebResourceResponse localNotFound() {
+        return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
+            Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+    }
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (isHomeLink(intent)) setIntent(intent);
     }
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
@@ -156,7 +295,9 @@ public final class MainActivity extends Activity {
             Uri[] selected = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
             if (selected == null && resultCode == RESULT_OK && captureUri != null) selected = new Uri[]{captureUri};
             if (selected != null) selected = java.util.Arrays.stream(selected)
-                .filter(uri -> "content".equals(uri.getScheme())).toArray(Uri[]::new);
+                .filter(uri -> "content".equals(uri.getScheme())
+                    && (!((getPackageName() + ".files").equals(uri.getAuthority())) || uri.equals(captureUri)))
+                .toArray(Uri[]::new);
             ValueCallback<Uri[]> callback = fileCallback;
             fileCallback = null;
             captureUri = null;
@@ -177,15 +318,32 @@ public final class MainActivity extends Activity {
     }
     @Override public void onBackPressed() {
         // Let the shared UI dismiss its drawer/modal before navigating away.
+        if (connectivity == null) { super.onBackPressed(); return; }
         web.evaluateJavascript("(function(){var e=document.querySelector('[role=dialog]:not([hidden]),.side-overlay.active,.modal-overlay.active');if(e){var b=e.querySelector('[aria-label*=close],.close,[data-action=close]');if(b)b.click();else document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return true}return false})()", result -> {
             if ("true".equals(result)) return;
             if (web.canGoBack()) web.goBack(); else moveTaskToBack(true);
         });
     }
     @Override protected void onPause() { web.onPause(); super.onPause(); }
+    @Override protected void onStart() {
+        super.onStart();
+        if (connectivity != null) {
+            connectivity.registerDefaultNetworkCallback(networkCallback);
+            connectivityRegistered = true;
+            publishConnectivity();
+        }
+    }
+    @Override protected void onStop() {
+        if (connectivityRegistered) {
+            connectivity.unregisterNetworkCallback(networkCallback);
+            connectivityRegistered = false;
+        }
+        super.onStop();
+    }
     @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); }
     @Override protected void onDestroy() {
         if (fileCallback != null) fileCallback.onReceiveValue(null);
-        web.removeJavascriptInterface("Sona3Native"); web.destroy(); super.onDestroy();
+        if (bootstrap != null) bootstrap.remove();
+        web.destroy(); super.onDestroy();
     }
 }

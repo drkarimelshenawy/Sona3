@@ -18,7 +18,7 @@
 
   function safe(fn, fallback){ try{ return fn(); }catch(_){ return fallback; } }
   function toast(message, type, ms){ try{ if(typeof showToast === "function") showToast(message, type || "info", ms || 3500); }catch(_){} }
-  function savedSession(){ return safe(function(){ return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); }, null); }
+  function savedSession(){ return safe(function(){ return JSON.parse((window.Sona3Platform?.sessionStorage ? window.Sona3Platform.sessionStorage.get() : localStorage.getItem("sona3_v067_supabase_session")) || "null"); }, null); }
   function accessToken(){ const s = savedSession(); return s && s.access_token; }
   function currentUserId(){ const u = safe(function(){ return currentUser || window.currentUser || JSON.parse(localStorage.getItem("currentUser") || "null"); }, null) || {}; return u.id || u.userId || null; }
   function headers(authenticated, extra){

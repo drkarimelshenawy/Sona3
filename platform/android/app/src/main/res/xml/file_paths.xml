@@ -1,1 +1,4 @@
-<paths><cache-path name="capture" path="capture/" /></paths>
+<paths>
+    <cache-path name="capture" path="capture/" />
+    <cache-path name="documents" path="documents/" />
+</paths>
