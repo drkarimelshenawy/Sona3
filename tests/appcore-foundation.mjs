@@ -46,3 +46,11 @@ assert.equal((await client.registerDevice({storage,now:now+5000,fetchImpl:()=>{
  throw new Error('must not send duplicate heartbeat');
 }})).status,'deferred');
 console.log('PASS owner-paired pilot registration and heartbeat cooldown');
+
+assert.equal(client.identity.buildNumber,62003);
+assert.equal(client.identity.version,'6.2.2-dev');
+const read=(p)=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+assert.match(read('platform/android/app/src/main/java/com/sona3/app/MainActivity.java'),/onRequestPermissionsResult/);
+assert.doesNotMatch(read('platform/android/app/src/main/java/com/sona3/app/MainActivity.java'),/addFlags\(WindowManager.LayoutParams.FLAG_SECURE\)/);
+assert.match(read('shared/push/client.mjs'),/await waitForActive\(registration\)/);
+console.log('PASS pilot release identity, permission continuation and dedicated worker activation guard');

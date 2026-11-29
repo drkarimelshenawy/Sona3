@@ -28,6 +28,23 @@ import java.io.InputStream;
 public final class MainActivity extends Activity {
     private static final String ORIGIN = "https://appassets.androidplatform.net";
     private WebView web;
+    private int pushPermissionRequestId = -1;
+    private androidx.webkit.JavaScriptReplyProxy pushPermissionReply;
+
+    void requestPilotPushPermission(int id, androidx.webkit.JavaScriptReplyProxy reply) {
+        if (pushPermissionReply != null) { PilotMessagingService.failure(reply,id,"permission-pending"); return; }
+        pushPermissionRequestId=id; pushPermissionReply=reply;
+        requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},601);
+    }
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code,permissions,results);
+        if(code!=601 || pushPermissionReply==null)return;
+        int id=pushPermissionRequestId; androidx.webkit.JavaScriptReplyProxy reply=pushPermissionReply;
+        pushPermissionReply=null; pushPermissionRequestId=-1;
+        if(results.length>0 && results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)
+            PilotMessagingService.enable(this,false,id,reply);
+        else PilotMessagingService.failure(reply,id,"permission-denied");
+    }
     private ValueCallback<Uri[]> fileCallback;
     private Uri captureUri;
     private byte[] pendingExport;
@@ -232,7 +249,7 @@ public final class MainActivity extends Activity {
                 insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
             return insets.consumeSystemWindowInsets();
         });
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        // Screenshots allowed in the main application; sensitive PDF viewer remains protected.
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setJavaScriptCanOpenWindowsAutomatically(false);

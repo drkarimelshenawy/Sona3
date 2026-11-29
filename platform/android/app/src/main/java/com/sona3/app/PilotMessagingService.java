@@ -32,23 +32,37 @@ public final class PilotMessagingService extends FirebaseMessagingService {
         try { response.postMessage(new JSONObject().put("id",id).put("ok",ok).put("value",value).toString()); }
         catch (org.json.JSONException ignored) { }
     }
+    static void failure(JavaScriptReplyProxy response,int id,String code) {
+        try { response.postMessage(new JSONObject().put("id",id).put("ok",false).put("code",code).toString()); }
+        catch (Exception ignored) { }
+    }
     private static boolean permitted(Context context) {
         return Build.VERSION.SDK_INT < 33 ||
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED;
     }
     static void enable(Activity activity,boolean interactive,int id,JavaScriptReplyProxy response) {
-        if (!configured(activity)) { reply(response,id,false,null); return; }
-        if (!permitted(activity)) {
-            if (interactive && Build.VERSION.SDK_INT >= 33)
-                activity.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},601);
-            reply(response,id,false,null);
-            return;
-        }
-        FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
-            if(task.isSuccessful())activity.getSharedPreferences("sona3-pilot-notifications",MODE_PRIVATE)
-                .edit().putBoolean("enabled",true).apply();
-            reply(response,id,task.isSuccessful(),task.isSuccessful()?task.getResult():null);
-        });
+        try {
+            if (!configured(activity)) { failure(response,id,"firebase-unconfigured"); return; }
+            if (!permitted(activity)) {
+                if (interactive && Build.VERSION.SDK_INT >= 33 && activity instanceof MainActivity)
+                    ((MainActivity)activity).requestPilotPushPermission(id,response);
+                else failure(response,id,"permission-denied");
+                return;
+            }
+            FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
+                if(task.isSuccessful() && task.getResult()!=null) {
+                    activity.getSharedPreferences("sona3-pilot-notifications",MODE_PRIVATE)
+                        .edit().putBoolean("enabled",true).apply();
+                    reply(response,id,true,task.getResult());
+                } else {
+                    String message=task.getException()==null?"":String.valueOf(task.getException().getMessage());
+                    String code=message.contains("SERVICE_NOT_AVAILABLE")?"fcm-service-unavailable":
+                        message.contains("FIS_AUTH_ERROR")?"firebase-installation-auth":
+                        message.contains("AUTHENTICATION_FAILED")?"fcm-authentication":"fcm-token-failed";
+                    failure(response,id,code);
+                }
+            });
+        } catch(RuntimeException error) { failure(response,id,"firebase-init-failed"); }
     }
     static void disable(Activity activity,int id,JavaScriptReplyProxy response) {
         activity.getSharedPreferences("sona3-pilot-notifications",MODE_PRIVATE).edit().putBoolean("enabled",false).apply();

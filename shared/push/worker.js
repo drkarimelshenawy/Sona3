@@ -8,6 +8,8 @@ self.addEventListener('notificationclick',event=>{
  event.waitUntil(self.clients.openWindow(new URL('/',self.location.origin).href));
 });
 
+// This is a dedicated push-only scope, not the main offline app worker.
+self.addEventListener('install',()=>self.skipWaiting());
 // Subscribe during evaluation; only the fixed test notification is displayed.
 let settings;
 try { settings=readPushConfig(); } catch (_) {}

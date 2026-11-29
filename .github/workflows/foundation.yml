@@ -105,9 +105,9 @@ jobs:
           "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/sona3-badging.txt"
           python ../../scripts/verify-signed-apk.py "$RUNNER_TEMP/sona3-cert.txt" "$RUNNER_TEMP/sona3-badging.txt"
           mkdir -p ../../delivery
-          cp "$APK" ../../delivery/Sona3-6.2.1-dev-vc62002-signed.apk
+          cp "$APK" ../../delivery/Sona3-6.2.2-dev-vc62003-signed.apk
           (cd ../../delivery && sha256sum *.apk > SHA256SUMS.txt)
           cp "$RUNNER_TEMP/sona3-cert.txt" ../../delivery/certificate.txt
-          echo "Verified package com.sona3.app, versionCode 62002, permanent signer, non-debuggable" >> "$GITHUB_STEP_SUMMARY"
+          echo "Verified package com.sona3.app, versionCode 62003, permanent signer, non-debuggable" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with: {name: sona3-signed-apk, path: delivery/, retention-days: 7}

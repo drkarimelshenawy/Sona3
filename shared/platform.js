@@ -34,7 +34,7 @@
       pending.delete(reply.id);
       global.clearTimeout(request.timeout);
       if (reply.ok) request.resolve(reply.value);
-      else request.reject(Error('تعذر إتمام العملية على Android'));
+      else {const e=Error('تعذر إتمام العملية على Android');e.code=/^[a-z-]{1,60}$/.test(reply.code??'')?reply.code:'native-operation-failed';request.reject(e);}
     };
   }
 
@@ -123,7 +123,7 @@
     shareBlob: android ? (blob, name) => sendBlob('share', blob, name) : null,
     viewPdf: android ? (blob, name) => sendBlob('pdf', blob, name) : null,
     print: async () => { if (android) await invoke('print'); else global.print(); },
-    enablePush: android ? interactive => invoke("push-enable",{interactive:interactive===true}) : null,
+    enablePush: android ? interactive => invoke("push-enable",{interactive:interactive===true},120000) : null,
     disablePush: android ? () => invoke("push-disable") : null,
     statePilotMetrics: android ? enabled => invoke("metrics-consent",{enabled}) : null,
     peekPilotCrashes: android ? () => invoke("metrics-peek") : null,
