@@ -14,14 +14,34 @@ function waitForActive(registration){
   registration.addEventListener('updatefound',observe);observe();
  });
 }
+async function verifyPushWorker(registration){
+ const deadline=Date.now()+20000;
+ while(Date.now()<deadline){
+  const worker=registration.active;
+  if(worker?.state==='activated'){
+   const ready=await new Promise(resolve=>{
+    const channel=new MessageChannel();
+    const finish=value=>{clearTimeout(timer);channel.port1.close();resolve(value);};
+    const timer=setTimeout(()=>finish(false),1200);
+    channel.port1.onmessage=e=>finish(e.data?.type==='sona3-push-ready'&&e.data?.implementation==='classic-compat-11.10.0');
+    try{worker.postMessage({type:'sona3-push-health'},[channel.port2]);}catch{finish(false);}
+   });
+   if(ready)return;
+  }
+  await new Promise(resolve=>setTimeout(resolve,250));
+ }
+ throw fail('worker-init-unconfirmed');
+}
 async function setup(){
  if(!boot)boot=(async()=>{
   if(!await isSupported())throw fail('unsupported');
   const {options,vapidKey}=await readPushConfig();
   const app=getApps().find(a=>a.name==='sona3-pilot')??initializeApp(options,'sona3-pilot');
   messaging=getMessaging(app);
-  let registration;try{registration=await navigator.serviceWorker.register(new URL('./worker.js',import.meta.url),{type:'module',scope:'/shared/push/',updateViaCache:'none'});}catch{throw fail('worker-redundant');}
+  let registration;try{registration=await navigator.serviceWorker.register(new URL('./worker.js',import.meta.url),{type:'classic',scope:'/shared/push/',updateViaCache:'none'});}catch(error){throw fail(error?.name==='SecurityError'?'worker-security':'worker-registration-failed');}
   await waitForActive(registration);
+  // An active old module worker is not sufficient: require the new worker's initialization receipt.
+  await verifyPushWorker(registration);
   onMessage(messaging,message=>{
    if(message?.data?.type==='sona3_test'){
     window.dispatchEvent(new Event('sona3:pilot-notification'));

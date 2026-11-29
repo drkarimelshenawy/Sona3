@@ -21,4 +21,17 @@ const value={
 await writeFile(new URL('../config/appcore-push.mjs',import.meta.url),'// Generated public pilot Firebase configuration.\nexport default Object.freeze('+JSON.stringify(value)+');\n');
 const {readPushConfig}=await import('../shared/push/config.mjs');
 readPushConfig();
+if(mode==='web'){
+ const {options}=readPushConfig();
+ const sdk='https://www.gstatic.com/firebasejs/11.10.0/';
+ for(const name of ['firebase-app-compat.js','firebase-messaging-compat.js']){
+  const r=await fetch(sdk+name,{redirect:'error',signal:AbortSignal.timeout(30000)});
+  if(!r.ok||!/(?:javascript|ecmascript)/i.test(r.headers.get('content-type')??''))throw Error('Unable to package Firebase SDK: '+name);
+  const source=await r.text();
+  if(source.length<1000||source.trimStart().startsWith('<'))throw Error('Invalid Firebase SDK: '+name);
+  await writeFile(new URL('../shared/push/'+name,import.meta.url),source);
+ }
+ await writeFile(new URL('../shared/push/worker-config.js',import.meta.url),'self.SONA3_PUSH_OPTIONS=Object.freeze('+JSON.stringify(options)+');\n');
+ console.log('Packaged same-origin Firebase Compat worker dependencies (11.10.0).');
+}
 console.log('Verified public Firebase pilot configuration; no key values printed.');

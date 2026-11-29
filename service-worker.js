@@ -1,6 +1,6 @@
 /* Sona3 V6.2.0 — atomic app shell, version owner and developer-center isolation. */
 const SONA3_APP_VERSION = "v6.2.0";
-const SONA3_SW_VERSION = "sona3-v623-20261129-pilot-refresh";
+const SONA3_SW_VERSION = "sona3-v623-20261129-pilot-classic-push";
 // Release lineage: sona3-v620-20260730-remediation2
 const IS_PILOT = /^appcore-2026--sona3-web-pilot-[a-z0-9]+\.web\.app$/.test(self.location.hostname);
 const SONA3_STATIC_CACHE = `${SONA3_SW_VERSION}-static`;

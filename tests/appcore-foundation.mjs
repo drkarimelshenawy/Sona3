@@ -59,3 +59,9 @@ assert.match(read('service-worker.js'),/if\(IS_PILOT\) await self.skipWaiting\(\
 assert.match(read('service-worker.js'),/IS_PILOT && \(relative.startsWith/);
 assert.match(read('shared/push/client.mjs'),/registration.showNotification/);
 console.log('PASS pilot-only cache transition and foreground notification wiring');
+
+assert.match(read('shared/push/client.mjs'),/type:'classic'/);
+assert.match(read('shared/push/worker.js'),/importScripts\(/);
+assert.match(read('shared/push/worker.js'),/classic-compat-11\.10\.0/);
+assert.match(read('shared/push/client.mjs'),/await verifyPushWorker\(registration\)/);
+console.log('PASS classic Firebase worker and initialization handshake');
