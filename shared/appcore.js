@@ -84,9 +84,67 @@
     global.document.addEventListener('visibilitychange',()=>{if(!global.document.hidden)refresh();});
     global.addEventListener('online',refresh);
   }
+  const pilotDeviceKey='appcore:pilot-device:sona3:'+platform;
+  const firestoreUrl='https://firestore.googleapis.com/v1/projects/appcore-2026/databases/(default)/documents:commit';
+  let pairingRequest=null;
+  let pairingEpoch=0;
+  async function pairPilotDevice({token,fetchImpl=global.fetch.bind(global),storage=global.localStorage,now=Date.now()}={}) {
+    if (pairingRequest) return pairingRequest;
+    let saved;
+    try { saved=JSON.parse(storage.getItem(pilotDeviceKey)); } catch (_) {}
+    const explicit=token!==undefined;
+    const capability=explicit?token:saved?.token;
+    if(typeof capability!=='string'||!/^[a-f0-9]{64}$/.test(capability))return {status:'not_paired'};
+    if(!explicit&&Number.isFinite(saved?.nextAt)&&saved.nextAt>now)return {status:'deferred'};
+    const name='projects/appcore-2026/databases/(default)/documents/pairedDevices/sona3/items/'+capability;
+    const request={writes:[{
+      update:{name,fields:{versionCode:{integerValue:String(identity.buildNumber)}}},
+      updateMask:{fieldPaths:['versionCode']},
+      updateTransforms:[{fieldPath:'lastSeen',setToServerValue:'REQUEST_TIME'}],
+      currentDocument:{exists:true}
+    }]};
+    const epoch=pairingEpoch;
+    pairingRequest=(async()=>{
+      try{
+        const controller=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),5000);
+        let response, body;
+        try {
+          response=await fetchImpl(firestoreUrl,{method:'POST',redirect:'error',credentials:'omit',
+            signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(request)});
+          if(response.ok)body=await response.json();
+          else await response.body?.cancel?.();
+        } finally { clearTimeout(timer); }
+        if(epoch!==pairingEpoch)return {status:'forgotten'};
+        if(!response.ok||!body?.commitTime){
+          if(!explicit&&response.status===404)storage.removeItem(pilotDeviceKey);
+          else if(!explicit)storage.setItem(pilotDeviceKey,JSON.stringify({token:capability,nextAt:now+3600000}));
+          return {status:'rejected'};
+        }
+        storage.setItem(pilotDeviceKey,JSON.stringify({token:capability,nextAt:now+3660000}));
+        return {status:'paired'};
+      }catch{
+        if(!explicit&&epoch===pairingEpoch){
+          try{storage.setItem(pilotDeviceKey,JSON.stringify({token:capability,nextAt:now+300000}));}catch(_){}
+        }
+        return {status:'unavailable'};
+      }
+    })().finally(()=>{pairingRequest=null;});
+    return pairingRequest;
+  }
+  function forgetPilotDevice() {
+    pairingEpoch++;
+    try { global.localStorage.removeItem(pilotDeviceKey); } catch (_) {}
+  }
+  if(global.document){
+    const heartbeat=()=>{try{ if(global.localStorage.getItem(pilotDeviceKey))void pairPilotDevice(); }catch(_){}};
+    global.document.addEventListener('DOMContentLoaded',heartbeat,{once:true});
+    global.addEventListener('online',heartbeat);
+    global.document.addEventListener('visibilitychange',()=>{if(!global.document.hidden)heartbeat();});
+  }
   global.Sona3AppCore = Object.freeze({
     identity, readConfig, refresh,
-    async registerDevice() { return {status:'pending', reason:'No verified scoped device registration protocol'}; },
+    registerDevice: pairPilotDevice, forgetPilotDevice,
     async reportHealth() { return {status:'pending', reason:'No anonymous telemetry ingestion protocol'}; }
   });
 })(window);

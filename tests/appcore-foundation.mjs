@@ -31,3 +31,18 @@ const publicCached=await client.readConfig({storage,now,fetchImpl:async()=>{thro
 assert.equal(publicCached.revision,4);
 assert.equal(publicCached.maintenance,false);
 console.log('PASS AppCore pilot and public caches stay isolated, including expired rollback');
+const deviceToken='b'.repeat(64);
+const registration=await client.registerDevice({token:deviceToken,storage,now,fetchImpl:async(url,request)=>{
+ assert.match(url,/appcore-2026\/databases\/\(default\)\/documents:commit$/);
+ const write=JSON.parse(request.body).writes[0];
+ assert.match(write.update.name,/pairedDevices\/sona3\/items\/[a-f0-9]{64}$/);
+ assert.deepEqual(Object.keys(write.update.fields),['versionCode']);
+ assert.equal(write.currentDocument.exists,true);
+ assert.equal(request.credentials,'omit');
+ return {ok:true,json:async()=>({commitTime:'2026-11-29T00:00:00Z'})};
+}});
+assert.equal(registration.status,'paired');
+assert.equal((await client.registerDevice({storage,now:now+5000,fetchImpl:()=>{
+ throw new Error('must not send duplicate heartbeat');
+}})).status,'deferred');
+console.log('PASS owner-paired pilot registration and heartbeat cooldown');
