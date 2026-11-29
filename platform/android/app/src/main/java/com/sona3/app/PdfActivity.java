@@ -46,9 +46,9 @@ public final class PdfActivity extends Activity {
         share.setOnClickListener(view -> {
             android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND)
                 .setType("application/pdf")
-                .putExtra(android.content.Intent.EXTRA_STREAM, getIntent().getData())
-                .setClipData(android.content.ClipData.newRawUri("PDF", getIntent().getData()))
-                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                .putExtra(android.content.Intent.EXTRA_STREAM, getIntent().getData());
+                send.setClipData(android.content.ClipData.newRawUri("PDF", getIntent().getData()));
+                send.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(android.content.Intent.createChooser(send, "مشاركة PDF"));
         });
         toolbar.addView(share);

@@ -128,9 +128,9 @@ public final class MainActivity extends Activity {
         if ("pdf".equals(operation)) {
             startActivity(new Intent(this, PdfActivity.class).setData(document));
         } else {
-            Intent share = new Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, document)
-                .setClipData(android.content.ClipData.newRawUri(filename, document))
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            Intent share = new Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, document);
+                share.setClipData(android.content.ClipData.newRawUri(filename, document));
+                share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(Intent.createChooser(share, "مشاركة الملف"));
         }
     }
