@@ -1,5 +1,8 @@
 name: Foundation build
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/unified-foundation-20261129]
 jobs:
   web:
     runs-on: ubuntu-latest
