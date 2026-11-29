@@ -85,10 +85,11 @@
     global.addEventListener('online',refresh);
   }
   const pilotDeviceKey='appcore:pilot-device:sona3:'+platform;
+  const pilotStorage=()=>global.Sona3Platform?.pairingStorage??global.localStorage;
   const firestoreUrl='https://firestore.googleapis.com/v1/projects/appcore-2026/databases/(default)/documents:commit';
   let pairingRequest=null;
   let pairingEpoch=0;
-  async function pairPilotDevice({token,fetchImpl=global.fetch.bind(global),storage=global.localStorage,now=Date.now()}={}) {
+  async function pairPilotDevice({token,fetchImpl=global.fetch.bind(global),storage=pilotStorage(),now=Date.now()}={}) {
     if (pairingRequest) return pairingRequest;
     let saved;
     try { saved=JSON.parse(storage.getItem(pilotDeviceKey)); } catch (_) {}
@@ -134,17 +135,191 @@
   }
   function forgetPilotDevice() {
     pairingEpoch++;
-    try { global.localStorage.removeItem(pilotDeviceKey); } catch (_) {}
+    try { pilotStorage().removeItem(pilotDeviceKey); } catch (_) {}
   }
   if(global.document){
-    const heartbeat=()=>{try{ if(global.localStorage.getItem(pilotDeviceKey))void pairPilotDevice(); }catch(_){}};
+    const heartbeat=()=>{try{ if(pilotStorage().getItem(pilotDeviceKey))void pairPilotDevice(); }catch(_){}};
     global.document.addEventListener('DOMContentLoaded',heartbeat,{once:true});
     global.addEventListener('online',heartbeat);
     global.document.addEventListener('visibilitychange',()=>{if(!global.document.hidden)heartbeat();});
   }
+  const consentKey='appcore:pilot-consent:'+platform;
+  let launches=0,errors=0,startupBucket=0;
+  const consent=()=>{
+    try{return JSON.parse(global.localStorage.getItem(consentKey))||{};}catch{return {};}
+  };
+  function setConsent(next){global.localStorage.setItem(consentKey,JSON.stringify(next));}
+  function pairedName(){
+    const value=JSON.parse(pilotStorage().getItem(pilotDeviceKey));
+    if(!/^[a-f0-9]{64}$/.test(value?.token??''))throw Error('اقرن جهاز الاختبار أولاً');
+    return 'projects/appcore-2026/databases/(default)/documents/pairedDevices/sona3/items/'+value.token;
+  }
+  async function updatePilotFields(fields,timestamp){
+    const response=await global.fetch(firestoreUrl,{
+      method:'POST',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(7000),
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({writes:[{
+        update:{name:pairedName(),fields},updateMask:{fieldPaths:Object.keys(fields)},
+        updateTransforms:[{fieldPath:timestamp,setToServerValue:'REQUEST_TIME'}],currentDocument:{exists:true}
+      }]})
+    });
+    if(!response.ok){await response.body?.cancel?.();throw Error('تعذر تحديث جهاز الاختبار');}
+    await response.body?.cancel?.();
+  }
+  async function getPilotPushModule(){return import('/shared/push/client.mjs');}
+  let pushPending,lastPushRefresh=0;
+  function enablePilotPush(interactive=true){
+    if(pushPending)return pushPending;
+    if(!interactive&&(!consent().push||Date.now()-lastPushRefresh<3600000))return;
+    pairedName();
+    lastPushRefresh=Date.now();
+    const native=global.Sona3Platform.enablePush;
+    pushPending=Promise.resolve().then(async()=>{
+      const token=native?await native(interactive):await (await getPilotPushModule()).enablePush(interactive);
+      if(typeof token!=='string'||token.length<20||token.length>4096)throw Error('لا يوجد رمز إشعارات صالح');
+      await updatePilotFields({pushToken:{stringValue:token}},'pushUpdatedAt');
+      setConsent({...consent(),push:true});
+    }).finally(()=>{pushPending=null;});
+    return pushPending;
+  }
+  async function disablePilotPush(){
+    if(pushPending)await pushPending.catch(()=>{});
+    setConsent({...consent(),push:false});
+    try{await updatePilotFields({pushToken:{stringValue:''}},'pushUpdatedAt');}
+    finally{
+      const native=global.Sona3Platform.disablePush;
+      if(native)await native();else await (await getPilotPushModule()).disablePush();
+    }
+  }
+  async function setPilotMetrics(enabled){
+    if(typeof enabled!=='boolean')throw Error('Invalid consent');
+    pairedName();
+    if(global.Sona3Platform.statePilotMetrics)await global.Sona3Platform.statePilotMetrics(enabled);
+    setConsent({...consent(),metrics:enabled});launches=enabled?1:0;errors=0;
+  }
+  let metricsPending,lastMetrics=0;
+  async function sendPilotMetrics(){
+    if(metricsPending||!consent().metrics||Date.now()-lastMetrics<3600000)return;
+    lastMetrics=Date.now();
+    metricsPending=(async()=>{
+      const count=await global.Sona3Platform.peekPilotCrashes?.()??0;
+      const nativeCrashes=Number.isSafeInteger(count)?Math.min(1000,Math.max(0,count)):0;
+      if(!launches&&!errors&&!nativeCrashes)return;
+      const captured={launches,errors,startupBucket,nativeCrashes};
+      const fields=Object.fromEntries(Object.entries(captured).map(([k,v])=>[k,{integerValue:String(v)}]));
+      await updatePilotFields({metrics:{mapValue:{fields}}},'metricsAt');
+      launches=Math.max(0,launches-captured.launches);errors=Math.max(0,errors-captured.errors);
+      if(nativeCrashes)await global.Sona3Platform.ackPilotCrashes?.(nativeCrashes);
+    })();
+    try{await metricsPending;}finally{metricsPending=null;}
+  }
+  function readPilotDocument(collection,{fetchImpl=global.fetch.bind(global)}={}){
+    return fetchImpl('https://firestore.googleapis.com/v1/projects/appcore-2026/databases/(default)/documents/'+collection+'/sona3',{
+      credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(5000)
+    }).then(async response=>{
+      if(!response.ok)return null;
+      const value=await response.json();
+      return value.name==='projects/appcore-2026/databases/(default)/documents/'+collection+'/sona3'?value.fields??null:null;
+    }).catch(()=>null);
+  }
+  async function readPilotBulletin(options){
+    const f=await readPilotDocument('pilotBulletins',options);
+    const title=f?.title?.stringValue,body=f?.body?.stringValue,revision=Number(f?.revision?.integerValue);
+    if(f?.appId?.stringValue!=='sona3'||f?.active?.booleanValue!==true||!Number.isSafeInteger(revision)||revision<1||
+       typeof title!=='string'||!title||title.length>100||typeof body!=='string'||!body||body.length>1000)return null;
+    return {title,body,revision};
+  }
+  async function readPilotRelease(options){
+    const f=await readPilotDocument('pilotReleases',options);
+    if(f?.appId?.stringValue!=='sona3'||f?.version?.stringValue!=='PILOT-ONLY'||
+       f?.code?.integerValue!=='2100000000'||f?.mandatory?.booleanValue!==false)return null;
+    return {available:true,synthetic:true,installable:false};
+  }
+  if(global.document){
+    launches=consent().metrics?1:0;
+    // Coarse counters only; never inspect or serialize an exception, stack, message, location or user data.
+    const onError=()=>{if(consent().metrics)errors=Math.min(errors+1,1000);};
+    global.addEventListener('error',onError);
+    global.addEventListener('unhandledrejection',onError);
+    global.addEventListener('load',()=>{
+      const elapsed=global.performance?.now()??0;
+      startupBucket=elapsed<500?1:elapsed<1500?2:elapsed<5000?3:4;
+    },{once:true});
+    const pilotSync=()=>{
+      Promise.resolve().then(()=>enablePilotPush(false)).catch(()=>{});
+      sendPilotMetrics().catch(()=>{});
+    };
+    global.addEventListener('online',pilotSync);
+    global.document.addEventListener('visibilitychange',()=>{if(!global.document.hidden)pilotSync();});
+    global.document.addEventListener('DOMContentLoaded',pilotSync,{once:true});
+  }
+  async function checkUpdate(options){
+    if(platform!=='android')return null;
+    const f=await readPilotDocument('publishedReleases',options);
+    const code=Number(f?.code?.integerValue),url=f?.url?.stringValue,sha256=f?.sha256?.stringValue,version=f?.version?.stringValue;
+    if(f?.appId?.stringValue!=='sona3'||f.mandatory?.booleanValue!==false||
+      !Number.isSafeInteger(code)||code<=identity.buildNumber||code>2100000000||
+      !/^https:\/\/github\.com\/drkarimelshenawy\/Sona3\/releases\/download\/[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*\.apk$/.test(url??'')||
+      !/^[a-f0-9]{64}$/.test(sha256??'')||typeof version!=='string'||!version||version.length>50)return null;
+    return {code,url,sha256,version};
+  }
+  function openPilotTools() {
+    const doc=global.document;
+    if(!doc?.body)return;
+    if(doc.getElementById('sona3-appcore-pilot'))return;
+    const panel=doc.createElement('dialog');
+    panel.id='sona3-appcore-pilot';
+    panel.setAttribute('aria-label','اختبار AppCore');
+    panel.style.cssText='max-width:min(30rem,92vw);max-height:75dvh;overflow:auto;padding:1rem;border-radius:1rem;color:inherit';
+    const token=doc.createElement('input');
+    token.type='password';token.autocomplete='off';token.placeholder='رمز جهاز Pilot';token.setAttribute('aria-label','رمز ربط الجهاز');
+    const status=doc.createElement('p');status.setAttribute('role','status');
+    const button=(label,fn)=>{
+      const element=doc.createElement('button');element.type='button';element.textContent=label;
+      element.onclick=async()=>{element.disabled=true;try{status.textContent=await fn()??'تم الطلب';}
+        catch{status.textContent='تعذر إتمام الطلب؛ تحقق من إعداد Pilot والصلاحيات';}
+        finally{element.disabled=false;}};
+      return element;
+    };
+    panel.append(token,button('ربط الجهاز',async()=>{
+      const value=token.value.trim();token.value='';
+      return (await pairPilotDevice({token:value})).status;
+    }),button('تفعيل إشعار اختبار',()=>enablePilotPush(true)),button('إيقاف إشعارات الاختبار',disablePilotPush),
+    button('السماح بقياسات اختبار مجهّلة',async()=>{await setPilotMetrics(true);await sendPilotMetrics();}),
+    button('إيقاف القياسات',()=>setPilotMetrics(false)),
+    button('فحص إعدادات Pilot',async()=>{const cfg=await readConfig({pilot:true});return 'المراجعة '+cfg.revision+' | الصيانة '+(cfg.maintenance?'مفعلة':'متوقفة')+' | تنبيه الخدمة '+(cfg.flags.service_notice?'مفعّل':'متوقف');}),
+    button('عرض إعلان Pilot',async()=>{const data=await readPilotBulletin();return data?data.title+' — '+data.body:'لا يوجد إعلان نشط';}),
+    button('فحص تحديث Pilot',async()=>await readPilotRelease()?'ظهر سجل اختبار تحديث؛ لا يوجد ملف للتثبيت':'لا يوجد تحديث اختباري'),
+    button('فحص التحديث الموقّع',async()=>{
+      const release=await checkUpdate();
+      if(!release||!global.Sona3Platform.verifyUpdate)return 'لا يوجد تحديث Android متاح';
+      if(!global.confirm('تنزيل الإصدار '+release.version+' والتحقق من توقيعه؟'))return 'أُلغي الطلب';
+      await global.Sona3Platform.verifyUpdate(release);
+      return 'تم التحقق من الملف';
+    }),button('إغلاق',()=>{panel.close();}),status);
+    const onNotice=()=>{if(panel.isConnected)status.textContent='وصل إشعار AppCore اختباري';else global.removeEventListener('sona3:pilot-notification',onNotice);};
+    global.addEventListener('sona3:pilot-notification',onNotice);
+    panel.addEventListener('close',()=>{global.removeEventListener('sona3:pilot-notification',onNotice);panel.remove();},{once:true});
+    doc.body.prepend(panel);
+    panel.showModal();
+  }
+  if(global.document)global.document.addEventListener('DOMContentLoaded',()=>{
+    const developer=global.document.getElementById('sideDeveloperModeItem');
+    if(!developer)return;
+    const launch=global.document.createElement('button');
+    launch.type='button';launch.className='side-item';launch.textContent='اختبار AppCore';
+    const visibility=()=>{
+      launch.hidden=developer.style.display==='none'||developer.getAttribute('aria-hidden')==='true';
+      launch.style.display=launch.hidden?'none':'';
+    };
+    launch.onclick=()=>{visibility();if(!launch.hidden){global.closeSidebar?.();openPilotTools();}};
+    new MutationObserver(visibility).observe(developer,{attributes:true,attributeFilter:['style','aria-hidden']});
+    developer.after(launch);visibility();
+  },{once:true});
   global.Sona3AppCore = Object.freeze({
     identity, readConfig, refresh,
     registerDevice: pairPilotDevice, forgetPilotDevice,
+    enablePilotPush, disablePilotPush, setPilotMetrics, sendPilotMetrics, readPilotBulletin, readPilotRelease, checkUpdate, openPilotTools,
     async reportHealth() { return {status:'pending', reason:'No anonymous telemetry ingestion protocol'}; }
   });
 })(window);

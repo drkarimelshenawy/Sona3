@@ -4,19 +4,21 @@
   const bootstrap = global.__sona3NativeStart;
   delete global.__sona3NativeStart;
   const android = Boolean(bootstrap && bridge && typeof bridge.postMessage === 'function');
+  const pairingKey = 'appcore:pilot-device:sona3:android';
+  let pairing = android ? bootstrap.pairing ?? null : null;
   const sessionKey = 'sona3_v067_supabase_session';
   let session = android ? bootstrap.session : null;
   let online = android ? bootstrap.online : navigator.onLine;
   let nextRequest = 0;
   const pending = new Map();
 
-  function invoke(op, fields = {}) {
+  function invoke(op, fields = {}, wait=15000) {
     return new Promise((resolve, reject) => {
       const id = ++nextRequest;
       const timeout = global.setTimeout(() => {
         pending.delete(id);
         reject(Error('تعذر إتمام العملية على Android'));
-      }, 15000);
+      }, wait);
       pending.set(id, {resolve, reject, timeout});
       try { bridge.postMessage(JSON.stringify({id, op, ...fields})); }
       catch (error) { global.clearTimeout(timeout); pending.delete(id); reject(error); }
@@ -31,7 +33,7 @@
       if (!request) return;
       pending.delete(reply.id);
       global.clearTimeout(request.timeout);
-      if (reply.ok) request.resolve();
+      if (reply.ok) request.resolve(reply.value);
       else request.reject(Error('تعذر إتمام العملية على Android'));
     };
   }
@@ -65,6 +67,29 @@
     }
   }
 
+  const pairingStorage = android ? Object.freeze({
+    getItem: () => pairing,
+    setItem(_key, value) {
+      pairing = value;
+      invoke('pilot-pairing', {value}).then(() => global.localStorage.removeItem(pairingKey)).catch(warnStorage);
+    },
+    removeItem() {
+      pairing = null;
+      global.localStorage.removeItem(pairingKey);
+      invoke('pilot-pairing', {value:null}).catch(warnStorage);
+    }
+  }) : null;
+  if (pairingStorage) {
+    try {
+      const legacyPairing = global.localStorage.getItem(pairingKey);
+      if (pairing === null && /^[a-f0-9]{64}$/.test(JSON.parse(legacyPairing)?.token ?? '')) {
+        pairingStorage.setItem(pairingKey, legacyPairing);
+      } else {
+        global.localStorage.removeItem(pairingKey);
+      }
+    } catch (_) { global.localStorage.removeItem(pairingKey); }
+  }
+
   async function sendBlob(op, blob, name) {
     if (blob.size > 20 * 1024 * 1024) throw Error('حجم الملف أكبر من الحد المتاح للتصدير');
     const data = await new Promise((resolve, reject) => {
@@ -91,12 +116,19 @@
 
   global.Sona3Platform = Object.freeze({
     id: android ? 'android' : 'web',
-    capabilities: Object.freeze({camera:android, files:android, notifications:false, secureStorage:android}),
+    capabilities: Object.freeze({camera:android, files:android, notifications:android, secureStorage:android}),
     sessionStorage,
+    pairingStorage,
     exportBlob: android ? (blob, name) => sendBlob('save', blob, name) : null,
     shareBlob: android ? (blob, name) => sendBlob('share', blob, name) : null,
     viewPdf: android ? (blob, name) => sendBlob('pdf', blob, name) : null,
     print: async () => { if (android) await invoke('print'); else global.print(); },
+    enablePush: android ? interactive => invoke("push-enable",{interactive:interactive===true}) : null,
+    disablePush: android ? () => invoke("push-disable") : null,
+    statePilotMetrics: android ? enabled => invoke("metrics-consent",{enabled}) : null,
+    peekPilotCrashes: android ? () => invoke("metrics-peek") : null,
+    ackPilotCrashes: android ? count => invoke("metrics-ack",{count}) : null,
+    verifyUpdate: android ? release => invoke("verify-update",release,180000) : null,
     networkOnline: () => android ? online : navigator.onLine,
     setNetworkOnline(value) {
       if (!android || online === Boolean(value)) return;

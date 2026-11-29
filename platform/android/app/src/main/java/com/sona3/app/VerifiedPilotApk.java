@@ -1,0 +1,114 @@
+package com.sona3.app;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.ClipData;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.os.Build;
+import androidx.core.content.FileProvider;
+import androidx.webkit.JavaScriptReplyProxy;
+import org.json.JSONObject;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URI;
+import java.security.MessageDigest;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+final class VerifiedPilotApk {
+    private static final long LIMIT = 160L * 1024 * 1024;
+    private static final AtomicBoolean downloading=new AtomicBoolean();
+    private static final String SOURCE="https://github.com/drkarimelshenawy/Sona3/releases/download/";
+    private static final Set<String> REDIRECTS=new HashSet<>(Arrays.asList("release-assets.githubusercontent.com","objects.githubusercontent.com"));
+
+    static void fetch(Activity activity, String address, String expected, int code, int id, JavaScriptReplyProxy response) {
+        if(!address.matches(SOURCE.replace(".","\\.")+"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*\\.apk")
+            || !expected.matches("[a-f0-9]{64}") || code<=BuildConfig.VERSION_CODE || !downloading.compareAndSet(false,true)){
+            reply(id,response,false,"invalid_update");return;
+        }
+        new Thread(()->{
+            File file=null;
+            try {
+                File directory=new File(activity.getCacheDir(),"documents");
+                if(!directory.isDirectory()&&!directory.mkdirs())throw new java.io.IOException();
+                file=File.createTempFile("sona3-update-",".apk",directory);
+                if(!download(file,address).equals(expected)||!authentic(activity,file,code))throw new SecurityException();
+                File verified=file;
+                activity.runOnUiThread(()->{
+                    try{
+                        if(activity.isFinishing()||activity.isDestroyed()){verified.delete();return;}
+                        android.net.Uri uri=FileProvider.getUriForFile(activity,activity.getPackageName()+".files",verified);
+                        Intent send=new Intent(Intent.ACTION_SEND).setType("application/vnd.android.package-archive");
+                        send.putExtra(Intent.EXTRA_STREAM,uri);
+                        send.setClipData(ClipData.newRawUri("Sona3 verified APK",uri));
+                        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        activity.startActivity(Intent.createChooser(send,"حفظ أو مشاركة تحديث Sona3 المتحقق منه"));
+                        reply(id,response,true,"verified");
+                    }catch(RuntimeException failure){verified.delete();reply(id,response,false,"share_unavailable");}
+                    finally{downloading.set(false);}
+                });
+            }catch(Exception failure){
+                if(file!=null)file.delete();
+                downloading.set(false);
+                activity.runOnUiThread(()->reply(id,response,false,"verification_failed"));
+            }
+        },"sona3-update").start();
+    }
+    private static String download(File file,String address)throws Exception{
+        URI current=URI.create(address);
+        long deadline=android.os.SystemClock.elapsedRealtime()+120000;
+        for(int hop=0;hop<4;hop++){
+            HttpURLConnection connection=(HttpURLConnection)current.toURL().openConnection();
+            try{
+                connection.setConnectTimeout(10000);connection.setReadTimeout(10000);
+                connection.setInstanceFollowRedirects(false);
+                int status=connection.getResponseCode();
+                if(status>=300&&status<400){
+                    current=current.resolve(connection.getHeaderField("Location"));
+                    if(!"https".equals(current.getScheme())||!REDIRECTS.contains(current.getHost())||
+                       current.getUserInfo()!=null||(current.getPort()!=-1&&current.getPort()!=443))throw new SecurityException();
+                    continue;
+                }
+                if(status!=200||connection.getContentLengthLong()>LIMIT)throw new java.io.IOException();
+                MessageDigest digest=MessageDigest.getInstance("SHA-256");
+                try(InputStream in=connection.getInputStream();FileOutputStream out=new FileOutputStream(file)){
+                    byte[] buffer=new byte[65536];int size;long total=0;
+                    while((size=in.read(buffer))!=-1){
+                        total+=size;
+                        if(total>LIMIT||android.os.SystemClock.elapsedRealtime()>deadline)throw new java.io.IOException();
+                        digest.update(buffer,0,size);out.write(buffer,0,size);
+                    }
+                }
+                StringBuilder hex=new StringBuilder();
+                for(byte b:digest.digest())hex.append(Character.forDigit((b>>>4)&15,16)).append(Character.forDigit(b&15,16));
+                return hex.toString();
+            }finally{connection.disconnect();}
+        }
+        throw new java.io.IOException();
+    }
+    private static boolean authentic(Activity activity,File file,int expected)throws Exception{
+        PackageManager pm=activity.getPackageManager();
+        int flag=Build.VERSION.SDK_INT>=28?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES;
+        PackageInfo next=pm.getPackageArchiveInfo(file.getPath(),flag);
+        if(next==null||!activity.getPackageName().equals(next.packageName))return false;
+        PackageInfo current=pm.getPackageInfo(activity.getPackageName(),flag);
+        if(Build.VERSION.SDK_INT>=28){
+            return next.getLongVersionCode()==expected&&expected>current.getLongVersionCode()&&next.signingInfo!=null&&current.signingInfo!=null&&
+                sameSigners(next.signingInfo.getApkContentsSigners(),current.signingInfo.getApkContentsSigners());
+        }
+        return next.versionCode==expected&&expected>current.versionCode&&sameSigners(next.signatures,current.signatures);
+    }
+    private static boolean sameSigners(Signature[] a,Signature[] b){
+        return a!=null&&a.length>0&&b!=null&&a.length==b.length&&new HashSet<>(Arrays.asList(a)).equals(new HashSet<>(Arrays.asList(b)));
+    }
+    private static void reply(int id,JavaScriptReplyProxy response,boolean ok,String value){
+        try{response.postMessage(new JSONObject().put("id",id).put("ok",ok).put("value",value).toString());}
+        catch(org.json.JSONException ignored){}
+    }
+}

@@ -3,6 +3,12 @@ android {
     namespace 'com.sona3.app'
     compileSdk 35
     defaultConfig { applicationId 'com.sona3.app'; minSdk 26; targetSdk 35; versionCode 62001; versionName '6.2.1-dev' }
+    buildFeatures { buildConfig true }
+    for (def key : ['SONA3_FIREBASE_ANDROID_APP_ID', 'SONA3_FIREBASE_API_KEY']) {
+        def value = providers.gradleProperty(key).orElse('').get()
+        if (!(value ==~ /[A-Za-z0-9:_-]*/)) throw new GradleException('Invalid Firebase build configuration')
+        defaultConfig.buildConfigField('String', key, '"' + value + '"')
+    }
     signingConfigs {
         permanent {
             storeFile file(System.getenv('SONA3_KEYSTORE_PATH') ?: 'missing-signing-key')
@@ -20,4 +26,5 @@ android {
 dependencies {
     implementation 'androidx.core:core:1.13.1'
     implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'com.google.firebase:firebase-messaging:24.1.2'
 }

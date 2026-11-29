@@ -16,18 +16,24 @@ final class SessionVault {
     private static final String ALIAS = "sona3-session-v1";
     private static final String SLOT = "session";
     private final SharedPreferences prefs;
+    private final String alias;
 
     SessionVault(Context context) {
-        prefs = context.getSharedPreferences("encrypted_session", Context.MODE_PRIVATE);
+        this(context, "encrypted_session", ALIAS);
+    }
+
+    SessionVault(Context context, String preferenceName, String alias) {
+        this.alias = alias;
+        prefs = context.getSharedPreferences(preferenceName, Context.MODE_PRIVATE);
     }
 
     private SecretKey key() throws Exception {
         KeyStore store = KeyStore.getInstance("AndroidKeyStore");
         store.load(null);
-        SecretKey existing = (SecretKey) store.getKey(ALIAS, null);
+        SecretKey existing = (SecretKey) store.getKey(alias, null);
         if (existing != null) return existing;
         KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
-        generator.init(new KeyGenParameterSpec.Builder(ALIAS,
+        generator.init(new KeyGenParameterSpec.Builder(alias,
             KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());

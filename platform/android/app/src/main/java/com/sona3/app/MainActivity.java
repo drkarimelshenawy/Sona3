@@ -53,6 +53,8 @@ public final class MainActivity extends Activity {
     }
 
     private SessionVault vault;
+    private SessionVault pairingVault;
+    private String storedPairing;
     private ScriptHandler bootstrap;
     private String storedSession;
     private android.net.ConnectivityManager connectivity;
@@ -83,8 +85,9 @@ public final class MainActivity extends Activity {
     private void refreshBootstrap() {
         if (bootstrap != null) bootstrap.remove();
         String session = storedSession == null ? "null" : JSONObject.quote(storedSession);
+        String pairing = storedPairing == null ? "null" : JSONObject.quote(storedPairing);
         bootstrap = WebViewCompat.addDocumentStartJavaScript(web,
-            "if(window===top&&['/','/index.html'].includes(location.pathname)){window.__sona3NativeStart={session:" + session + ",online:" + online() + "};}",
+            "if(window===top&&['/','/index.html'].includes(location.pathname)){window.__sona3NativeStart={session:" + session + ",pairing:" + pairing + ",online:" + online() + "};}",
             Collections.singleton(ORIGIN));
     }
 
@@ -156,8 +159,37 @@ public final class MainActivity extends Activity {
                             storedSession = value;
                             refreshBootstrap();
                             break;
+                        case "pilot-pairing":
+                            String pairing = request.isNull("value") ? null : request.getString("value");
+                            if (pairing != null && (pairing.length() > 128
+                                || !new JSONObject(pairing).getString("token").matches("[a-f0-9]{64}"))) {
+                                throw new IllegalArgumentException("Invalid pairing");
+                            }
+                            pairingVault.write(pairing);
+                            storedPairing = pairing;
+                            refreshBootstrap();
+                            break;
                         case "save": case "share": case "pdf": openDocument(request, operation); break;
                         case "print": printPage(); break;
+                        case "metrics-consent":
+                            PilotCrashCounter.setEnabled(this, request.getBoolean("enabled"));
+                            break;
+                        case "metrics-peek":
+                            reply.postMessage(new JSONObject().put("id",id).put("ok",true)
+                                .put("value",PilotCrashCounter.peek(this)).toString());
+                            return;
+                        case "metrics-ack":
+                            PilotCrashCounter.ack(this,request.getInt("count"));
+                            break;
+                        case "verify-update":
+                            VerifiedPilotApk.fetch(this,request.getString("url"),request.getString("sha256"),request.getInt("code"),id,reply);
+                            return;
+                        case "push-enable":
+                            PilotMessagingService.enable(this, request.optBoolean("interactive"), id, reply);
+                            return;
+                        case "push-disable":
+                            PilotMessagingService.disable(this, id, reply);
+                            return;
                         default: throw new IllegalArgumentException("Unknown operation");
                     }
                     reply.postMessage(new JSONObject().put("id", id).put("ok", true).toString());
@@ -177,6 +209,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        PilotCrashCounter.install(getApplicationContext());
         getWindow().setStatusBarColor(Color.TRANSPARENT);
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
         if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(true);
@@ -220,6 +253,8 @@ public final class MainActivity extends Activity {
         }
         connectivity = (android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
         vault = new SessionVault(this);
+        pairingVault = new SessionVault(this, "encrypted_pilot_pairing", "sona3-pilot-pairing-v1");
+        try { storedPairing = pairingVault.read(); } catch (Exception ignored) { storedPairing = null; }
         try { storedSession = vault.read(); } catch (Exception ignored) { storedSession = null; }
         refreshBootstrap();
         attachBridge();
