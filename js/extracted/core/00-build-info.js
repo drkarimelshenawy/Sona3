@@ -1100,8 +1100,8 @@ window.__SONA3_V619_BUILD__ = Object.freeze({
   serviceWorkerVersion:"sona3-v619-20260721-pwa-hotfix1", scope:"v619-security-delivery-splash-over-v618-hf4-pwa-cache-hotfix1"
 });
 
-// المصدر التشخيصي الحالي للإصدار الإنتاجي v6.2.0.
+// المصدر التشخيصي الحالي للإصدار الإنتاجي v6.2.15.
 window.__SONA3_V620_BUILD__ = Object.freeze({
-  build:"SONA3_V620_PRODUCTION", version:"v6.2.0", releaseCode:"v620-20260730-remediation2",
-  serviceWorkerVersion:"sona3-v620-20260730-remediation2", scope:"central-version-owner-settings-developer-sync-phase1-phase2"
+  build:"SONA3_V6215", version:"v6.2.15", releaseCode:"v6.2.15-b62016",
+  serviceWorkerVersion:"sona3-v6.2.15-b62016", scope:"central-version-owner-settings-developer-sync-phase1-phase2"
 });

@@ -1,10 +1,10 @@
 {
-  "version": "v6.2.0",
-  "release": "v6.2.0",
-  "build": "v620-20260730-remediation2",
-  "cache_build_key": "sona3-v620-20260730-remediation2",
-  "base": "v6.2.0 audited source",
-  "date": "2026-07-30",
+  "version": "v6.2.15",
+  "release": "v6.2.15",
+  "build": "v6.2.15-b62016",
+  "cache_build_key": "sona3-v6.2.15-b62016",
+  "base": "v6.2.14 + source-only improvements; v6.2.0 audited lineage",
+  "date": "2026-11-30",
   "production": true,
   "scope": [
     "central-version-owner",

@@ -1,8 +1,8 @@
-/* Sona3 V6.2.0 — atomic app shell, version owner and developer-center isolation. */
-const SONA3_APP_VERSION = "v6.2.0";
-const SONA3_WEB_VERSION_CODE = 62015;
-const SONA3_SW_VERSION = "sona3-v6210-20261130-appcore-v2";
-// Release lineage: sona3-v620-20260730-remediation2
+/* Sona3 V6.2.15 — atomic app shell, version owner and developer-center isolation. */
+const SONA3_APP_VERSION = "v6.2.15";
+const SONA3_WEB_VERSION_CODE = 62016;
+const SONA3_SW_VERSION = "sona3-v6.2.15-b62016";
+// Release lineage: sona3-v6.2.15-b62016
 const IS_PILOT = /^appcore-2026--sona3-web-pilot-[a-z0-9]+\.web\.app$/.test(self.location.hostname);
 const SONA3_STATIC_CACHE = `${SONA3_SW_VERSION}-static`;
 const CACHE_READY_PATH = "__sona3_v620_release_ready__";
@@ -20,7 +20,7 @@ const CRITICAL_APP_SHELL = [
   "/shared/appcore-v2/sdk/web/installation-v2.mjs", "/shared/appcore-v2/dashboard/installation-contract.mjs", "/shared/appcore-v2/dashboard/broadcast-contract.mjs",
   "/shared/appcore-v2/sdk/web/release-policy-v2.mjs", "/shared/appcore-v2/sdk/web/safe-activation-v2.mjs",
   "/shared/appcore-v2/dashboard/update-policy-v2.mjs", "/shared/appcore-v2/dashboard/release-presentation.mjs", "/shared/appcore-v2/dashboard/release-sources.mjs", "/shared/appcore-v2/dashboard/apk-trust.mjs",
-  "/shared/push/config.mjs", "/shared/push/client.mjs", "/css/core/sona3-appcore-update.css", "/js/extracted/core/bootstrap-flags-v620.js", "/js/extracted/sona3-v081-no-sw-guard.js",
+  "/shared/push/config.mjs", "/shared/push/client.mjs", "/css/core/sona3-appcore-update.css", "/css/core/appcore-design-v1.css", "/js/extracted/core/bootstrap-flags-v620.js", "/js/extracted/sona3-v081-no-sw-guard.js",
   "/dist/sona3-v620-runtime.js", "/release-v620.json"
 ];
 
