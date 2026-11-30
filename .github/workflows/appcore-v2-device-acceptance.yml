@@ -1,0 +1,59 @@
+name: AppCore V2 Device Acceptance
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        type: choice
+        options: [android, web]
+        required: true
+      version_code:
+        type: string
+        required: true
+      evidence_reference:
+        description: 'Owner-reviewed private or redacted real-device evidence reference (no user/case data)'
+        type: string
+        required: true
+      owner_confirms_real_device:
+        type: boolean
+        required: true
+        default: false
+      registration_and_withdrawal:
+        type: boolean
+        required: true
+        default: false
+      broadcast_and_version_targeting:
+        type: boolean
+        required: true
+        default: false
+      update_and_remote_config:
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '20'}
+      - name: Require explicit independent device evidence
+        env:
+          PLATFORM: ${{ inputs.platform }}
+          VERSION_CODE: ${{ inputs.version_code }}
+          EVIDENCE: ${{ inputs.evidence_reference }}
+          OWNER: ${{ inputs.owner_confirms_real_device }}
+          REGISTRY: ${{ inputs.registration_and_withdrawal }}
+          BROADCAST: ${{ inputs.broadcast_and_version_targeting }}
+          UPDATE: ${{ inputs.update_and_remote_config }}
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const e=process.env;
+          if (![e.OWNER,e.REGISTRY,e.BROADCAST,e.UPDATE].every(v=>v==='true')||!['android','web'].includes(e.PLATFORM)||!/^\d+$/.test(e.VERSION_CODE)||!e.EVIDENCE?.trim()||e.EVIDENCE.length>500)throw Error('Actual independently reviewed evidence and explicit owner acceptance required');
+          const version=e.PLATFORM==='web'?JSON.parse(fs.readFileSync('version.json','utf8')).versionCode:Number(fs.readFileSync('platform/android/app/build.gradle','utf8').match(/versionCode\s+(\d+)/)[1]);
+          if(version!==Number(e.VERSION_CODE))throw Error('Evidence build mismatch');
+          fs.appendFileSync(e.GITHUB_STEP_SUMMARY,'Owner attestation for '+e.PLATFORM+' build '+version+'; commit '+e.GITHUB_SHA+'\nEvidence reference provided (not reproduced to avoid disclosure).\nCI does not independently observe the physical device.\n');
+          JS
+      - run: npm run build && npm test && npm run test:appcore && node tests/appcore-v2-release.mjs && node tests/appcore-update-progress.mjs && node tests/appcore-universal-integration.mjs

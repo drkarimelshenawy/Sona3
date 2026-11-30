@@ -204,6 +204,14 @@ public final class MainActivity extends Activity {
                                 request.optLong("size",0),request.optString("signerSha256",""),id,reply);
                             return;
                         case "cancel-update": VerifiedPilotApk.cancel(); break;
+                        case "push-permission":
+                            reply.postMessage(new JSONObject().put("id",id).put("ok",true).put("value",PilotMessagingService.permitted(this)).toString());return;
+                        case "operational-consent":
+                            AppCoreV2State.consent(this,request.getBoolean("metrics"),request.getBoolean("broadcast"));break;
+                        case "operational-metrics":
+                            reply.postMessage(new JSONObject().put("id",id).put("ok",true).put("value",AppCoreV2State.metrics(this)).toString());return;
+                        case "broadcast-topics":
+                            PilotMessagingService.topics(this,request.getBoolean("enabled"),id,reply);return;
                         case "push-enable":
                             PilotMessagingService.enable(this, request.optBoolean("interactive"), id, reply);
                             return;
@@ -229,6 +237,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        noteNotificationOpen(getIntent());
         PilotCrashCounter.install(getApplicationContext());
         getWindow().setStatusBarColor(Color.TRANSPARENT);
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
@@ -341,8 +350,15 @@ public final class MainActivity extends Activity {
         return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
             Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
     }
+    private void noteNotificationOpen(Intent intent){
+        if(intent==null)return;
+        String id=intent.getStringExtra("sona3ReceiptId");
+        if(AppCoreV2State.valid(id))AppCoreV2State.event(this,id,true);
+        intent.removeExtra("sona3ReceiptId");
+    }
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        noteNotificationOpen(intent);
         if (isHomeLink(intent)) setIntent(intent);
     }
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {

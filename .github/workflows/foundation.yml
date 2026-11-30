@@ -19,7 +19,7 @@ jobs:
           SONA3_FIREBASE_WEB_API_KEY: ${{ vars.SONA3_FIREBASE_WEB_API_KEY }}
           SONA3_FIREBASE_WEB_VAPID_KEY: ${{ vars.SONA3_FIREBASE_WEB_VAPID_KEY }}
         run: node scripts/configure-pilot-push.mjs web
-      - run: npm run build && npm test && npm run test:appcore && node tests/appcore-v2-release.mjs && node tests/appcore-update-progress.mjs && npm run android:prepare
+      - run: npm run build && npm test && npm run test:appcore && node tests/appcore-v2-release.mjs && node tests/appcore-update-progress.mjs && node tests/appcore-universal-integration.mjs && npm run android:prepare
       - name: Prepare standalone Web Pilot
         run: |
           mkdir -p "$RUNNER_TEMP/sona3-web-pilot"
@@ -110,9 +110,9 @@ jobs:
           "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/sona3-badging.txt"
           python ../../scripts/verify-signed-apk.py "$RUNNER_TEMP/sona3-cert.txt" "$RUNNER_TEMP/sona3-badging.txt"
           mkdir -p ../../delivery
-          cp "$APK" ../../delivery/Sona3-6.2.9-vc62010-signed.apk
+          cp "$APK" ../../delivery/Sona3-6.2.10-vc62011-signed.apk
           (cd ../../delivery && sha256sum *.apk > SHA256SUMS.txt)
           cp "$RUNNER_TEMP/sona3-cert.txt" ../../delivery/certificate.txt
-          echo "Verified package com.sona3.app, versionCode 62010, permanent signer, non-debuggable" >> "$GITHUB_STEP_SUMMARY"
+          echo "Verified package com.sona3.app, versionCode 62011, permanent signer, non-debuggable" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with: {name: sona3-signed-apk, path: delivery/, retention-days: 7}

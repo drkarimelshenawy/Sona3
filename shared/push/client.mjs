@@ -1,3 +1,5 @@
+import './operational-state.js';
+import './broadcast-display.js';
 import {readPushConfig} from './config.mjs';
 import {initializeApp,getApps} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {getMessaging,getToken,deleteToken,onMessage,isSupported} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-messaging.js';
@@ -42,13 +44,14 @@ async function setup(){
   await waitForActive(registration);
   // An active old module worker is not sufficient: require the new worker's initialization receipt.
   await verifyPushWorker(registration);
-  onMessage(messaging,message=>{
+  onMessage(messaging,async message=>{
    const d=message?.data;
+   try{if(await globalThis.Sona3BroadcastDisplay.display(message,registration,globalThis.Sona3AppCore?.identity?.buildNumber??62011))return;}catch{return}
    if(d?.type==='sona3_test'){
     window.dispatchEvent(new Event('sona3:pilot-notification'));
-    registration.showNotification('صُنّاع الحياة',{body:'إشعار AppCore اختباري',icon:'/assets/icons/icon-192.png',tag:'sona3-pilot-test',renotify:false}).catch(()=>{});
+    globalThis.Sona3BroadcastDisplay.legacy(message,registration,'صُنّاع الحياة','إشعار AppCore اختباري','sona3-pilot-test').catch(()=>{});
    }else if(d?.type==='sona3_notice'&&typeof d.title==='string'&&d.title.trim()&&d.title.length<=80&&typeof d.body==='string'&&d.body.trim()&&d.body.length<=400){
-    registration.showNotification(d.title,{body:d.body,icon:'/assets/icons/icon-192.png',tag:'sona3-notice',renotify:false}).catch(()=>{});
+    globalThis.Sona3BroadcastDisplay.legacy(message,registration,d.title,d.body,'sona3-notice').catch(()=>{});
    }
   });
   return {registration,vapidKey};

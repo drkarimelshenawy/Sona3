@@ -1,7 +1,7 @@
 /* Sona3 V6.2.0 — atomic app shell, version owner and developer-center isolation. */
 const SONA3_APP_VERSION = "v6.2.0";
-const SONA3_WEB_VERSION_CODE = 62000;
-const SONA3_SW_VERSION = "sona3-v626-20261130-appcore-v2";
+const SONA3_WEB_VERSION_CODE = 62011;
+const SONA3_SW_VERSION = "sona3-v6210-20261130-appcore-v2";
 // Release lineage: sona3-v620-20260730-remediation2
 const IS_PILOT = /^appcore-2026--sona3-web-pilot-[a-z0-9]+\.web\.app$/.test(self.location.hostname);
 const SONA3_STATIC_CACHE = `${SONA3_SW_VERSION}-static`;
@@ -15,7 +15,9 @@ const CRITICAL_APP_SHELL = [
   "/assets/icons/icon-192.png", "/assets/icons/icon-512.png", "/assets/icons/icon-maskable-192.png", "/assets/icons/icon-maskable-512.png",
   "/assets/icons/favicon-16.png", "/assets/icons/favicon-32.png", "/assets/icons/apple-touch-icon.png",
   "/css/core/sona3-early-safety-v620.css", "/dist/sona3-v620-runtime.css",
-  "/shared/platform.js", "/shared/appcore.js", "/version.json", "/js/extracted/core/bootstrap-flags-v620.js", "/js/extracted/sona3-v081-no-sw-guard.js",
+  "/shared/platform.js", "/shared/appcore.js", "/version.json",
+  "/shared/push/operational-state.js", "/shared/push/broadcast-display.js", "/shared/push/universal.mjs", "/shared/push/installation.mjs",
+  "/shared/appcore-v2/sdk/web/installation-v2.mjs", "/shared/appcore-v2/dashboard/installation-contract.mjs", "/shared/appcore-v2/dashboard/broadcast-contract.mjs", "/js/extracted/core/bootstrap-flags-v620.js", "/js/extracted/sona3-v081-no-sw-guard.js",
   "/dist/sona3-v620-runtime.js", "/release-v620.json"
 ];
 

@@ -3,7 +3,7 @@ import {readInstallationConfig} from './config.mjs';
 import {initializeApp,getApps} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {initializeAuth,indexedDBLocalPersistence,signInAnonymously} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 let authPromise;
-async function installationAuth(){
+export async function installationAuth(){
  if(!authPromise)authPromise=(async()=>{
   const {options}=readInstallationConfig();
   const app=getApps().find(a=>a.name==='sona3-installation')??initializeApp(options,'sona3-installation');
@@ -30,4 +30,12 @@ export async function registerInstallation({platform,versionCode,pushToken}){
  });
  if(!response.ok){await response.body?.cancel();throw Error('Installation registration not accepted');}
  if(!(await response.json()).commitTime)throw Error('Registration not confirmed');
+ return uid;
+}
+
+export async function withdrawLegacyInstallation(){
+ const user=await installationAuth(),token=await user.getIdToken();
+ const url='https://firestore.googleapis.com/v1/projects/appcore-2026/databases/(default)/documents/sona3Installations/'+user.uid;
+ const r=await fetch(url,{method:'DELETE',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(10000),headers:{Authorization:'Bearer '+token}});
+ if(!r.ok&&r.status!==404)throw Error('Legacy withdrawal unconfirmed');
 }

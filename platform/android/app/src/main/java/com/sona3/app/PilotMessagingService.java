@@ -36,9 +36,9 @@ public final class PilotMessagingService extends FirebaseMessagingService {
         try { response.postMessage(new JSONObject().put("id",id).put("ok",false).put("code",code).toString()); }
         catch (Exception ignored) { }
     }
-    private static boolean permitted(Context context) {
-        return Build.VERSION.SDK_INT < 33 ||
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED;
+    static boolean permitted(Context context) {
+        return context.getSystemService(NotificationManager.class).areNotificationsEnabled() && (Build.VERSION.SDK_INT < 33 ||
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED);
     }
     static void enable(Activity activity,boolean interactive,int id,JavaScriptReplyProxy response) {
         try {
@@ -69,22 +69,67 @@ public final class PilotMessagingService extends FirebaseMessagingService {
         if(!configured(activity)){reply(response,id,true,null);return;}
         FirebaseMessaging.getInstance().deleteToken().addOnCompleteListener(task->reply(response,id,task.isSuccessful(),null));
     }
+    private static final String ALL="appcore_v2_sona3_android_all",VERSION="appcore_v2_sona3_android_v";
+    private static boolean topicBusy=false;
+    static void topics(Activity activity,boolean wanted,int id,JavaScriptReplyProxy response){
+        if(topicBusy){failure(response,id,"topics_busy");return;}
+        boolean enable=wanted&&AppCoreV2State.broadcast(activity)&&permitted(activity);
+        android.content.SharedPreferences p=AppCoreV2State.prefs(activity);
+        int old=p.getInt("topicVersion",0);
+        if(!enable&&old==0&&!p.getBoolean("topicAll",false)){reply(response,id,true,"disabled");return;}
+        if(!configured(activity)){failure(response,id,"firebase_unconfigured");return;}
+        topicBusy=true;
+        FirebaseMessaging f=FirebaseMessaging.getInstance();
+        // Persist attempted targets before subscribing; failures can be safely reconciled later.
+        com.google.android.gms.tasks.Task<Void> task=com.google.android.gms.tasks.Tasks.forResult(null);
+        if(old>0&&(!enable||old!=BuildConfig.VERSION_CODE))task=task.onSuccessTask(v->f.unsubscribeFromTopic(VERSION+old));
+        if(!enable){
+            task=task.onSuccessTask(v->f.unsubscribeFromTopic(VERSION+BuildConfig.VERSION_CODE)).onSuccessTask(v->f.unsubscribeFromTopic(ALL));
+        }else{
+            task=task.onSuccessTask(v->{
+                if(!AppCoreV2State.broadcast(activity)||!permitted(activity))throw new IllegalStateException("Consent withdrawn");
+                p.edit().putInt("topicVersion",BuildConfig.VERSION_CODE).putBoolean("topicAll",true).commit();
+                return f.subscribeToTopic(ALL);
+            }).onSuccessTask(v->f.subscribeToTopic(VERSION+BuildConfig.VERSION_CODE));
+        }
+        task.addOnCompleteListener(result->{
+            topicBusy=false;
+            if(result.isSuccessful()){
+                if(!enable)p.edit().remove("topicVersion").remove("topicAll").commit();
+                reply(response,id,true,enable?"enabled":"disabled");
+            }else failure(response,id,"topic_sync_failed");
+        });
+    }
     @Override public void onMessageReceived(RemoteMessage message) {
-        String type=message.getData().get("type");
-        if(!("sona3_test".equals(type)||"sona3_notice".equals(type))||!permitted(this)||
-            !getSharedPreferences("sona3-pilot-notifications",MODE_PRIVATE).getBoolean("enabled",false))return;
+        String type=message.getData().get("type"),broadcastId=message.getData().get("appcoreNotificationId");
+        boolean group=broadcastId!=null&&broadcastId.matches("[a-f0-9-]{36}")&&"sona3".equals(message.getData().get("projectId"));
+        if(!permitted(this)||!getSharedPreferences("sona3-pilot-notifications",MODE_PRIVATE).getBoolean("enabled",false))return;
+        if(group){
+            if(!AppCoreV2State.broadcast(this))return;
+            String audience=message.getData().get("audience");
+            if(audience!=null&&!"all".equals(audience)&&!("version".equals(audience)&&String.valueOf(BuildConfig.VERSION_CODE).equals(message.getData().get("versionCode"))))return;
+        }else if(!("sona3_test".equals(type)||"sona3_notice".equals(type)))return;
         String title="صُنّاع الحياة",body="إشعار AppCore اختباري";
-        if("sona3_notice".equals(type)){
+        if(group||"sona3_notice".equals(type)){
             title=message.getData().get("title");body=message.getData().get("body");
+            if(group&&message.getNotification()!=null){if(title==null)title=message.getNotification().getTitle();if(body==null)body=message.getNotification().getBody();}
             if(title==null||title.trim().isEmpty()||title.length()>80||body==null||body.trim().isEmpty()||body.length()>400)return;
         }
+        String raw=message.getMessageId();
+        String receiptId=group?broadcastId:AppCoreV2State.valid(raw)?"legacy:"+raw:null;
+        if(receiptId!=null&&!AppCoreV2State.reserve(this,receiptId))return;
         NotificationManager manager=getSystemService(NotificationManager.class);
         manager.createNotificationChannel(new NotificationChannel(CHANNEL,"إشعارات صُنّاع الحياة",NotificationManager.IMPORTANCE_DEFAULT));
-        PendingIntent open=PendingIntent.getActivity(this,603,new Intent(this,MainActivity.class),
+        int notificationId=receiptId==null?603:receiptId.hashCode();
+        Intent launch=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        if(receiptId!=null)launch.putExtra("sona3ReceiptId",receiptId);
+        PendingIntent open=PendingIntent.getActivity(this,notificationId,launch,
             PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-        manager.notify(603,new android.app.Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.sona3_notification_brand)
+        try{manager.notify(notificationId,new android.app.Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.sona3_notification_brand)
             .setLargeIcon(android.graphics.BitmapFactory.decodeResource(getResources(),R.drawable.sona3_icon))
             .setContentTitle(title).setContentText(body).setStyle(new android.app.Notification.BigTextStyle().bigText(body))
             .setContentIntent(open).setAutoCancel(true).build());
+            if(receiptId!=null)AppCoreV2State.event(this,receiptId,false);
+        }catch(RuntimeException e){if(receiptId!=null)AppCoreV2State.release(this,receiptId);}
     }
 }
