@@ -52,3 +52,28 @@ const native=read('platform/android/app/src/main/java/com/sona3/app/VerifiedPilo
 assert.match(native,/private static void progress\(Activity activity[\s\S]*?activity\.runOnUiThread\(/);
 assert.match(native,/setRequestProperty\("Range"/);assert.match(native,/Content-Range/);assert.match(native,/if\(!hash\(file\)\.equals\(expected\)\)/);
 console.log('PASS native source guard: main-thread events, bounded range and whole-file digest');
+
+ // Deterministic watchdog: no native events or repeated identical events must fail,
+ // real byte/phase changes extend the deadline, and late replies must be ignored.
+ let time=0,seq=0,scheduled=new Map(),messages=[];
+ const tick=ms=>{const end=time+ms;while(true){const next=[...scheduled].filter(([,v])=>v.at<=end).sort((a,b)=>a[1].at-b[1].at)[0];if(!next)break;scheduled.delete(next[0]);time=next[1].at;next[1].fn();}time=end;};
+ const fakeBridge={postMessage(raw){messages.push(JSON.parse(raw));}};
+ const fakeWindow={Sona3Native:fakeBridge,__sona3NativeStart:{session:null,pairing:null,online:true},localStorage:storage,
+ setTimeout(fn,ms){const id=++seq;scheduled.set(id,{fn,at:time+ms});return id;},clearTimeout(id){scheduled.delete(id);}};
+ vm.runInNewContext(read('shared/platform.js'),{window:fakeWindow,document});
+ const stall=fakeWindow.Sona3Platform.verifyUpdate({code:62013},()=>{});
+ const failed=assert.rejects(stall,e=>e.code==='download_stalled');
+ const stallId=messages.at(-1).id;
+ const event=(id,value)=>fakeBridge.onmessage({data:JSON.stringify({id,...value})});
+ event(stallId,{progress:true,stage:'connecting',downloaded:0,total:400});
+ tick(44000);event(stallId,{progress:true,stage:'connecting',downloaded:0,total:400});
+ tick(1000);await failed;assert.equal(messages.at(-1).op,'cancel-update');
+ event(messages.at(-1).id,{ok:true});event(stallId,{ok:true,value:'installer_opened'});
+ const live=fakeWindow.Sona3Platform.verifyUpdate({code:62013},()=>{});
+ const liveId=messages.at(-1).id;
+ tick(44000);event(liveId,{progress:true,stage:'downloading',downloaded:160,total:400});
+ tick(44000);event(liveId,{progress:true,stage:'downloading',downloaded:400,total:400});
+ event(liveId,{ok:true,value:'installer_opened'});await live;
+ assert.equal(scheduled.size,0);
+ assert.match(native,/network_dns/);assert.match(native,/network_tls/);
+ console.log('PASS idle watchdog: duplicate zero, cancellation, late replies and genuine progress');
