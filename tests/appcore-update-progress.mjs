@@ -9,7 +9,7 @@ const bridge={postMessage(raw){sent.push(JSON.parse(raw));}};
 const window={Sona3Native:bridge,__sona3NativeStart:{session:null,pairing:null,online:true},localStorage:storage,...clock};
 vm.runInNewContext(read('shared/platform.js'),{window,document:{addEventListener(){}}});
 function deliver(value){bridge.onmessage({data:JSON.stringify({id:sent.at(-1).id,...value})});}
-const start=window.Sona3Platform.startUpdate({code:62018});assert.equal(sent.at(-1).op,'start-update');deliver({ok:true,value:{stage:'queued'}});assert.equal((await start).stage,'queued');
+const start=window.Sona3Platform.startUpdate({code:62019});assert.equal(sent.at(-1).op,'start-update');deliver({ok:true,value:{stage:'queued'}});assert.equal((await start).stage,'queued');
 const state=window.Sona3Platform.updateStatus();assert.equal(sent.at(-1).op,'update-status');deliver({ok:true,value:{stage:'downloading',downloaded:123,total:400}});assert.equal((await state).downloaded,123);
 const lost=window.Sona3Platform.updateStatus();const rejected=assert.rejects(lost,e=>e.code==='native_timeout');const timeout=[...timers.values()].at(-1);timeout.fn();await rejected;assert.equal(sent.at(-1).op,'update-status'); // bridge timeout must not cancel OS job
 const install=window.Sona3Platform.installUpdate();assert.equal(sent.at(-1).op,'install-update');deliver({ok:false,code:'install_permission_required'});await assert.rejects(install,e=>e.code==='install_permission_required');
@@ -21,12 +21,13 @@ class Node {
  append(...v){this.children.push(...v)} prepend(...v){this.children.unshift(...v)}
  setAttribute(){} removeAttribute(k){delete this[k]} remove(){this.isConnected=false}
 }
-const release={versionCode:62018,versionName:'6.2.17',size:4194304,url:'https://github.com/drkarimelshenawy/Sona3/releases/download/v6.2.17/test.apk',sha256:'a'.repeat(64),signerSha256:'b'.repeat(64)};
+const release={versionCode:62019,versionName:'6.2.18',size:4194304,url:'https://github.com/drkarimelshenawy/Sona3/releases/download/v6.2.18/test.apk',sha256:'a'.repeat(64),signerSha256:'b'.repeat(64)};
 let osState={...release,stage:'idle',downloaded:0,total:release.size},installCount=0,cancelCount=0,starts=0,permission=false;
+let policyOutcome={state:'optional',release};
 function page(){
  const body=new Node('body'),document={body,documentElement:{lang:'ar'},getElementById:id=>body.children.find(n=>n.id===id&&n.isConnected)||null,createElement:t=>new Node(t)};
- const w={Sona3Platform:{id:'android',startUpdate:async()=>{starts++;osState={...osState,stage:'queued'};return osState},updateStatus:async()=>osState,installUpdate:async()=>{installCount++;if(!permission)throw Object.assign(Error(),{code:'install_permission_required'});return 'installer_opened'},cancelUpdate:async()=>{cancelCount++;osState={stage:'idle'}}},localStorage:storage,fetch:async()=>{},...clock};
- const source=read('shared/appcore.js').replace('  global.Sona3AppCore = Object.freeze({','  global.testNotice=updateNotice;global.testRestore=restoreNativeUpdate;global.testCheck=manualUpdateCheck;\n  global.Sona3AppCore = Object.freeze({');
+ const w={Sona3Platform:{id:'android',startUpdate:async()=>{starts++;osState={...osState,stage:'queued'};return osState},updateStatus:async()=>osState,installUpdate:async()=>{installCount++;if(!permission)throw Object.assign(Error(),{code:'install_permission_required'});return 'installer_opened'},cancelUpdate:async()=>{cancelCount++;osState={stage:'idle'}}},localStorage:storage,fetch:async()=>{},qaPolicy:()=>Promise.resolve(policyOutcome),...clock};
+ const source=read('shared/appcore.js').replace('async function authorizeAndroidUpdate(release,check=checkUniversalUpdate)','async function authorizeAndroidUpdate(release,check=global.qaPolicy)').replace('  global.Sona3AppCore = Object.freeze({','  global.testNotice=updateNotice;global.testRestore=restoreNativeUpdate;global.testCheck=manualUpdateCheck;\n  global.Sona3AppCore = Object.freeze({');
  vm.runInNewContext(source,{window:w,AbortController,setTimeout,clearTimeout});w.document=document;return {w,body};
 }
 let a=page();a.w.testNotice({state:'optional',release});let card=a.body.children[0],buttons=card.children.filter(n=>n.tag==='button');
@@ -39,7 +40,7 @@ assert.equal(card.children.find(n=>n.tag==='progress').value,25);assert.equal(st
 osState={...release,stage:'ready',downloaded:4194304,total:4194304};
 await b.w.testRestore();assert.equal(installCount,0);assert.match(buttons[0].textContent,/تثبيت/);
 await buttons[0].onclick();assert.equal(installCount,1);assert.equal(osState.stage,'ready');
-permission=true;await buttons[0].onclick();assert.equal(installCount,2);assert.equal(JSON.parse(storage.getItem('sona3:android-update-receipt')).versionCode,62018);
+permission=true;await buttons[0].onclick();assert.equal(installCount,2);assert.equal(JSON.parse(storage.getItem('sona3:android-update-receipt')).versionCode,62019);
 console.log('PASS real UI mock: OS progress, recreation, verified-ready, permission retry, explicit installer');
 const native=read('platform/android/app/src/main/java/com/sona3/app/VerifiedPilotApk.java'),activity=read('platform/android/app/src/main/java/com/sona3/app/MainActivity.java'),ui=read('shared/appcore.js');
 assert.match(native,/DownloadManager\.Request/);assert.match(native,/\.enqueue\(download\)/);assert.match(native,/\.setFilterById\(id\)/);
@@ -67,3 +68,8 @@ dialog=c.body.children[0];assert.match(dialog.children[2].textContent,/تعذر/
 await c.w.testCheck(async()=>({state:'optional',release}));
 dialog=c.body.children[0];assert.match(dialog.children[2].textContent,/إصدار جديد متاح/);assert.equal(dialog.children[5].hidden,false);dialog.children.at(-1).onclick();
 console.log('PASS manual update dialog checking, no update, connection failure and update available');
+
+// A stopped policy blocks stale UI and an already verified APK, without requiring another download.
+osState={stage:'idle'};policyOutcome={state:'unavailable',distributionStopped:true,release};let stoppedPage=page();stoppedPage.w.testNotice({state:'optional',release});let stoppedCard=stoppedPage.body.children[0],stopButton=stoppedCard.children.find(n=>n.tag==='button');await stopButton.onclick();assert.equal(starts,1);assert.equal(cancelCount,1);assert.match(stoppedCard.children.find(n=>n.className==='sona3-update-status').textContent,/أوقفت الإدارة/);
+policyOutcome={state:'optional',release};osState={...release,stage:'ready',downloaded:release.size,total:release.size};let readyPage=page();await readyPage.w.testRestore();policyOutcome={state:'unavailable',distributionStopped:true,release};await readyPage.body.children[0].children.find(n=>n.tag==='button').onclick();assert.equal(installCount,2);assert.equal(cancelCount,2);
+console.log('PASS stopped distribution blocks stale download and ready installer');

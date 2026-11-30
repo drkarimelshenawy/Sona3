@@ -22,7 +22,7 @@ const required=await resolveReleasePolicy('sona3','android',62007,{...options,no
 assert.equal(required.state,'required-online-services');
 assert.equal(required.localAccess,true);
 const stopped=await resolveReleasePolicy('sona3','android',62007,{...options,fetchImpl:get({...fields,stopped:{booleanValue:true}})});
-assert.equal(stopped.state,'unavailable');assert.equal(stopped.legacyFallback,false);
+assert.equal(stopped.state,'unavailable');assert.equal(stopped.legacyFallback,false);assert.equal(stopped.distributionStopped,true);assert.equal(optional.distributionStopped,false);
 const offline=await resolveReleasePolicy('sona3','android',62007,{...options,fetchImpl:async()=>{throw Error('offline')}});
 assert.equal(offline.state,'unavailable');assert.equal(offline.legacyFallback,false);
 const missing=await resolveReleasePolicy('sona3','android',62007,{...options,fetchImpl:async()=>({status:404})});

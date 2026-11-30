@@ -19,7 +19,7 @@ jobs:
           SONA3_FIREBASE_WEB_API_KEY: ${{ vars.SONA3_FIREBASE_WEB_API_KEY }}
           SONA3_FIREBASE_WEB_VAPID_KEY: ${{ vars.SONA3_FIREBASE_WEB_VAPID_KEY }}
         run: node scripts/configure-pilot-push.mjs web
-      - run: npm run build && npm test && npm run test:appcore && node tests/appcore-v2-release.mjs && node tests/appcore-update-progress.mjs && node tests/appcore-universal-integration.mjs && npm run android:prepare
+      - run: npm run build && npm test && npm run test:appcore && node tests/appcore-v2-release.mjs && node tests/appcore-update-progress.mjs && node tests/appcore-universal-integration.mjs && node tests/appcore-selected-integration.mjs && npm run android:prepare
       - name: Prepare standalone Web Pilot
         run: |
           mkdir -p "$RUNNER_TEMP/sona3-web-pilot"
@@ -110,16 +110,16 @@ jobs:
           "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/sona3-badging.txt"
           python ../../scripts/verify-signed-apk.py "$RUNNER_TEMP/sona3-cert.txt" "$RUNNER_TEMP/sona3-badging.txt"
           mkdir -p ../../delivery
-          cp "$APK" ../../delivery/Sona3-6.2.16-vc62017-signed.apk
+          cp "$APK" ../../delivery/Sona3-6.2.17-vc62018-signed.apk
           (cd ../../delivery && sha256sum *.apk > SHA256SUMS.txt)
           cp "$RUNNER_TEMP/sona3-cert.txt" ../../delivery/certificate.txt
-          echo "Verified package com.sona3.app, versionCode 62017, permanent signer, non-debuggable" >> "$GITHUB_STEP_SUMMARY"
+          echo "Verified package com.sona3.app, versionCode 62018, permanent signer, non-debuggable" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with: {name: sona3-signed-apk, path: delivery/, retention-days: 7}
 
-  publish-qa-6216:
+  publish-qa-6217:
     needs: [android]
-    if: github.repository == 'drkarimelshenawy/Sona3' && github.ref == 'refs/heads/feat/sona3-appcore-simple-v2-20261130' && github.event_name == 'push' && contains(github.event.head_commit.message, '[sona3-publish-6216-qa]')
+    if: github.repository == 'drkarimelshenawy/Sona3' && github.ref == 'refs/heads/feat/sona3-appcore-simple-v2-20261130' && github.event_name == 'push' && contains(github.event.head_commit.message, '[sona3-publish-6217-qa]')
     permissions:
       contents: write
       actions: read
@@ -140,8 +140,8 @@ jobs:
           EXPECTED_SIGNER: ${{ vars.SONA3_CERT_SHA256 }}
         run: |
           set -euo pipefail
-          apk=audited/Sona3-6.2.16-vc62017-signed.apk
-          tag=v6.2.16-vc62017
+          apk=audited/Sona3-6.2.17-vc62018-signed.apk
+          tag=v6.2.17-vc62018
           (cd audited && sha256sum -c SHA256SUMS.txt)
           sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?}}"
           signer="$(find "$sdk/build-tools" -type f -name apksigner | sort -V | tail -1)"
@@ -152,7 +152,7 @@ jobs:
           if gh release view "$tag" --repo "$GH_REPO" >/dev/null 2>&1; then
             echo 'Existing release: refusing overwrite'; exit 1
           fi
-          gh release create "$tag" "$apk" audited/SHA256SUMS.txt audited/certificate.txt --repo "$GH_REPO" --target "$GITHUB_SHA" --latest=false --title 'Sona3 6.2.16 — signed announcement release (62017)' --notes 'Owner-approved Android release including public in-app announcements. No AppCore policy or production Web deployment.'
+          gh release create "$tag" "$apk" audited/SHA256SUMS.txt audited/certificate.txt --repo "$GH_REPO" --target "$GITHUB_SHA" --latest=false --title 'Sona3 6.2.17 — signed selected integration QA (62018)' --notes 'Selected integration QA: version-scoped notifications, Web readiness, announcements, maintenance, distribution stop. No AppCore policy or production Web deployment.'
           digest="$(sha256sum "$apk" | cut -d ' ' -f 1)"
           gh api "repos/$GH_REPO/releases/tags/$tag" > "$RUNNER_TEMP/release.json"
           python - "$RUNNER_TEMP/release.json" "$(basename "$apk")" "$digest" <<'PY'

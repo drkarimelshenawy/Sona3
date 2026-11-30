@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+class Node {constructor(tag){this.tag=tag;this.children=[];this.style={};this.textContent='';this.isConnected=true;}append(...v){this.children.push(...v)}prepend(...v){this.children.unshift(...v)}setAttribute(){}remove(){this.isConnected=false}}
+const body=new Node('body'),data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+const doc={body,hidden:false,getElementById:id=>body.children.find(x=>x.id===id&&x.isConnected)||null,createElement:t=>new Node(t)};
+const w={Sona3Platform:{id:'android'},localStorage:storage,fetch:async()=>{throw Error('offline')},dispatchEvent(){}};
+const source=read('shared/appcore.js').replace('  global.Sona3AppCore = Object.freeze({','  global.testBulletin=refreshPublicBulletin;global.testConfig=applyConfig;\n  global.Sona3AppCore = Object.freeze({');
+vm.runInNewContext(source,{window:w,AbortController,setTimeout:()=>0,clearTimeout:()=>{},CustomEvent:class{}});
+w.document=doc;
+const str=stringValue=>({stringValue}),fixture={appId:str('sona3'),title:str('Test'),body:str('<b>literal text</b>'),revision:{integerValue:'1'},active:{booleanValue:true}};
+let now=1000000;const run=(fields,cfg={maintenance:false,flags:{}})=>w.testBulletin({read:async collection=>{assert.equal(collection,'publicBulletins');return fields},config:async()=>cfg,now:now+=61000});
+await run(fixture);let banner=doc.getElementById('sona3-appcore-bulletin');assert.ok(banner);assert.equal(banner.children[1].textContent,'<b>literal text</b>');
+banner.children[2].onclick();await run(fixture);assert.equal(doc.getElementById('sona3-appcore-bulletin'),null);
+await run({...fixture,revision:{integerValue:'2'}});assert.ok(doc.getElementById('sona3-appcore-bulletin'));
+await run({...fixture,revision:{integerValue:'3'},active:{booleanValue:false}});assert.equal(doc.getElementById('sona3-appcore-bulletin'),null);
+await run({...fixture,revision:{integerValue:'4'}},{maintenance:true,flags:{}});assert.equal(doc.getElementById('sona3-appcore-bulletin'),null);
+w.testConfig({maintenance:true,flags:{}});assert.ok(doc.getElementById('sona3-appcore-advisory'));assert.equal(await w.Sona3AppCore.allowOnlineService(),true);
+w.testConfig({maintenance:false,flags:{service_notice:true}});assert.equal(doc.getElementById('sona3-appcore-advisory'),null);
+console.log('PASS announcement text-only, dismiss, revision, revoke, maintenance and local-service preservation');
