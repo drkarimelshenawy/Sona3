@@ -47,8 +47,8 @@ assert.equal((await client.registerDevice({storage,now:now+5000,fetchImpl:()=>{
 }})).status,'deferred');
 console.log('PASS owner-paired pilot registration and heartbeat cooldown');
 
-assert.equal(client.identity.buildNumber,62012);
-assert.equal(client.identity.version,'6.2.11');
+assert.equal(client.identity.buildNumber,62013);
+assert.equal(client.identity.version,'6.2.12');
 const read=(p)=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 assert.match(read('platform/android/app/src/main/java/com/sona3/app/MainActivity.java'),/onRequestPermissionsResult/);
 assert.doesNotMatch(read('platform/android/app/src/main/java/com/sona3/app/MainActivity.java'),/addFlags\(WindowManager.LayoutParams.FLAG_SECURE\)/);

@@ -1,0 +1,2 @@
+# 6.2.12 / 62013 — Smart Update QA target
+Version-only application change from 6.2.11. Preserve approved signer and package identity. Publish 6.2.11 from run 46449601578 without rebuilding, then build and publish 6.2.12 after tests and signer checks. Both ordinary GitHub releases, not Latest, no AppCore policy or deployment. Owner manually installs 6.2.11 then selects 6.2.12 in Release Manager for a scoped optional update test. Physical device acceptance pending.
