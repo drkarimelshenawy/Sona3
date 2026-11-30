@@ -1,9 +1,9 @@
 {
-  "version": "v6.2.15",
-  "release": "v6.2.15",
-  "build": "v6.2.15-b62016",
-  "cache_build_key": "sona3-v6.2.15-b62016",
-  "base": "v6.2.14 + source-only improvements; v6.2.0 audited lineage",
+  "version": "v6.2.16",
+  "release": "v6.2.16",
+  "build": "v6.2.16-b62017",
+  "cache_build_key": "sona3-v6.2.16-b62017",
+  "base": "v6.2.15 + public in-app announcement receiver",
   "date": "2026-11-30",
   "production": true,
   "scope": [
@@ -28,7 +28,8 @@
     "wcag-aa-contrast-fixes",
     "pwa-atomic-offline-shell",
     "mobile-touch-targets",
-    "unsupported-developer-tools-removed"
+    "unsupported-developer-tools-removed",
+    "public-appcore-announcement-banner"
   ],
   "database_changes": false,
   "replacement_delivery": true

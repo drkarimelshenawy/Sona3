@@ -41,7 +41,7 @@ try{
     Object.defineProperty(window,'localStorage',{value:storage,configurable:true});
     Object.defineProperty(window,'sessionStorage',{value:storage,configurable:true});
     localStorage.setItem('sona3_v067_supabase_session',JSON.stringify({access_token:'e2e-owner-token'}));
-    window.SONA3_CONFIG={supabaseUrl:'https://mock.supabase.local',supabaseAnonKey:'anon',appVersion:'v6.2.15',r2WorkerUrl:'https://mock.r2'};
+    window.SONA3_CONFIG={supabaseUrl:'https://mock.supabase.local',supabaseAnonKey:'anon',appVersion:'v6.2.16',r2WorkerUrl:'https://mock.r2'};
     document.documentElement.lang='ar';document.documentElement.dir='rtl';
     document.body.innerHTML='<div id="loginScreen"><button id="loginBtn"></button><button id="returnToMainBtn"></button><div id="loginError"></div></div><div id="mainApp" hidden inert><main class="tab-content active" id="systemAdminCenter" hidden inert></main></div><div id="socLoaderMask"><div id="socLoaderText"></div></div>';
     const owner={id:'owner-test'};
