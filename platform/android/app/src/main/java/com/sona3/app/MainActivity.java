@@ -155,12 +155,17 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private static boolean trustedHomeOrigin(Uri uri) {
+        return uri!=null&&"https".equals(uri.getScheme())&&"appassets.androidplatform.net".equals(uri.getHost())
+            &&uri.getUserInfo()==null&&(uri.getPort()==-1||uri.getPort()==443);
+    }
     private void attachBridge() {
         WebViewCompat.addWebMessageListener(web, "Sona3Native", Collections.singleton(ORIGIN),
             (view, message, source, mainFrame, reply) -> {
-                String current = view.getUrl();
-                if (!mainFrame || !ORIGIN.equals(source.toString())
-                    || !(ORIGIN.concat("/index.html").equals(current) || ORIGIN.concat("/").equals(current))) return;
+                // Match the trusted origin and document path, not the SPA fragment.
+                if (!mainFrame || !trustedHomeOrigin(source)) return;
+                Uri current=Uri.parse(view.getUrl()==null?"":view.getUrl());
+                if(!trustedHomeOrigin(current)||!("/index.html".equals(current.getPath())||"/".equals(current.getPath())))return;
                 int id = -1;
                 try {
                     String data = message.getData();
@@ -199,11 +204,13 @@ public final class MainActivity extends Activity {
                         case "metrics-ack":
                             PilotCrashCounter.ack(this,request.getInt("count"));
                             break;
-                        case "verify-update":
-                            VerifiedPilotApk.fetch(this,request.getString("url"),request.getString("sha256"),request.getInt("code"),
-                                request.optLong("size",0),request.optString("signerSha256",""),id,reply);
-                            return;
-                        case "cancel-update": VerifiedPilotApk.cancel(); break;
+                        case "start-update":
+                            reply.postMessage(new JSONObject().put("id",id).put("ok",true).put("value",VerifiedPilotApk.start(this,request)).toString());return;
+                        case "update-status":
+                            reply.postMessage(new JSONObject().put("id",id).put("ok",true).put("value",VerifiedPilotApk.status(this)).toString());return;
+                        case "install-update":
+                            reply.postMessage(new JSONObject().put("id",id).put("ok",true).put("value",VerifiedPilotApk.install(this)).toString());return;
+                        case "cancel-update": VerifiedPilotApk.cancel(this); break;
                         case "native-version":
                             reply.postMessage(new JSONObject().put("id",id).put("ok",true).put("value",BuildConfig.VERSION_CODE).toString());return;
                         case "push-permission":
@@ -223,8 +230,10 @@ public final class MainActivity extends Activity {
                         default: throw new IllegalArgumentException("Unknown operation");
                     }
                     reply.postMessage(new JSONObject().put("id", id).put("ok", true).toString());
+                } catch (VerifiedPilotApk.UpdateError error) {
+                    reply.postMessage("{\"id\":"+id+",\"ok\":false,\"code\":"+JSONObject.quote(error.code)+"}");
                 } catch (Exception error) {
-                    reply.postMessage("{\"id\":" + id + ",\"ok\":false}");
+                    reply.postMessage("{\"id\":" + id + ",\"ok\":false,\"code\":\"native_operation_failed\"}");
                 }
             });
     }
@@ -414,7 +423,13 @@ public final class MainActivity extends Activity {
         }
         super.onStop();
     }
-    @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); }
+    @Override protected void onResume() {
+        super.onResume();
+        if(web!=null){
+            web.onResume();
+            if(pageReady)web.evaluateJavascript("window.dispatchEvent(new Event('sona3-native-resume'))",null);
+        }
+    }
     @Override protected void onDestroy() {
         if (fileCallback != null) fileCallback.onReceiveValue(null);
         if (bootstrap != null) bootstrap.remove();

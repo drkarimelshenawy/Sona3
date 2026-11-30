@@ -15,19 +15,12 @@
   function invoke(op, fields = {}, wait=15000, onProgress) {
     return new Promise((resolve, reject) => {
       const id = ++nextRequest;
-      const update=op==='verify-update';
-      const fail=code=>{
-        const request=pending.get(id);if(!request)return;
-        pending.delete(id);global.clearTimeout(request.timeout);global.clearTimeout(request.idle);
-        const error=Error('تعذر إتمام العملية على Android');error.code=code;reject(error);
-        if(update)void invoke('cancel-update').catch(()=>{});
-      };
-      const timeout=global.setTimeout(()=>fail('native_timeout'),wait);
-      const request={resolve,reject,timeout,onProgress,idle:null,lastProgress:null};
-      request.arm=()=>{if(!update)return;global.clearTimeout(request.idle);request.idle=global.setTimeout(()=>fail('download_stalled'),45000);};
-      pending.set(id,request);request.arm();
-      try { bridge.postMessage(JSON.stringify({id, op, ...fields})); }
-      catch (error) { global.clearTimeout(timeout);global.clearTimeout(request.idle); pending.delete(id); reject(error); }
+      const timeout=global.setTimeout(()=>{
+        pending.delete(id);const error=Error('تعذر إتمام العملية على Android');error.code='native_timeout';reject(error);
+      },wait);
+      pending.set(id,{resolve,reject,timeout});
+      try{bridge.postMessage(JSON.stringify({id,op,...fields}));}
+      catch(error){global.clearTimeout(timeout);pending.delete(id);reject(error);}
     });
   }
 
@@ -37,21 +30,10 @@
       try { reply = JSON.parse(event.data); } catch (_) { return; }
       const request = pending.get(reply.id);
       if (!request) return;
-      if(reply.progress===true){
-        const stages=['connecting','retrying','downloading','hash','signature','ready','installing'];
-        if(Number.isSafeInteger(reply.downloaded)&&reply.downloaded>=0&&
-           (reply.total===null||Number.isSafeInteger(reply.total)&&reply.total>0&&reply.downloaded<=reply.total)){
-          const stage=stages.includes(reply.stage)?reply.stage:'downloading';
-          const marker=stage+':'+reply.downloaded;
-          if(request.lastProgress!==marker){request.lastProgress=marker;request.arm();}
-          try{request.onProgress?.({stage,downloaded:reply.downloaded,total:reply.total});}catch{}
-        }
-        return;
-      }
       pending.delete(reply.id);
-      global.clearTimeout(request.timeout);global.clearTimeout(request.idle);
+      global.clearTimeout(request.timeout);
       if (reply.ok) request.resolve(reply.value);
-      else {const e=Error('تعذر إتمام العملية على Android');e.code=/^[a-z_-]{1,60}$/.test(reply.code??'')?reply.code:'native-operation-failed';request.reject(e);}
+      else {const e=Error('تعذر إتمام العملية على Android');e.code=/^[a-z0-9_-]{1,60}$/.test(reply.code??'')?reply.code:'native-operation-failed';request.reject(e);}
     };
   }
 
@@ -150,7 +132,9 @@
     statePilotMetrics: android ? enabled => invoke("metrics-consent",{enabled}) : null,
     peekPilotCrashes: android ? () => invoke("metrics-peek") : null,
     ackPilotCrashes: android ? count => invoke("metrics-ack",{count}) : null,
-    verifyUpdate: android ? (release,onProgress) => invoke("verify-update",release,660000,onProgress) : null,
+    startUpdate: android ? release => invoke("start-update",release) : null,
+    updateStatus: android ? () => invoke("update-status") : null,
+    installUpdate: android ? () => invoke("install-update") : null,
     cancelUpdate: android ? () => invoke("cancel-update") : null,
     networkOnline: () => android ? online : navigator.onLine,
     setNetworkOnline(value) {

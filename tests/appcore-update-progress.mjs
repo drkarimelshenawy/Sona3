@@ -2,78 +2,52 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
-// Actual bridge event receiver: progress must not resolve the pending promise.
-let sent=[];
+let sent=[],timers=new Map(),sequence=0,cache=new Map();
+const storage={getItem:k=>cache.get(k)??null,setItem:(k,v)=>cache.set(k,v),removeItem:k=>cache.delete(k)};
+const clock={setTimeout(fn,ms){const id=++sequence;timers.set(id,{fn,ms});return id},clearTimeout(id){timers.delete(id)}};
 const bridge={postMessage(raw){sent.push(JSON.parse(raw));}};
-const cache=new Map(),storage={getItem:k=>cache.get(k)??null,setItem:(k,v)=>cache.set(k,v),removeItem:k=>cache.delete(k)};
-const window={Sona3Native:bridge,__sona3NativeStart:{session:null,pairing:null,online:true},localStorage:storage,setTimeout,clearTimeout};
-const document={addEventListener(){}};
-vm.runInNewContext(read('shared/platform.js'),{window,document});
-let events=[],completed=false;
-const pending=window.Sona3Platform.verifyUpdate({code:62010},v=>events.push(JSON.parse(JSON.stringify(v)))).then(()=>{completed=true;});
-const id=sent.at(-1).id;
-const deliver=value=>bridge.onmessage({data:JSON.stringify({id,...value})});
-deliver({progress:true,stage:'connecting',downloaded:0,total:400});
-deliver({progress:true,stage:'downloading',downloaded:160,total:400});
-deliver({progress:true,stage:'downloading',downloaded:500,total:400}); // malformed
-deliver({progress:true,stage:'hash',downloaded:400,total:400});
-await Promise.resolve();assert.equal(completed,false);assert.equal(events.length,3);assert.equal(events[1].downloaded,160);assert.equal(events[2].stage,'hash');
-deliver({ok:true,value:'installer_opened'});await pending;assert.equal(completed,true);
-const failure=window.Sona3Platform.verifyUpdate({code:62010},()=>{});const failedId=sent.at(-1).id;
-bridge.onmessage({data:JSON.stringify({id:failedId,ok:false,code:'network_timeout'})});await assert.rejects(failure,e=>e.code==='network_timeout');
-const cancel=window.Sona3Platform.cancelUpdate();bridge.onmessage({data:JSON.stringify({id:sent.at(-1).id,ok:true})});await cancel;
-assert.equal(sent.at(-1).op,'cancel-update');
-console.log('PASS real bridge progress, malformed events, final response, errors and cancel');
+const window={Sona3Native:bridge,__sona3NativeStart:{session:null,pairing:null,online:true},localStorage:storage,...clock};
+vm.runInNewContext(read('shared/platform.js'),{window,document:{addEventListener(){}}});
+function deliver(value){bridge.onmessage({data:JSON.stringify({id:sent.at(-1).id,...value})});}
+const start=window.Sona3Platform.startUpdate({code:62015});assert.equal(sent.at(-1).op,'start-update');deliver({ok:true,value:{stage:'queued'}});assert.equal((await start).stage,'queued');
+const state=window.Sona3Platform.updateStatus();assert.equal(sent.at(-1).op,'update-status');deliver({ok:true,value:{stage:'downloading',downloaded:123,total:400}});assert.equal((await state).downloaded,123);
+const lost=window.Sona3Platform.updateStatus();const rejected=assert.rejects(lost,e=>e.code==='native_timeout');const timeout=[...timers.values()].at(-1);timeout.fn();await rejected;assert.equal(sent.at(-1).op,'update-status'); // bridge timeout must not cancel OS job
+const install=window.Sona3Platform.installUpdate();assert.equal(sent.at(-1).op,'install-update');deliver({ok:false,code:'install_permission_required'});await assert.rejects(install,e=>e.code==='install_permission_required');
+const cancel=window.Sona3Platform.cancelUpdate();assert.equal(sent.at(-1).op,'cancel-update');deliver({ok:true});await cancel;
+console.log('PASS request IDs, status polling, explicit install and non-cancelling bridge timeout');
 
-// Exercise the actual update UI with minimal DOM and a mocked native bridge.
-class Node{
- constructor(tag){this.tag=tag;this.children=[];this.hidden=false;this.disabled=false;this.textContent='';}
- append(...items){this.children.push(...items);} prepend(...items){this.children.unshift(...items);}
- setAttribute(){} removeAttribute(key){delete this[key];} remove(){this.removed=true;}
+class Node {
+ constructor(tag){this.tag=tag;this.children=[];this.hidden=false;this.disabled=false;this.textContent='';this.isConnected=true;}
+ append(...v){this.children.push(...v)} prepend(...v){this.children.unshift(...v)}
+ setAttribute(){} removeAttribute(k){delete this[k]} remove(){this.isConnected=false}
 }
-let nativeResolve,nativeProgress,now=0;
-const body=new Node('body');
-const uiWindow={Sona3Platform:{id:'android',verifyUpdate:(release,cb)=>{nativeProgress=cb;return new Promise(resolve=>nativeResolve=resolve)},cancelUpdate:async()=>{}},localStorage:storage,fetch:async()=>{},performance:{now:()=>now}};
-const source=read('shared/appcore.js').replace('  global.Sona3AppCore = Object.freeze({','  global.testNotice=updateNotice;\n  global.Sona3AppCore = Object.freeze({');
-vm.runInNewContext(source,{window:uiWindow,AbortController,setTimeout,clearTimeout});
-uiWindow.document={body,documentElement:{lang:'ar'},getElementById:()=>null,createElement:tag=>new Node(tag)};
-uiWindow.testNotice({state:'optional',release:{versionCode:62011,versionName:'6.2.10',size:4194304}});
-const notice=body.children[0],meter=notice.children.find(n=>n.tag==='progress'),figures=notice.children.find(n=>n.className==='sona3-update-figures'),status=notice.children.find(n=>n.className==='sona3-update-status'),buttons=notice.children.filter(n=>n.tag==='button');
-const operation=buttons[0].onclick();assert.equal(meter.hidden,false);assert.equal(meter.value,0);assert.match(figures.textContent,/0%/);assert.equal(buttons[1].disabled,true);
-now=1000;nativeProgress({stage:'downloading',downloaded:1048576,total:4194304});assert.equal(meter.value,25);assert.match(figures.textContent,/1.00 \/ 4.00 MB/);
-nativeProgress({stage:'retrying',downloaded:1048576,total:4194304});assert.match(status.textContent,/استئناف/);
-nativeProgress({stage:'hash',downloaded:4194304,total:4194304});assert.equal(meter.value,100);assert.match(status.textContent,/SHA-256/);
-nativeProgress({stage:'signature',downloaded:4194304,total:4194304});assert.match(status.textContent,/التوقيع/);
-nativeProgress({stage:'ready',downloaded:4194304,total:4194304});
-nativeResolve('installer_opened');await operation;assert.match(status.textContent,/فتح المثبّت/);assert.equal(meter.hidden,false);assert.equal(buttons[1].disabled,false);
-assert.equal(JSON.parse(storage.getItem('sona3:android-update-receipt')).versionCode,62011);
-console.log('PASS actual UI initial 0%, byte-based 25%, retry, hash, signature, installer and receipt');
-const native=read('platform/android/app/src/main/java/com/sona3/app/VerifiedPilotApk.java');
-assert.match(native,/private static void progress\(Activity activity[\s\S]*?activity\.runOnUiThread\(/);
-assert.match(native,/setRequestProperty\("Range"/);assert.match(native,/Content-Range/);assert.match(native,/if\(!hash\(file\)\.equals\(expected\)\)/);
-console.log('PASS native source guard: main-thread events, bounded range and whole-file digest');
-
- // Deterministic watchdog: no native events or repeated identical events must fail,
- // real byte/phase changes extend the deadline, and late replies must be ignored.
- let time=0,seq=0,scheduled=new Map(),messages=[];
- const tick=ms=>{const end=time+ms;while(true){const next=[...scheduled].filter(([,v])=>v.at<=end).sort((a,b)=>a[1].at-b[1].at)[0];if(!next)break;scheduled.delete(next[0]);time=next[1].at;next[1].fn();}time=end;};
- const fakeBridge={postMessage(raw){messages.push(JSON.parse(raw));}};
- const fakeWindow={Sona3Native:fakeBridge,__sona3NativeStart:{session:null,pairing:null,online:true},localStorage:storage,
- setTimeout(fn,ms){const id=++seq;scheduled.set(id,{fn,at:time+ms});return id;},clearTimeout(id){scheduled.delete(id);}};
- vm.runInNewContext(read('shared/platform.js'),{window:fakeWindow,document});
- const stall=fakeWindow.Sona3Platform.verifyUpdate({code:62013},()=>{});
- const failed=assert.rejects(stall,e=>e.code==='download_stalled');
- const stallId=messages.at(-1).id;
- const event=(id,value)=>fakeBridge.onmessage({data:JSON.stringify({id,...value})});
- event(stallId,{progress:true,stage:'connecting',downloaded:0,total:400});
- tick(44000);event(stallId,{progress:true,stage:'connecting',downloaded:0,total:400});
- tick(1000);await failed;assert.equal(messages.at(-1).op,'cancel-update');
- event(messages.at(-1).id,{ok:true});event(stallId,{ok:true,value:'installer_opened'});
- const live=fakeWindow.Sona3Platform.verifyUpdate({code:62013},()=>{});
- const liveId=messages.at(-1).id;
- tick(44000);event(liveId,{progress:true,stage:'downloading',downloaded:160,total:400});
- tick(44000);event(liveId,{progress:true,stage:'downloading',downloaded:400,total:400});
- event(liveId,{ok:true,value:'installer_opened'});await live;
- assert.equal(scheduled.size,0);
- assert.match(native,/network_dns/);assert.match(native,/network_tls/);
- console.log('PASS idle watchdog: duplicate zero, cancellation, late replies and genuine progress');
+const release={versionCode:62015,versionName:'6.2.14',size:4194304,url:'https://github.com/drkarimelshenawy/Sona3/releases/download/v6.2.14/test.apk',sha256:'a'.repeat(64),signerSha256:'b'.repeat(64)};
+let osState={...release,stage:'idle',downloaded:0,total:release.size},installCount=0,cancelCount=0,starts=0,permission=false;
+function page(){
+ const body=new Node('body'),document={body,documentElement:{lang:'ar'},getElementById:id=>body.children.find(n=>n.id===id&&n.isConnected)||null,createElement:t=>new Node(t)};
+ const w={Sona3Platform:{id:'android',startUpdate:async()=>{starts++;osState={...osState,stage:'queued'};return osState},updateStatus:async()=>osState,installUpdate:async()=>{installCount++;if(!permission)throw Object.assign(Error(),{code:'install_permission_required'});return 'installer_opened'},cancelUpdate:async()=>{cancelCount++;osState={stage:'idle'}}},localStorage:storage,fetch:async()=>{},...clock};
+ const source=read('shared/appcore.js').replace('  global.Sona3AppCore = Object.freeze({','  global.testNotice=updateNotice;global.testRestore=restoreNativeUpdate;\n  global.Sona3AppCore = Object.freeze({');
+ vm.runInNewContext(source,{window:w,AbortController,setTimeout,clearTimeout});w.document=document;return {w,body};
+}
+let a=page();a.w.testNotice({state:'optional',release});let card=a.body.children[0],buttons=card.children.filter(n=>n.tag==='button');
+await buttons[0].onclick();assert.equal(starts,1);assert.equal(installCount,0);assert.equal(buttons[1].disabled,true);
+osState={...release,stage:'downloading',downloaded:1048576,total:4194304};
+await a.w.testRestore();assert.equal(card.children.find(n=>n.tag==='progress').value,25);
+// New WebView, no retained JS promise or DOM: restore independently from native state.
+let b=page();assert.equal(await b.w.testRestore(),true);card=b.body.children[0];buttons=card.children.filter(n=>n.tag==='button');
+assert.equal(card.children.find(n=>n.tag==='progress').value,25);assert.equal(starts,1);assert.equal(cancelCount,0);
+osState={...release,stage:'ready',downloaded:4194304,total:4194304};
+await b.w.testRestore();assert.equal(installCount,0);assert.match(buttons[0].textContent,/تثبيت/);
+await buttons[0].onclick();assert.equal(installCount,1);assert.equal(osState.stage,'ready');
+permission=true;await buttons[0].onclick();assert.equal(installCount,2);assert.equal(JSON.parse(storage.getItem('sona3:android-update-receipt')).versionCode,62015);
+console.log('PASS real UI mock: OS progress, recreation, verified-ready, permission retry, explicit installer');
+const native=read('platform/android/app/src/main/java/com/sona3/app/VerifiedPilotApk.java'),activity=read('platform/android/app/src/main/java/com/sona3/app/MainActivity.java'),ui=read('shared/appcore.js');
+assert.match(native,/DownloadManager\.Request/);assert.match(native,/\.enqueue\(download\)/);assert.match(native,/\.setFilterById\(id\)/);
+assert.match(native,/\.putLong\("id",id\)/);assert.match(native,/\.openDownloadedFile\(id\)/);
+assert.match(native,/if\(!digest\.equals\(hex\.toString\(\)\)\)/);assert.match(native,/if\(!authentic\(c,file,code,signer\)\)/);
+assert.match(native,/if\(!"ready"\.equals\(state\.optString\("stage"\)\)\)/);
+assert.match(native,/now-last>120000L/);
+assert.match(activity,/trustedHomeOrigin\(current\)/);assert.match(activity,/sona3-native-resume/);
+assert.doesNotMatch(ui,/operationalConsentPanel\(true\)|خصوصية خدمات AppCore/);
+assert.match(ui,/privacy\.textContent='الإشعارات والخصوصية'/);
+console.log('PASS native lifecycle, integrity, origin and privacy source guards (not a physical device test)');
