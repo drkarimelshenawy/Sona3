@@ -56,7 +56,7 @@
     const doc=global.document;
     if (!doc?.body) return;
     let advisory=doc.getElementById('sona3-appcore-advisory');
-    if (config.maintenance || config.flags?.service_notice === true) {
+    if (config.maintenance) {
       if (!advisory) {
         advisory=doc.createElement('aside');
         advisory.id='sona3-appcore-advisory';
@@ -64,8 +64,7 @@
         advisory.style.cssText='padding:.5rem 1rem;text-align:center;background:#fff4cf;color:#352600';
         doc.body.prepend(advisory);
       }
-      advisory.textContent=config.maintenance?'تجري صيانة لبعض الخدمات. يمكنك متابعة استخدام الوظائف المتاحة.':
-        'قد تتأخر بعض الخدمات مؤقتًا.';
+      advisory.textContent='تجري صيانة لبعض الخدمات. يمكنك متابعة استخدام الوظائف المتاحة.';
     } else advisory?.remove();
     clearTimeout(expiryTimer);
     if (config.expiresAt) expiryTimer=setTimeout(()=>applyConfig(defaults()),Math.max(0,config.expiresAt-Date.now()));
@@ -74,7 +73,7 @@
     }}));
   }
   function refresh() {
-    if(refreshPending || Date.now()-lastRefresh<15*60*1000)return refreshPending;
+    if(refreshPending || Date.now()-lastRefresh<60*1000)return refreshPending;
     lastRefresh=Date.now();
     refreshPending=readConfig().then(applyConfig).finally(()=>{refreshPending=null;});
     return refreshPending;
@@ -252,16 +251,16 @@
   }
   // Public announcements contain administrator-authored text only, never case or user data.
   let bulletinPending=false,bulletinLast=0,bulletinSeen=0;
-  async function refreshPublicBulletin(){
+  async function refreshPublicBulletin({read=readPilotDocument,config=readConfig,now=Date.now()}={}){
     const doc=global.document;
-    if(!doc?.body||doc.hidden||bulletinPending||Date.now()-bulletinLast<60000)return;
-    bulletinPending=true;bulletinLast=Date.now();
+    if(!doc?.body||doc.hidden||bulletinPending||now-bulletinLast<60000)return;
+    bulletinPending=true;bulletinLast=now;
     const id='sona3-appcore-bulletin';
     try{
-      const cfg=await readConfig();
+      const cfg=await config();
       if(cfg.maintenance||cfg.flags?.disable_bulletins===true){doc.getElementById(id)?.remove();return}
-      const f=await readPilotDocument('publicBulletins');
-      if(!f)return;
+      const f=await read('publicBulletins');
+      if(!f){doc.getElementById(id)?.remove();return;}
       const title=f.title?.stringValue,body=f.body?.stringValue,revision=Number(f.revision?.integerValue);
       if(f.appId?.stringValue!=='sona3'||!Number.isSafeInteger(revision)||revision<1||revision<bulletinSeen)return;
       if(f.active?.booleanValue!==true){doc.getElementById(id)?.remove();bulletinSeen=revision;return}
@@ -338,9 +337,9 @@
     }catch{}
   }
   function askNotificationsOnce(){
-    // No prompt for registration itself; this action concerns only OS notifications.
+    // Browser permission must originate from an explicit gesture.
     if(platform==='web'&&global.Notification?.permission==='default'){
-      global.Notification.requestPermission().then(p=>{if(p==='granted')void automaticNotifications(true);}).catch(()=>{});
+      global.Notification.requestPermission().then(async p=>{if(p==='granted')await automaticNotifications(true);else global.showToast?.('يمكنك السماح بالإشعارات من إعدادات المتصفح.');}).catch(()=>{});
     }else if(platform==='android')void Promise.resolve(global.Sona3Platform.enablePush?.(true)).then(()=>automaticNotifications(true)).catch(()=>{});
     else void automaticNotifications(true);
   }
@@ -352,13 +351,13 @@
     const summary=global.document.createElement('p');summary.textContent='اختياراتك هنا اختيارية ويمكن تغييرها في أي وقت. لا تُشارك أسماء المستخدمين أو بيانات الحالات مع خدمة التحديث والإشعارات.';
     function checkbox(label,value){const row=global.document.createElement('label'),input=global.document.createElement('input');input.type='checkbox';input.checked=value;row.append(input,' '+label);row.style.display='block';row.style.margin='.6rem 0';panel.append(row);return input;}
     panel.append(title,summary);
-    const registration=checkbox('المساعدة في إدارة إصدارات التطبيق بمعرّف عشوائي',s.registration),broadcast=checkbox('استقبال أخبار التطبيق والتنبيهات العامة',s.broadcast),metrics=checkbox('المساعدة في تحسين التطبيق بإحصاءات استخدام غير شخصية',s.metricsConsent);
-    function update(){broadcast.disabled=metrics.disabled=!registration.checked;if(!registration.checked)broadcast.checked=metrics.checked=false;}
+    const registration=checkbox('المساعدة في إدارة إصدارات التطبيق بمعرّف عشوائي',s.registration),broadcast=checkbox('استقبال أخبار التطبيق والتنبيهات العامة',s.broadcast);
+    function update(){broadcast.disabled=!registration.checked;if(!registration.checked)broadcast.checked=false;}
     registration.onchange=update;update();
     const save=global.document.createElement('button');save.type='button';save.textContent='حفظ الاختيارات';
     const status=global.document.createElement('p');status.setAttribute('role','status');
     save.onclick=async()=>{
-      save.disabled=true;const value={registration:registration.checked,broadcast:broadcast.checked,metricsConsent:metrics.checked};
+      save.disabled=true;const value={registration:registration.checked,broadcast:broadcast.checked,metricsConsent:false};
       // Browser permission requires the actual user gesture. Ask only if explicitly opting into broadcasts.
       if(value.broadcast&&platform==='web'&&global.Notification?.permission==='default')try{await global.Notification.requestPermission();}catch{}
       try{
@@ -390,6 +389,8 @@
     global.document.addEventListener('sona3:session-ready',()=>dirtyScopes.delete('loginScreen'));
   }
   async function checkUniversalUpdate({fetchImpl=global.fetch.bind(global),now=Date.now(),ignoreDirty=false}={}){
+    // Web distribution is intentionally outside Sona3's selected scope.
+    if(platform==='web')return {state:'unavailable',localAccess:true,legacyFallback:true};
     const {resolveReleasePolicy}=await releaseSdk();
     const outcome=await resolveReleasePolicy(projectId,platform,identity.buildNumber,{
       fetchImpl,now,language:localLanguage(),
@@ -404,7 +405,13 @@
         release:{versionCode:legacy.code,versionName:legacy.version,url:legacy.url,sha256:legacy.sha256,
           title:'إصدار جديد متاح',notes:'',size:null}}:{state:'unavailable',localAccess:true,legacyFallback:true};
     }
-    return outcome;
+    return outcome.state==='required-online-services'?{...outcome,state:'optional'}:outcome;
+  }
+  async function authorizeAndroidUpdate(release,check=checkUniversalUpdate){
+    const current=await check();
+    if(current.distributionStopped===true)return {allowed:false,stopped:true};
+    const valid=['optional','required-online-services'].includes(current.state)&&current.release?.versionCode===release.versionCode&&current.release.sha256===release.sha256&&current.release.url===release.url;
+    return {allowed:!!valid,stopped:false};
   }
   async function waitingBuild(worker){
     return new Promise(resolve=>{
@@ -495,7 +502,7 @@
     const cancel=global.document.createElement('button');cancel.type='button';cancel.textContent=t('إلغاء التنزيل','Cancel download');cancel.hidden=true;
     const hint=global.document.createElement('small');hint.className='sona3-update-hint';
     hint.textContent=web?'':t('يمكنك مغادرة التطبيق أثناء التنزيل والعودة إليه. سيطلب Android موافقتك قبل التثبيت.','You can leave and return during download. Android will ask before installing.');
-    let timer=null,disposed=false,busy=false,reading=false,stage='idle',attempted=Boolean(initial),lastBytes=0,lastTime=0,rate=0,zeroSince=0;
+    let lastPolicyProbe=0,timer=null,disposed=false,busy=false,reading=false,stage='idle',attempted=Boolean(initial),lastBytes=0,lastTime=0,rate=0,zeroSince=0;
     const clock=()=>Date.now();
     const dispose=()=>{disposed=true;global.clearTimeout(timer);if(nativeCard?.notice===notice)nativeCard=null;};
     const close=()=>{dispose();notice.remove();};
@@ -515,7 +522,9 @@
         download_missing:t('لم يعد التنزيل موجودًا لدى Android.','Android download no longer exists.'),
         download_stalled:t('لم يستقبل Android أي بيانات خلال مهلة التنزيل. يمكنك إعادة المحاولة.','Android received no bytes before the download deadline. Retry.'),
         update_busy:t('يوجد تحديث آخر قيد التنزيل.','Another update is in progress.'),
-        not_ready:t('لم يكتمل التحقق من الملف بعد.','File is not verified yet.')
+        not_ready:t('لم يكتمل التحقق من الملف بعد.','File is not verified yet.'),
+        distribution_stopped:t('أوقفت الإدارة توزيع هذا التحديث.','Update distribution has been stopped.'),
+        policy_unconfirmed:t('تعذر تأكيد إتاحة هذا التحديث حاليًا؛ تحقق من الاتصال أو أعد فحص التحديثات.','Update availability could not be confirmed. Check your connection or check for updates again.')
       };
       return errors[code]||(/^download_error_\d+$/.test(code||'')?t('تعذر تنزيل الملف؛ رمز Android: ','Download failed; Android code: ')+code.split('_').pop():t('تعذر إتمام العملية. حاول مرة أخرى.','Operation failed. Retry.'));
     }
@@ -559,6 +568,15 @@
       try{
         const value=await global.Sona3Platform.updateStatus();
         if(!disposed&&!busy)render(value);
+        if(!disposed&&!busy&&activeStages.includes(stage)&&Date.now()-lastPolicyProbe>=30000){
+          lastPolicyProbe=Date.now();
+          const policy=await authorizeAndroidUpdate(release).catch(()=>null);
+          if(policy?.stopped&&!disposed&&!busy){
+            await global.Sona3Platform.cancelUpdate();
+            render({stage:'failed',downloaded:0,total:release.size,reason:'distribution_stopped'});
+            return false;
+          }
+        }
         return value?.stage!=="idle";
       }catch(error){
         if(!disposed&&!busy){progress.textContent=errorText(error?.code);if(!attempted){action.disabled=false;later.disabled=false;}}
@@ -572,6 +590,15 @@
       if(busy||updateBusy)return;
       busy=true;action.disabled=later.disabled=true;cancel.disabled=true;
       try{
+        if(!web){
+          const policy=await authorizeAndroidUpdate(release);
+          if(!policy.allowed){
+            if(policy.stopped){await global.Sona3Platform.cancelUpdate();render({stage:'failed',downloaded:0,total:release.size,reason:'distribution_stopped'});}
+            else progress.textContent=errorText('policy_unconfirmed');
+            return;
+          }
+          lastPolicyProbe=Date.now();
+        }
         if(web){
           updateBusy=true;const result=await activateWeb(outcome);
           if(result.state!=='activation-requested')throw Error(result.state);
@@ -651,6 +678,8 @@
         if(['optional','required-online-services','activate-web'].includes(result.state)&&result.release){
           outcome=result;status.textContent=t('إصدار جديد متاح: ','New version available: ')+result.release.versionName+(result.release.size?' · '+(result.release.size/1048576).toFixed(2)+' MB':'');
           proceed.textContent=t('عرض التحديث','View update');proceed.hidden=false;
+        }else if(result.distributionStopped===true){
+          status.textContent=t('أوقفت الإدارة توزيع التحديث الحالي.','Update distribution is stopped.');
         }else if(result.state==='unavailable'&&(result.release||result.legacyFallback)||result.state==='no-v2-record'){
           status.textContent=t('أنت تستخدم أحدث إصدار متاح حاليًا. لا توجد تحديثات.','You are using the latest available version. No updates found.');
         }else if(result.state==='deferred-unsaved-work'){
@@ -691,13 +720,8 @@
   }
   // Fresh policy only: no cached required update may block offline/local work.
   async function allowOnlineService(){
-    if(!global.Sona3Platform.networkOnline?.())return true;
-    try{
-      const outcome=await checkUniversalUpdate({ignoreDirty:true});
-      if(outcome.state!=='required-online-services')return true;
-      if(outcome.release)updateNotice(outcome);
-      return false;
-    }catch{return true;}
+    // Selected scope: no forced updates or restriction of ordinary services.
+    return true;
   }
   if(global.document)global.document.addEventListener('DOMContentLoaded',()=>{
     if(platform==='android')void confirmInstalledUpdate();
@@ -714,6 +738,10 @@
     })();
     const developer=global.document.getElementById('sideDeveloperModeItem');
     if(developer){
+      if(platform==='web'&&global.Notification?.permission==='default'){
+        const allow=global.document.createElement('button');allow.type='button';allow.className='side-item';allow.textContent='تفعيل إشعارات المتصفح';
+        allow.onclick=()=>{global.closeSidebar?.();askNotificationsOnce();};developer.after(allow);
+      }
       const launch=global.document.createElement('button');
       launch.type='button';launch.className='side-item';launch.textContent='التحقق من وجود تحديثات';
       launch.onclick=()=>{global.closeSidebar?.();void manualUpdateCheck();};
@@ -724,6 +752,10 @@
       const privacy=global.document.createElement('button');privacy.type='button';privacy.className='btn';privacy.textContent='تفضيلات الإشعارات والخصوصية';
       privacy.onclick=()=>void operationalConsentPanel().catch(()=>{});
       notificationSettings.append(privacy);
+      if(platform==='web'&&global.Notification){
+        const allow=global.document.createElement('button');allow.type='button';allow.className='btn';allow.textContent='تفعيل إشعارات المتصفح';allow.onclick=askNotificationsOnce;
+        notificationSettings.append(allow);
+      }
     }
     void offerUpdate();
     void automaticNotifications(false);

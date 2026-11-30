@@ -27,7 +27,7 @@ export async function resolveReleasePolicy(projectId,platform,currentVersion,{ca
     const outcome=evaluateUpdate({policy,platform,currentVersion,newVersion:versionCode,capabilities,unsavedChanges,now});
     const presentation=normalizePresentation(Object.fromEntries(['titleAr','titleEn','messageAr','messageEn','notesEn'].map(k=>[k,string(k)||''])));
     const localized=localizedPresentation({...presentation,notes:string('notes')||''},language);
-    return {...outcome,legacyFallback:false,release:{versionCode,versionName,notes:localized.notes,title:localized.title,message:localized.message,presentation,url:string('url'),
+    return {...outcome,distributionStopped:policy.stopped===true,legacyFallback:false,release:{versionCode,versionName,notes:localized.notes,title:localized.title,message:localized.message,presentation,url:string('url'),
       sha256:string('sha256'),signerSha256:string('signerSha256'),size:int('size')}};
   }catch{
     return {state:'unavailable',localAccess:true,legacyFallback:false};

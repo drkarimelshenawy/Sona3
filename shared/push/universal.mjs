@@ -46,8 +46,8 @@ async function setup(){
  if(!reporter)reporter=createInstallationReporter({db,doc,setDoc,deleteDoc,serverTimestamp,getInstallationUid:getUid,hasConsent:async()=> (await state.read()).registration});
 }
 async function sync(identity,{pairedPush,disablePaired,interactive=false,force=false}={}){
- if(pending)return pending;
- if(!force&&Date.now()-lastTry<60000)return;
+ if(pending){if(!interactive)return pending;await pending.catch(()=>{});return sync(identity,{pairedPush,disablePaired,interactive,force:true});}
+ if(!force&&!interactive&&Date.now()-lastTry<60000)return;
  lastTry=Date.now();
  pending=(async()=>{
   let s=await state.read(),platform=identity.platform,native=globalThis.Sona3Platform;
@@ -91,9 +91,7 @@ async function sync(identity,{pairedPush,disablePaired,interactive=false,force=f
   if(platform==='android'){
    try{await native.broadcastTopics?.(s.broadcast&&pushEnabled);broadcastConsent=s.broadcast&&pushEnabled;}catch{broadcastConsent=false;}
   }else broadcastConsent=s.broadcast&&pushEnabled&&legacyReady;
-  const nativeMetrics=platform==='android'&&s.metricsConsent?await Promise.resolve(native.operationalMetrics?.()).catch(()=>null):null;
-  let metrics=s.metricsConsent&&(s.observed||nativeMetrics?.observed)?Object.fromEntries(counters.map(k=>[k,Math.min(1000000,(s.counters?.[k]||0)+(nativeMetrics?.counters?.[k]||0))])):null;
-  if(metrics&&metrics.notificationsOpened>metrics.notificationsReceived)metrics.notificationsOpened=metrics.notificationsReceived;
+  const metrics=null; // Sona3 selected scope excludes analytics; keep the shared registry contract.
   const report=installationReport({projectId:'sona3',platform,versionCode:identity.buildNumber,features:capabilities.filter(k=>platform==='web'||k!=='safe-web-activation-v2'),pushEnabled,broadcastConsent,metrics});
   // Honor server cooldown across restarts too, without retrying rejected writes.
   const prior=await getDoc(doc(db,'universalInstallations','sona3_'+platform,'items',await getUid()));

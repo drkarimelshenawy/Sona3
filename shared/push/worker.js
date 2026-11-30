@@ -1,7 +1,7 @@
 /* Dedicated classic Firebase Messaging worker. Generated dependencies are same-origin. */
 'use strict';
 importScripts('./operational-state.js','./broadcast-display.js');
-const SONA3_WEB_BUILD=62011;
+const SONA3_WEB_BUILD=62017;
 self.addEventListener('notificationclick',event=>{
  const id=event.notification.data?.sona3V2;
  if(!id&&!['sona3-pilot-test','sona3-notice'].includes(event.notification.tag))return;
