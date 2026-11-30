@@ -15,6 +15,8 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.IOException;
 import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
+import javax.net.ssl.SSLException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -61,6 +63,7 @@ final class VerifiedPilotApk {
             return;
         }
         cancelled.set(false);
+        progress(activity,id,response,"connecting",0,expectedSize);
         new Thread(()->{
             File file=null;
             try {
@@ -97,10 +100,12 @@ final class VerifiedPilotApk {
                 });
             }catch(Exception failure){
                 if(file!=null)file.delete();
-                downloading.set(false);
                 String reason=cancelled.get()?"cancelled":failure instanceof UpdateError?((UpdateError)failure).code:
                     failure instanceof SocketTimeoutException?"network_timeout":
+                    failure instanceof UnknownHostException?"network_dns":
+                    failure instanceof SSLException?"network_tls":
                     failure instanceof IOException?"network_error":"verification_failed";
+                downloading.set(false);
                 activity.runOnUiThread(()->reply(id,response,false,reason));
             }
         },"sona3-update").start();
@@ -136,6 +141,7 @@ final class VerifiedPilotApk {
                 downloadAttempt(activity,file,address,expectedSize,validator,id,response,end);
                 return;
             }catch(UpdateError fatal){throw fatal;}
+            catch(SSLException unsafe){throw unsafe;}
             catch(IOException network){
                 ensureActive();
                 if(attempt==2)throw network;
@@ -153,7 +159,9 @@ final class VerifiedPilotApk {
             activeConnection.set(connection);
             try{
                 deadline(end);
-                connection.setConnectTimeout(12000);connection.setReadTimeout(15000);
+                connection.setConnectTimeout(10000);connection.setReadTimeout(12000);
+                connection.setRequestProperty("User-Agent","Sona3-Android/"+BuildConfig.VERSION_NAME);
+                connection.setRequestProperty("Accept","application/octet-stream");
                 connection.setInstanceFollowRedirects(false);
                 connection.setRequestProperty("Accept-Encoding","identity");
                 if(offset>0){
@@ -174,6 +182,8 @@ final class VerifiedPilotApk {
                     try(FileOutputStream reset=new FileOutputStream(file,false)){}
                     validator[0]=null;throw new IOException("Restart range");
                 }
+                if(status==401||status==403)throw new UpdateError("source_forbidden");
+                if(status==404||status==410)throw new UpdateError("source_not_found");
                 if(status!=200&&status!=206)throw new UpdateError("source_unavailable");
                 long announced=connection.getContentLengthLong();
                 long totalExpected=expectedSize>0?expectedSize:announced;
