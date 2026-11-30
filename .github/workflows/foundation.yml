@@ -110,10 +110,57 @@ jobs:
           "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/sona3-badging.txt"
           python ../../scripts/verify-signed-apk.py "$RUNNER_TEMP/sona3-cert.txt" "$RUNNER_TEMP/sona3-badging.txt"
           mkdir -p ../../delivery
-          cp "$APK" ../../delivery/Sona3-6.2.13-vc62014-signed.apk
+          cp "$APK" ../../delivery/Sona3-6.2.14-vc62015-signed.apk
           (cd ../../delivery && sha256sum *.apk > SHA256SUMS.txt)
           cp "$RUNNER_TEMP/sona3-cert.txt" ../../delivery/certificate.txt
-          echo "Verified package com.sona3.app, versionCode 62014, permanent signer, non-debuggable" >> "$GITHUB_STEP_SUMMARY"
+          echo "Verified package com.sona3.app, versionCode 62015, permanent signer, non-debuggable" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with: {name: sona3-signed-apk, path: delivery/, retention-days: 7}
 
+  publish-qa-6214:
+    needs: [android]
+    if: github.repository == 'drkarimelshenawy/Sona3' && github.ref == 'refs/heads/feat/sona3-appcore-simple-v2-20261130' && github.event_name == 'push' && contains(github.event.head_commit.message, '[sona3-publish-6214-qa]')
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: sona3-signed-apk
+          path: audited
+      - name: Verify exact signed APK and publish normal QA release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: drkarimelshenawy/Sona3
+          EXPECTED_SIGNER: ${{ vars.SONA3_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          apk=audited/Sona3-6.2.14-vc62015-signed.apk
+          tag=v6.2.14-vc62015
+          (cd audited && sha256sum -c SHA256SUMS.txt)
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?}}"
+          signer="$(find "$sdk/build-tools" -type f -name apksigner | sort -V | tail -1)"
+          "$signer" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/cert.txt"
+          "$(dirname "$signer")/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          python scripts/verify-signed-apk.py "$RUNNER_TEMP/cert.txt" "$RUNNER_TEMP/badging.txt"
+          grep -Eq '^Verified using v2 scheme .*: true$' "$RUNNER_TEMP/cert.txt"
+          if gh release view "$tag" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo 'Existing release: refusing overwrite'; exit 1
+          fi
+          gh release create "$tag" "$apk" audited/SHA256SUMS.txt audited/certificate.txt --repo "$GH_REPO" --target "$GITHUB_SHA" --latest=false --title 'Sona3 6.2.14 — signed Smart Update QA (62015)' --notes 'Owner-requested QA target for updating from 6.2.13. Version-only application change. No AppCore update policy or production Web deployment.'
+          digest="$(sha256sum "$apk" | cut -d ' ' -f 1)"
+          gh api "repos/$GH_REPO/releases/tags/$tag" > "$RUNNER_TEMP/release.json"
+          python - "$RUNNER_TEMP/release.json" "$(basename "$apk")" "$digest" <<'PY'
+          import json,sys
+          r=json.load(open(sys.argv[1]))
+          assert not r['draft'] and not r['prerelease']
+          a=next(a for a in r['assets'] if a['name']==sys.argv[2])
+          assert a['digest']=='sha256:'+sys.argv[3]
+          print('Verified public APK:',a['browser_download_url'])
+          print('SHA256:',sys.argv[3])
+          PY

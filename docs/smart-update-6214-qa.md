@@ -1,0 +1,2 @@
+# 6.2.14 / 62015 — Smart Update QA target
+Version-only app change from 6.2.13 (e2ec5fee). Build with original approved signer and verify digest/package/version, then create normal non-Latest GitHub Release for AppCore discovery. No policy activation or production Web deployment. Install 6.2.13 manually, then select 6.2.14 for an optional update in AppCore. Test actual bytes, background/home, reopening, offline/reconnect, explicit installer and installed version. Real device acceptance remains pending.
