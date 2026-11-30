@@ -287,12 +287,13 @@
   }
   // No developer or enrollment controls in the normal user interface.
   const operational=()=>import('/shared/push/universal.mjs');
+  const localOperational=async()=>{await import('/shared/push/operational-state.js');return global.Sona3OperationalState;};
   function pairedLocally(){try{return /^[a-f0-9]{64}$/.test(JSON.parse(pilotStorage().getItem(pilotDeviceKey))?.token??'');}catch{return false;}}
   const opsHooks=()=>({pairedPush:pairedLocally()?enablePilotPush:undefined,disablePaired:pairedLocally()?disablePilotPush:async()=>{const native=global.Sona3Platform.disablePush;if(native)await native();else await (await getPilotPushModule()).disablePush();}});
   async function automaticNotifications(interactive=false){
     try{
-      const mod=await operational(),s=await mod.readConsent();
-      if(s.registration||s.withdrawPending)await mod.reportOperational(identity,{...opsHooks(),interactive});
+      const local=await localOperational(),s=await local.read();
+      if(s.registration||s.withdrawPending){const mod=await operational();await mod.reportOperational(identity,{...opsHooks(),interactive});}
       else if(pairedLocally()&&!s.withdrawPending)await enablePilotPush(interactive);
     }catch{}
   }
@@ -300,10 +301,11 @@
     // No prompt for registration itself; this action concerns only OS notifications.
     if(platform==='web'&&global.Notification?.permission==='default'){
       global.Notification.requestPermission().then(p=>{if(p==='granted')void automaticNotifications(true);}).catch(()=>{});
-    }else void automaticNotifications(true);
+    }else if(platform==='android')void Promise.resolve(global.Sona3Platform.enablePush?.(true)).then(()=>automaticNotifications(true)).catch(()=>{});
+    else void automaticNotifications(true);
   }
   async function operationalConsentPanel(initial=false){
-    const mod=await operational(),s=await mod.readConsent();
+    const local=await localOperational(),s=await local.read();
     if(initial&&s.decided)return;
     if(global.document.getElementById('sona3-operational-consent'))return;
     const panel=global.document.createElement('aside');panel.id='sona3-operational-consent';panel.className='sona3-update-card';panel.style.zIndex='10000';
@@ -320,10 +322,16 @@
       save.disabled=true;const value={registration:registration.checked,broadcast:broadcast.checked,metricsConsent:metrics.checked};
       // Browser permission requires the actual user gesture. Ask only if explicitly opting into broadcasts.
       if(value.broadcast&&platform==='web'&&global.Notification?.permission==='default')try{await global.Notification.requestPermission();}catch{}
-      try{const result=await mod.saveConsent(identity,value,{...opsHooks(),interactive:value.broadcast});if(result?.state==='withdrawal-pending'){status.textContent='تم حفظ الاختيار محليًا؛ سحب الاشتراك على الخادم ينتظر الاتصال.';save.disabled=false;return;}panel.remove();}
-      catch{status.textContent='تم حفظ الاختيار محليًا؛ لم يتأكد اتصال AppCore. يمكنك المتابعة.';save.disabled=false;}
+      try{
+        const stored=await local.consent(value);
+        if(platform==='android')await Promise.resolve(global.Sona3Platform.operationalConsent?.(stored.registration&&stored.metricsConsent,stored.registration&&stored.broadcast)).catch(()=>{});
+        panel.remove();
+        // The local choice is durable even when the network or Firebase is unavailable.
+        if(stored.registration||stored.withdrawPending){const mod=await operational();const result=await mod.saveConsent(identity,value,{...opsHooks(),interactive:value.broadcast});if(result?.state==='withdrawal-pending')global.showToast?.('سحب الاشتراك على الخادم ينتظر الاتصال.');}
+      }catch{global.showToast?.('لم يتأكد اتصال AppCore؛ سيُعاد التحقق عند الاتصال.');if(panel.isConnected)save.disabled=false;}
     };
-    panel.append(save,status);global.document.body.append(panel);
+    const permission=global.document.createElement('button');permission.type='button';permission.textContent='السماح بإشعارات التطبيق';permission.onclick=()=>askNotificationsOnce();
+    panel.append(save,permission,status);global.document.body.append(panel);
   }
   function recordOperational(kind,id){return import('/shared/push/operational-state.js').then(()=>global.Sona3OperationalState.record(kind,id)).catch(()=>{});}
   const releaseSdk=()=>import('/shared/appcore-v2/sdk/web/release-policy-v2.mjs');
@@ -350,7 +358,9 @@
       unsavedChanges:platform==='web'&&!ignoreDirty&&dirtyWork()
     });
     if(outcome.legacyFallback && platform==='android'){
-      const legacy=await checkUpdate({fetchImpl});
+      let failed=false;
+      const legacy=await checkUpdate({fetchImpl:async(...args)=>{try{const result=await fetchImpl(...args);if(!result.ok&&result.status!==404)failed=true;return result;}catch(e){failed=true;throw e;}}});
+      if(failed)return {state:'unavailable',localAccess:true,legacyFallback:false};
       return legacy?{state:'optional',localAccess:true,legacyFallback:true,
         release:{versionCode:legacy.code,versionName:legacy.version,url:legacy.url,sha256:legacy.sha256,
           title:'إصدار جديد متاح',notes:'',size:null}}:{state:'unavailable',localAccess:true,legacyFallback:true};
@@ -372,11 +382,15 @@
       hasUnsavedWork:async()=>dirtyWork(),
       prepareAssets:async marker=>{
         const registration=await global.navigator.serviceWorker?.getRegistration();
-        await registration?.update();
-        let worker=registration?.waiting;
+        if(!registration)throw Error('Worker not available');
+        await registration.update();
+        let worker=registration.waiting;
         const deadline=Date.now()+15000;
-        while(!worker&&Date.now()<deadline){await new Promise(resolve=>setTimeout(resolve,200));worker=registration?.waiting;}
-        if(!worker||worker.state!=='installed'||await waitingBuild(worker)!==marker.versionCode)throw Error('Build not ready');
+        while(!worker&&Date.now()<deadline){
+          if(registration.active&&await waitingBuild(registration.active)===marker.versionCode){worker=registration.active;break;}
+          await new Promise(resolve=>setTimeout(resolve,200));worker=registration.waiting;
+        }
+        if(!worker||!['installed','activated'].includes(worker.state)||await waitingBuild(worker)!==marker.versionCode)throw Error('Build not ready');
         return {verifiedVersion:marker.versionCode,worker};
       },
       activateAssets:async prepared=>{
@@ -388,7 +402,7 @@
             else if(worker.state==='redundant'){clearTimeout(timeout);worker.removeEventListener('statechange',check);reject(Error('Activation failed'));}};
           worker.addEventListener('statechange',check);
         });
-        prepared.worker.postMessage({type:'SKIP_WAITING'});
+        if(prepared.worker.state!=='activated')prepared.worker.postMessage({type:'SKIP_WAITING'});
         await activated;
         // Receipt is checked by the new build; opening the installer or reloading is not success.
         global.location.reload();
@@ -404,11 +418,11 @@
     try{global.localStorage.setItem(updateReceiptKey,JSON.stringify({versionCode:release.versionCode,startedAt:Date.now()}));}catch{}
   }
   function clearUpdateReceipt(){try{global.localStorage.removeItem(updateReceiptKey);}catch{}}
-  function confirmInstalledUpdate(){
+  async function confirmInstalledUpdate(){
     try{
       const receipt=JSON.parse(global.localStorage.getItem(updateReceiptKey)||'null');
       if(!receipt)return;
-      if(receipt.versionCode===identity.buildNumber&&Date.now()-receipt.startedAt<7*86400000){
+      if(receipt.versionCode===identity.buildNumber&&Date.now()-receipt.startedAt<7*86400000&&await global.Sona3Platform.nativeVersion?.()===identity.buildNumber){
         void recordOperational('updatesSucceeded','android:'+identity.buildNumber).then(clearUpdateReceipt);global.showToast?.('تم تحديث التطبيق بنجاح.');
       }else if(receipt.versionCode<identity.buildNumber||Date.now()-receipt.startedAt>=7*86400000)clearUpdateReceipt();
     }catch{}
@@ -552,15 +566,18 @@
     }catch{return true;}
   }
   if(global.document)global.document.addEventListener('DOMContentLoaded',()=>{
-    if(platform==='android')confirmInstalledUpdate();
-    if(platform==='web'){
+    if(platform==='android')void confirmInstalledUpdate();
+    if(platform==='web')void (async()=>{
       try{
-        const key='sona3:web-v2-activation';const receipt=JSON.parse(global.sessionStorage.getItem(key)||'null');
-        if(receipt){global.sessionStorage.removeItem(key);
-          if(receipt.projectId===projectId&&receipt.versionCode===identity.buildNumber&&Date.now()-receipt.startedAt<86400000){void recordOperational('updatesSucceeded','web:'+identity.buildNumber);global.showToast?.('تم تحديث التطبيق بنجاح.');}
+        const key='sona3:web-v2-activation',receipt=JSON.parse(global.sessionStorage.getItem(key)||'null');
+        if(!receipt)return;
+        if(Date.now()-receipt.startedAt>=86400000||receipt.versionCode<identity.buildNumber){global.sessionStorage.removeItem(key);return;}
+        const worker=global.navigator.serviceWorker?.controller;
+        if(receipt.projectId===projectId&&receipt.versionCode===identity.buildNumber&&worker&&await waitingBuild(worker)===identity.buildNumber){
+          await recordOperational('updatesSucceeded','web:'+identity.buildNumber);global.sessionStorage.removeItem(key);global.showToast?.('تم تحديث التطبيق بنجاح.');
         }
       }catch{}
-    }
+    })();
     const developer=global.document.getElementById('sideDeveloperModeItem');
     if(developer){
       const launch=global.document.createElement('button');

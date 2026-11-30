@@ -90,7 +90,7 @@ public final class PilotMessagingService extends FirebaseMessagingService {
                 if(!AppCoreV2State.broadcast(activity)||!permitted(activity))throw new IllegalStateException("Consent withdrawn");
                 p.edit().putInt("topicVersion",BuildConfig.VERSION_CODE).putBoolean("topicAll",true).commit();
                 return f.subscribeToTopic(ALL);
-            }).onSuccessTask(v->f.subscribeToTopic(VERSION+BuildConfig.VERSION_CODE));
+            }).onSuccessTask(v->{if(!AppCoreV2State.broadcast(activity)||!permitted(activity))throw new IllegalStateException("Consent withdrawn");return f.subscribeToTopic(VERSION+BuildConfig.VERSION_CODE);});
         }
         task.addOnCompleteListener(result->{
             topicBusy=false;
@@ -107,7 +107,7 @@ public final class PilotMessagingService extends FirebaseMessagingService {
         if(group){
             if(!AppCoreV2State.broadcast(this))return;
             String audience=message.getData().get("audience");
-            if(audience!=null&&!"all".equals(audience)&&!("version".equals(audience)&&String.valueOf(BuildConfig.VERSION_CODE).equals(message.getData().get("versionCode"))))return;
+            if(!"appcore_broadcast_v2".equals(type)||!("all".equals(audience)&&"0".equals(message.getData().get("versionCode")))&&!("version".equals(audience)&&String.valueOf(BuildConfig.VERSION_CODE).equals(message.getData().get("versionCode"))))return;
         }else if(!("sona3_test".equals(type)||"sona3_notice".equals(type)))return;
         String title="صُنّاع الحياة",body="إشعار AppCore اختباري";
         if(group||"sona3_notice".equals(type)){

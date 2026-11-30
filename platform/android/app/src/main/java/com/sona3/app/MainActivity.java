@@ -204,6 +204,8 @@ public final class MainActivity extends Activity {
                                 request.optLong("size",0),request.optString("signerSha256",""),id,reply);
                             return;
                         case "cancel-update": VerifiedPilotApk.cancel(); break;
+                        case "native-version":
+                            reply.postMessage(new JSONObject().put("id",id).put("ok",true).put("value",BuildConfig.VERSION_CODE).toString());return;
                         case "push-permission":
                             reply.postMessage(new JSONObject().put("id",id).put("ok",true).put("value",PilotMessagingService.permitted(this)).toString());return;
                         case "operational-consent":

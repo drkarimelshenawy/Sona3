@@ -57,7 +57,8 @@ console.log('PASS pilot release identity, permission continuation and dedicated 
 
 assert.match(read('service-worker.js'),/if\(IS_PILOT\) await self.skipWaiting\(\)/);
 assert.match(read('service-worker.js'),/IS_PILOT && \(relative.startsWith/);
-assert.match(read('shared/push/client.mjs'),/registration.showNotification/);
+assert.match(read('shared/push/client.mjs'),/Sona3BroadcastDisplay\.legacy/);
+assert.match(read('shared/push/broadcast-display.js'),/registration.showNotification/);
 console.log('PASS pilot-only cache transition and foreground notification wiring');
 
 assert.match(read('shared/push/client.mjs'),/type:'classic'/);

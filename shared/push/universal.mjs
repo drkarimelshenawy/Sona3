@@ -1,16 +1,48 @@
 import './operational-state.js';
 import {installationAuth,registerInstallation,withdrawLegacyInstallation} from './installation.mjs';
-import {readInstallationConfig} from './config.mjs';
 import {createInstallationReporter} from '../appcore-v2/sdk/web/installation-v2.mjs';
 import {capabilities,counters,installationReport} from '../appcore-v2/dashboard/installation-contract.mjs';
-import {getApps} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
-import {getFirestore,doc,setDoc,deleteDoc,getDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 const state=globalThis.Sona3OperationalState;
-let reporter,db,pending,lastTry=0,consentWork=Promise.resolve();
+let reporter,pending,lastTry=0,consentWork=Promise.resolve();
+const root='projects/appcore-2026/databases/(default)/documents',base='https://firestore.googleapis.com/v1/'+root;
 const getUid=async()=>(await installationAuth()).uid;
+const doc=(_,...parts)=>parts.join('/');
+const timestampMarker=Symbol('server timestamp');
+const serverTimestamp=()=>timestampMarker;
+function encode(value){
+ if(value===null)return {nullValue:null};
+ if(typeof value==='boolean')return {booleanValue:value};
+ if(typeof value==='string')return {stringValue:value};
+ if(Number.isSafeInteger(value))return {integerValue:String(value)};
+ if(Array.isArray(value))return {arrayValue:{values:value.map(encode)}};
+ if(value&&typeof value==='object')return {mapValue:{fields:Object.fromEntries(Object.entries(value).map(([k,v])=>[k,encode(v)]))}};
+ throw Error('Invalid installation field');
+}
+async function request(path,method='GET',body,optional=false){
+ const user=await installationAuth();
+ const token=await user.getIdToken();
+ const r=await fetch(base+path,{method,credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000),headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
+ if(optional&&r.status===404){await r.body?.cancel();return null;}
+ if(!r.ok){await r.body?.cancel();throw Error('Installation request failed: '+r.status);}
+ return method==='DELETE'?null:r.json();
+}
+async function getDoc(path){
+ const d=await request('/'+path,'GET',undefined,true);
+ if(!d)return {exists:()=>false,data:()=>null};
+ if(d.name!==root+'/'+path)throw Error('Wrong installation record');
+ const f=d.fields;
+ return {exists:()=>true,data:()=>({versionCode:Number(f.versionCode?.integerValue),pushEnabled:f.pushEnabled?.booleanValue,broadcastConsent:f.broadcastConsent?.booleanValue,lastSeen:{toMillis:()=>Date.parse(f.lastSeen?.timestampValue)}})};
+}
+async function setDoc(path,data){
+ if(data.lastSeen!==timestampMarker)throw Error('Server timestamp required');
+ const fields=Object.fromEntries(Object.entries(data).filter(([k])=>k!=='lastSeen').map(([k,v])=>[k,encode(v)]));
+ const response=await request(':commit','POST',{writes:[{update:{name:root+'/'+path,fields},updateTransforms:[{fieldPath:'lastSeen',setToServerValue:'REQUEST_TIME'}]}]});
+ if(!response?.commitTime)throw Error('Installation commit unconfirmed');
+}
+async function deleteDoc(path){await request('/'+path,'DELETE',undefined,true);}
+const db=null;
 async function setup(){
  await installationAuth();
- if(!db){readInstallationConfig();db=getFirestore(getApps().find(a=>a.name==='sona3-installation'));}
  if(!reporter)reporter=createInstallationReporter({db,doc,setDoc,deleteDoc,serverTimestamp,getInstallationUid:getUid,hasConsent:async()=> (await state.read()).registration});
 }
 async function sync(identity,{pairedPush,disablePaired,interactive=false,force=false}={}){
@@ -34,7 +66,7 @@ async function sync(identity,{pairedPush,disablePaired,interactive=false,force=f
   // Create the installation before any permission or FCM token request.
   const uid=await getUid(),ref=doc(db,'universalInstallations','sona3_'+platform,'items',uid);
   const existing=await getDoc(ref);
-  if(!existing.exists())await reporter.report({projectId:'sona3',platform,versionCode:identity.buildNumber,features:capabilities.filter(k=>platform==='web'||k!=='safe-web-activation-v2'),pushEnabled:false,broadcastConsent:false,metrics:null});
+  if(!existing.exists()||existing.data().versionCode!==identity.buildNumber)await reporter.report({projectId:'sona3',platform,versionCode:identity.buildNumber,features:capabilities.filter(k=>platform==='web'||k!=='safe-web-activation-v2'),pushEnabled:false,broadcastConsent:false,metrics:null});
   let token=null,pushEnabled=false,broadcastConsent=false,legacyReady=false;
   const wantsPush=platform==='android'?await native.pushPermission?.():globalThis.Notification?.permission==='granted';
   if(wantsPush||interactive){
@@ -43,6 +75,7 @@ async function sync(identity,{pairedPush,disablePaired,interactive=false,force=f
     pushEnabled=typeof token==='string'&&token.length>=20&&token.length<=4096;
    }catch{}
   }
+  if(!(await state.read()).registration)return {state:'consent-required'};
   if(pushEnabled){
    try{
     const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),x=>x.toString(16).padStart(2,'0')).join('');
@@ -74,7 +107,7 @@ export const readConsent=()=>state.read();
 export function saveConsent(identity,value,hooks={}){
  consentWork=consentWork.catch(()=>{}).then(async()=>{
   const s=await state.consent(value);
-  if(identity.platform==='android')await globalThis.Sona3Platform.operationalConsent?.(s.registration&&s.metricsConsent,s.registration&&s.broadcast).catch(()=>{});
+  if(identity.platform==='android')await Promise.resolve(globalThis.Sona3Platform.operationalConsent?.(s.registration&&s.metricsConsent,s.registration&&s.broadcast)).catch(()=>{});
   if(pending)await pending.catch(()=>{});
   return sync(identity,{...hooks,force:true});
  });return consentWork;

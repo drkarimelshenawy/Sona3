@@ -25,7 +25,7 @@ async function verifyPushWorker(registration){
     const channel=new MessageChannel();
     const finish=value=>{clearTimeout(timer);channel.port1.close();resolve(value);};
     const timer=setTimeout(()=>finish(false),1200);
-    channel.port1.onmessage=e=>finish(e.data?.type==='sona3-push-ready'&&e.data?.implementation==='classic-compat-11.10.0');
+    channel.port1.onmessage=e=>finish(e.data?.type==='sona3-push-ready'&&e.data?.implementation==='classic-compat-11.10.0'&&e.data?.build===62011);
     try{worker.postMessage({type:'sona3-push-health'},[channel.port2]);}catch{finish(false);}
    });
    if(ready)return;

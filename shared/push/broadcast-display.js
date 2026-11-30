@@ -7,8 +7,7 @@
    const d=message?.data;if(!valid(d))return false;
    const state=g.Sona3OperationalState,s=await state.read();
    if(!s.registration||!s.broadcast||g.Notification?.permission==='denied')return true;
-   if(d.audience==='version'&&Number(d.versionCode)!==build)return true;
-   if(d.audience&& !['all','version'].includes(d.audience))return true;
+   if(d.type!=='appcore_broadcast_v2'||!((d.audience==='all'&&d.versionCode==='0')||(d.audience==='version'&&d.versionCode===String(build))))return true;
    const title=d.title||message.notification?.title,body=d.body||message.notification?.body;
    if(typeof title!=='string'||!title.trim()||title.length>80||typeof body!=='string'||!body.trim()||body.length>400)return true;
    const id=d.appcoreNotificationId;
@@ -19,9 +18,10 @@
   },
   async legacy(message,registration,title,body,tag){
    const raw=message?.messageId,id=typeof raw==='string'&&/^[A-Za-z0-9:._%-]{1,180}$/.test(raw)?'legacy:'+raw:null,state=g.Sona3OperationalState;
-   if(id&&!await state.reserve(id))return;
-   try{await registration.showNotification(title,{body,icon:'/assets/icons/icon-192.png',tag:id?'sona3-v2-'+id:tag,renotify:false,data:id?{sona3V2:id}:undefined});if(id)await state.record('notificationsReceived',id);}
-   catch(e){if(id)await state.release(id);throw e}
+   let tracked=id;
+   if(id)try{if(!await state.reserve(id))return;}catch{tracked=null;}
+   try{await registration.showNotification(title,{body,icon:'/assets/icons/icon-192.png',tag:tracked?'sona3-v2-'+tracked:tag,renotify:false,data:tracked?{sona3V2:tracked}:undefined});if(tracked)await state.record('notificationsReceived',tracked).catch(()=>{});}
+   catch(e){if(tracked)await state.release(tracked).catch(()=>{});throw e}
   }
  });
 })(globalThis);

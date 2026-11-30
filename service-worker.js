@@ -17,7 +17,10 @@ const CRITICAL_APP_SHELL = [
   "/css/core/sona3-early-safety-v620.css", "/dist/sona3-v620-runtime.css",
   "/shared/platform.js", "/shared/appcore.js", "/version.json",
   "/shared/push/operational-state.js", "/shared/push/broadcast-display.js", "/shared/push/universal.mjs", "/shared/push/installation.mjs",
-  "/shared/appcore-v2/sdk/web/installation-v2.mjs", "/shared/appcore-v2/dashboard/installation-contract.mjs", "/shared/appcore-v2/dashboard/broadcast-contract.mjs", "/js/extracted/core/bootstrap-flags-v620.js", "/js/extracted/sona3-v081-no-sw-guard.js",
+  "/shared/appcore-v2/sdk/web/installation-v2.mjs", "/shared/appcore-v2/dashboard/installation-contract.mjs", "/shared/appcore-v2/dashboard/broadcast-contract.mjs",
+  "/shared/appcore-v2/sdk/web/release-policy-v2.mjs", "/shared/appcore-v2/sdk/web/safe-activation-v2.mjs",
+  "/shared/appcore-v2/dashboard/update-policy-v2.mjs", "/shared/appcore-v2/dashboard/release-presentation.mjs", "/shared/appcore-v2/dashboard/release-sources.mjs", "/shared/appcore-v2/dashboard/apk-trust.mjs",
+  "/shared/push/config.mjs", "/shared/push/client.mjs", "/css/core/sona3-appcore-update.css", "/js/extracted/core/bootstrap-flags-v620.js", "/js/extracted/sona3-v081-no-sw-guard.js",
   "/dist/sona3-v620-runtime.js", "/release-v620.json"
 ];
 
@@ -122,6 +125,10 @@ async function putVerified(cache, path){
     throw new Error(
       `Invalid critical app-shell response: ${path}; status=${response?.status || 0}; type=${contentType(response)}`
     );
+  }
+  if(path==='/version.json'){
+    const marker=await response.clone().json();
+    if(marker.schemaVersion!==2||marker.projectId!=='sona3'||marker.platform!=='web'||marker.versionCode!==SONA3_WEB_VERSION_CODE)throw Error('Mismatched deployed Web build');
   }
   await cache.put(request, response.clone());
 }
@@ -327,6 +334,8 @@ async function networkFirstStatic(request){
 }
 
 async function navigationResponse(event){
+  // Once a verified shell controls the page, serve that same build until activation.
+  if(!IS_PILOT){const cache=await healthyCache();const index=await matchStatic(cache,new Request(scopedUrl('index.html')));if(index)return index;}
   try{
     const preload = await event.preloadResponse;
     if(preload && validResponseFor(preload, event.request)){
@@ -370,7 +379,12 @@ self.addEventListener("fetch", event => {
     || NETWORK_FIRST_PATHS.has(relative)
     || (IS_PILOT && (relative.startsWith("/shared/") || relative === "/config/appcore-push.mjs"));
 
-  if(forceNetworkFirst){
+  if(relative==='/version.json'){
+    // AppCore's published marker must never be satisfied from an offline cache.
+    event.respondWith(fetchValidated(event.request,'no-store').catch(()=>new Response('Version unavailable',{status:503,headers:{'Cache-Control':'no-store'}})));
+    return;
+  }
+  if(forceNetworkFirst&&!( !IS_PILOT&&CRITICAL_APP_SHELL.includes(relative)&&!NETWORK_FIRST_PATHS.has(relative))){
     event.respondWith(networkFirstStatic(event.request));
     return;
   }

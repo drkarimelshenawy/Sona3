@@ -28,3 +28,17 @@ assert.match(read('shared/push/universal.mjs'),/registerInstallation\(\{platform
 assert.match(read('shared/push/worker.js'),/message.notification\)return/);
 assert.match(read('platform/android/app/src/main/java/com/sona3/app/PilotMessagingService.java'),/unsubscribeFromTopic\(VERSION\+old\)/);
 console.log('PASS official registry contract, consent, throttling, topics, deduplication and Web build identity');
+
+// The production Web marker is not accepted from stale offline storage.
+assert.match(read('service-worker.js'),/marker.versionCode!==SONA3_WEB_VERSION_CODE/);
+assert.match(read('service-worker.js'),/Version unavailable/);
+assert.match(read('shared/push/universal.mjs'),/signal:AbortSignal.timeout\(10000\)/);
+assert.match(read('shared/appcore.js'),/nativeVersion\?\.\(\)===identity.buildNumber/);
+const displays=[];const faked={Sona3OperationalState:{read:async()=>({registration:true,broadcast:true}),reserve:async()=>true,record:async()=>{},release:async()=>{}}};
+vm.runInNewContext(read('shared/push/broadcast-display.js'),faked);
+const d={type:'appcore_broadcast_v2',projectId:'sona3',appcoreNotificationId:'00000000-0000-4000-8000-000000000001',audience:'version',versionCode:'62011',title:'Test',body:'Fixture'};
+const registration={showNotification:async(...x)=>displays.push(x)};
+await faked.Sona3BroadcastDisplay.display({data:{...d,versionCode:'62010'}},registration,62011);assert.equal(displays.length,0);
+await faked.Sona3BroadcastDisplay.display({data:d},registration,62011);assert.equal(displays.length,1);
+faked.Sona3OperationalState.read=async()=>({registration:true,broadcast:false});await faked.Sona3BroadcastDisplay.display({data:d},registration,62011);assert.equal(displays.length,1);
+console.log('PASS Web version scope, local consent and stale-marker protection');

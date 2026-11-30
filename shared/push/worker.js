@@ -24,5 +24,5 @@ messaging.onBackgroundMessage(async message=>{
 self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
 self.addEventListener('message',event=>{
  if(event.data?.type==='sona3-push-health'&&event.ports?.[0])
-  event.ports[0].postMessage({type:'sona3-push-ready',implementation:'classic-compat-11.10.0'});
+  event.ports[0].postMessage({type:'sona3-push-ready',implementation:'classic-compat-11.10.0',build:SONA3_WEB_BUILD});
 });
