@@ -103,12 +103,12 @@ public final class PilotMessagingService extends FirebaseMessagingService {
     @Override public void onMessageReceived(RemoteMessage message) {
         String type=message.getData().get("type"),broadcastId=message.getData().get("appcoreNotificationId");
         boolean group=broadcastId!=null&&broadcastId.matches("[a-f0-9-]{36}")&&"sona3".equals(message.getData().get("projectId"));
-        if(!permitted(this)||!getSharedPreferences("sona3-pilot-notifications",MODE_PRIVATE).getBoolean("enabled",false))return;
+        if(!permitted(this))return;
         if(group){
             if(!AppCoreV2State.broadcast(this))return;
             String audience=message.getData().get("audience");
             if(!"appcore_broadcast_v2".equals(type)||!("all".equals(audience)&&"0".equals(message.getData().get("versionCode")))&&!("version".equals(audience)&&String.valueOf(BuildConfig.VERSION_CODE).equals(message.getData().get("versionCode"))))return;
-        }else if(!("sona3_test".equals(type)||"sona3_notice".equals(type)))return;
+        }else if(!getSharedPreferences("sona3-pilot-notifications",MODE_PRIVATE).getBoolean("enabled",false)||!("sona3_test".equals(type)||"sona3_notice".equals(type)))return;
         String title="صُنّاع الحياة",body="إشعار AppCore اختباري";
         if(group||"sona3_notice".equals(type)){
             title=message.getData().get("title");body=message.getData().get("body");
