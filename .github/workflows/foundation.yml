@@ -2,7 +2,7 @@ name: Foundation build
 on:
   workflow_dispatch:
   push:
-    branches: [feat/unified-foundation-20261129]
+    branches: [feat/unified-foundation-20261129, feat/sona3-appcore-simple-v2-20261130]
 permissions:
   contents: read
 jobs:

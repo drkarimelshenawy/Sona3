@@ -1,6 +1,7 @@
 /* Sona3 V6.2.0 — atomic app shell, version owner and developer-center isolation. */
 const SONA3_APP_VERSION = "v6.2.0";
-const SONA3_SW_VERSION = "sona3-v626-20261129-smart-update";
+const SONA3_WEB_VERSION_CODE = 62000;
+const SONA3_SW_VERSION = "sona3-v626-20261130-appcore-v2";
 // Release lineage: sona3-v620-20260730-remediation2
 const IS_PILOT = /^appcore-2026--sona3-web-pilot-[a-z0-9]+\.web\.app$/.test(self.location.hostname);
 const SONA3_STATIC_CACHE = `${SONA3_SW_VERSION}-static`;
@@ -14,7 +15,7 @@ const CRITICAL_APP_SHELL = [
   "/assets/icons/icon-192.png", "/assets/icons/icon-512.png", "/assets/icons/icon-maskable-192.png", "/assets/icons/icon-maskable-512.png",
   "/assets/icons/favicon-16.png", "/assets/icons/favicon-32.png", "/assets/icons/apple-touch-icon.png",
   "/css/core/sona3-early-safety-v620.css", "/dist/sona3-v620-runtime.css",
-  "/shared/platform.js", "/shared/appcore.js", "/js/extracted/core/bootstrap-flags-v620.js", "/js/extracted/sona3-v081-no-sw-guard.js",
+  "/shared/platform.js", "/shared/appcore.js", "/version.json", "/js/extracted/core/bootstrap-flags-v620.js", "/js/extracted/sona3-v081-no-sw-guard.js",
   "/dist/sona3-v620-runtime.js", "/release-v620.json"
 ];
 
@@ -28,7 +29,7 @@ const OPTIONAL_ASSETS = [
 // supplied atomically by the versioned app-shell cache above.
 const NETWORK_FIRST_PATHS = new Set([
   "/config/app-config.js",
-  "/release-v620.json"
+  "/release-v620.json", "/version.json"
 ]);
 
 const SONA3_SCOPE_URL = new URL(self.registration.scope);
@@ -72,7 +73,7 @@ function expectedKind(requestOrPath){
   }catch(_){}
 
   if(destination === "style" || pathname.endsWith(".css")) return "style";
-  if(destination === "script" || pathname.endsWith(".js")) return "script";
+  if(destination === "script" || pathname.endsWith(".js") || pathname.endsWith(".mjs")) return "script";
   if(destination === "image" || /\.(png|jpe?g|gif|webp|svg|ico)$/.test(pathname)) return "image";
   if(pathname.endsWith(".json") || pathname.endsWith("manifest.json")) return "json";
   if(pathname.endsWith(".html") || pathname.endsWith("/")) return "html";
@@ -199,6 +200,10 @@ self.addEventListener("install", event => {
 });
 
 self.addEventListener("message", event => {
+  if(event.data?.type === "SONA3_BUILD"){
+    event.ports?.[0]?.postMessage({versionCode:SONA3_WEB_VERSION_CODE});
+    return;
+  }
   // Kept only for an explicit future user-controlled update action.
   if(event.data?.type === "SKIP_WAITING"){
     self.skipWaiting();

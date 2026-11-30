@@ -3,7 +3,7 @@
   'use strict';
   const projectId = 'sona3';
   const platform = global.Sona3Platform.id;
-  const identity = Object.freeze({projectId, platform, version: '6.2.6', buildNumber: 62007});
+  const identity = Object.freeze({projectId, platform, version: platform==='android'?'6.2.6':'6.2.0', buildNumber: platform==='android'?62007:62000});
   const gateway = 'https://appcore-poc.dr-karimelshenawy.workers.dev/api/v1/';
   const cacheKey = 'appcore:v1:sona3:' + platform;
   const defaults = () => ({maintenance:false, flags:{}, revision:0, source:'local'});
@@ -293,13 +293,14 @@
     if(!interactive&&Date.now()-lastAutomatic<3600000)return;
     lastAutomatic=Date.now();
     automaticPending=(async()=>{
+      const registration=await import('/shared/push/installation.mjs');
+      await registration.registerInstallation({platform,versionCode:identity.buildNumber});
       if(pairedLocally()){
         await enablePilotPush(interactive);
         return;
       }
       const native=global.Sona3Platform.enablePush;
       const token=native?await native(interactive):await (await getPilotPushModule()).enablePush(interactive);
-      const registration=await import('/shared/push/installation.mjs');
       await registration.registerInstallation({platform,versionCode:identity.buildNumber,pushToken:token});
     })().catch(()=>{lastAutomatic=Date.now()-55*60*1000;}).finally(()=>{automaticPending=null;});
     return automaticPending;
@@ -324,26 +325,146 @@
       void automaticNotifications(first);
     }
   }
+  const releaseSdk=()=>import('/shared/appcore-v2/sdk/web/release-policy-v2.mjs');
+  const localLanguage=()=>global.document?.documentElement?.lang==='en'?'en':'ar';
   let updateNoticeChecked=false;
+  let dirtyWork=false;
+  if(global.document)global.document.addEventListener('input',event=>{
+    if(event.target?.matches?.('input,textarea,select,[contenteditable]'))dirtyWork=true;
+  },true);
+  async function checkUniversalUpdate({fetchImpl=global.fetch.bind(global),now=Date.now()}={}){
+    const {resolveReleasePolicy}=await releaseSdk();
+    const outcome=await resolveReleasePolicy(projectId,platform,identity.buildNumber,{
+      fetchImpl,now,language:localLanguage(),
+      capabilities:['required-update-v2',...(platform==='web'?['safe-web-activation-v2']:[])],
+      unsavedChanges:platform==='web'&&dirtyWork
+    });
+    if(outcome.legacyFallback && platform==='android'){
+      const legacy=await checkUpdate({fetchImpl});
+      return legacy?{state:'optional',localAccess:true,legacyFallback:true,
+        release:{versionCode:legacy.code,versionName:legacy.version,url:legacy.url,sha256:legacy.sha256,
+          title:'إصدار جديد متاح',notes:'',size:null}}:{state:'unavailable',localAccess:true,legacyFallback:true};
+    }
+    return outcome;
+  }
+  async function waitingBuild(worker){
+    return new Promise(resolve=>{
+      const channel=new MessageChannel();
+      const timer=setTimeout(()=>{channel.port1.close();resolve(null);},3000);
+      channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();resolve(e.data?.versionCode);};
+      worker.postMessage({type:'SONA3_BUILD'},[channel.port2]);
+    });
+  }
+  async function activateWeb(outcome){
+    const {createSafeWebActivation}=await import('/shared/appcore-v2/sdk/web/safe-activation-v2.mjs');
+    const receiptKey='sona3:web-v2-activation';
+    const activation=createSafeWebActivation({projectId,currentVersion:identity.buildNumber,
+      hasUnsavedWork:async()=>dirtyWork,
+      prepareAssets:async marker=>{
+        const registration=await global.navigator.serviceWorker?.getRegistration();
+        await registration?.update();
+        const worker=registration?.waiting;
+        if(!worker||worker.state!=='installed'||await waitingBuild(worker)!==marker.versionCode)throw Error('Build not ready');
+        return {verifiedVersion:marker.versionCode,worker};
+      },
+      activateAssets:async prepared=>{
+        const activated=new Promise((resolve,reject)=>{
+          const worker=prepared.worker;
+          if(worker.state==='activated'){resolve();return;}
+          const timeout=setTimeout(()=>{worker.removeEventListener('statechange',check);reject(Error('Activation timed out'));},10000);
+          const check=()=>{if(worker.state==='activated'){clearTimeout(timeout);worker.removeEventListener('statechange',check);resolve();}
+            else if(worker.state==='redundant'){clearTimeout(timeout);worker.removeEventListener('statechange',check);reject(Error('Activation failed'));}};
+          worker.addEventListener('statechange',check);
+        });
+        prepared.worker.postMessage({type:'SKIP_WAITING'});
+        await activated;
+        // Receipt is checked by the new build; opening the installer or reloading is not success.
+        global.location.reload();
+      },
+      writeReceipt:async value=>global.sessionStorage.setItem(receiptKey,JSON.stringify(value)),
+      readReceipt:async()=>JSON.parse(global.sessionStorage.getItem(receiptKey)||'null'),
+      clearReceipt:async()=>global.sessionStorage.removeItem(receiptKey)});
+    return activation.activate(outcome,{userConfirmed:true});
+  }
+  function updateNotice(outcome){
+    const release=outcome.release,web=platform==='web',required=outcome.state==='required-online-services';
+    const en=localLanguage()==='en';
+    let notice=global.document.getElementById('sona3-smart-update');
+    if(notice)notice.remove();
+    notice=global.document.createElement('aside');notice.id='sona3-smart-update';
+    notice.className='sona3-update-card';notice.setAttribute('role','status');
+    const heading=global.document.createElement('strong');heading.textContent=release.title||(en?'New app version available':'إصدار جديد متاح');
+    const detail=global.document.createElement('p');
+    detail.textContent=`${identity.version} ← ${release.versionName}`+(release.size?` · ${(release.size/1048576).toFixed(1)} MB`:'');
+    const notes=global.document.createElement('p');notes.textContent=release.notes||release.message||'';
+    const progress=global.document.createElement('p');progress.setAttribute('aria-live','polite');
+    const meter=global.document.createElement('progress');meter.hidden=true;meter.max=100;
+    const action=global.document.createElement('button');action.type='button';
+    action.textContent=web?(en?'Quick app update':'تحديث سريع للتطبيق'):(en?'Update now':'تحديث الآن');
+    const later=global.document.createElement('button');later.type='button';later.textContent=en?'Later':'لاحقًا';
+    const cancel=global.document.createElement('button');cancel.type='button';cancel.textContent=en?'Cancel download':'إلغاء التنزيل';cancel.hidden=true;
+    cancel.onclick=()=>{void global.Sona3Platform.cancelUpdate?.();cancel.disabled=true;};
+    action.onclick=async()=>{
+      action.disabled=true;
+      progress.textContent=web?(en?'Updating app…':'جارٍ تحديث التطبيق...'):(en?'Downloading and checking update…':'جارٍ تنزيل التحديث والتحقق من سلامته...');
+      try{
+        if(web){
+          const result=await activateWeb(outcome);
+          if(result.state!=='activation-requested')throw Error(result.state);
+          progress.textContent=en?'Updating app…':'جارٍ تحديث التطبيق...';
+        }else{
+          cancel.hidden=false;cancel.disabled=false;
+          await global.Sona3Platform.verifyUpdate({url:release.url,sha256:release.sha256,code:release.versionCode,
+            size:release.size,signerSha256:release.signerSha256},value=>{
+            const amount=(value.downloaded/1048576).toFixed(1);
+            if(value.total){const percent=Math.min(100,Math.floor(100*value.downloaded/value.total));
+              meter.hidden=false;meter.value=percent;
+              progress.textContent=en?`Downloading: ${percent}% · ${amount} of ${(value.total/1048576).toFixed(1)} MB`:
+                `جارٍ التنزيل: ${percent}% · ${amount} من ${(value.total/1048576).toFixed(1)} MB`;
+            }else progress.textContent=en?`Downloaded: ${amount} MB`:`جارٍ التنزيل: ${amount} MB`;
+          });
+          progress.textContent=en?'Installer opened. We will confirm after the new app starts.':'تم فتح المثبّت؛ سنؤكد الإصدار بعد تشغيل التطبيق الجديد.';
+        }
+      }catch(error){progress.textContent=error?.code==='cancelled'?(en?'Download cancelled.':'تم إلغاء التنزيل.'):
+        error?.code==='install_permission_required'?(en?'Allow installation and retry.':'اسمح بالتثبيت ثم أعد المحاولة.'):
+        web?(en?'Update failed; try again.':'تعذر التحديث، حاول مرة أخرى.'):
+        (en?'Download or verification failed. Try again.':'تعذر تنزيل التحديث أو التحقق منه. حاول مرة أخرى.');}
+      finally{action.disabled=false;cancel.hidden=true;meter.hidden=true;}
+    };
+    later.onclick=()=>notice.remove();
+    notice.append(heading,detail,notes,progress,meter,action);
+    if(!required)notice.append(later);
+    if(!web)notice.append(cancel);
+    global.document.body.prepend(notice);
+  }
   async function offerUpdate(manual=false){
-    if(platform==='web'){if(manual){try{const r=await global.navigator.serviceWorker?.getRegistration();if(r)await r.update();global.alert('تم طلب فحص تحديث الموقع. أعد فتح الصفحة بعد حفظ عملك لتطبيق أي تحديث جاهز.');}catch{global.alert('تعذر فحص تحديث الموقع.');}}return;}
-    if((updateNoticeChecked&&!manual)||!global.Sona3Platform.verifyUpdate)return;
+    if((updateNoticeChecked&&!manual)||!global.document?.body)return;
     updateNoticeChecked=true;
     try{
-      const release=await checkUpdate();
-      if(!release||!global.document?.body){if(manual)global.alert('لم يتم العثور على تحديث متاح. تأكد من الاتصال بالإنترنت.');return;}
-      if(global.document.getElementById('sona3-smart-update'))return;
-      const notice=global.document.createElement('aside');
-      notice.id='sona3-smart-update';notice.setAttribute('role','status');
-      notice.style.cssText='padding:.65rem 1rem;text-align:center;background:#e9f5f7;color:#143342';
-      const label=global.document.createElement('span');label.textContent='يتوفر تحديث لصُنّاع الحياة: '+release.version+' ';
-      const install=global.document.createElement('button');install.type='button';install.textContent='تنزيل وتثبيت';
-      const close=global.document.createElement('button');close.type='button';close.textContent='لاحقًا';
-      install.onclick=async()=>{if(!global.confirm('تنزيل التحديث والتحقق منه قبل فتح المثبّت؟'))return;install.disabled=true;try{await global.Sona3Platform.verifyUpdate(release);label.textContent='تم فتح المثبّت؛ أكمل التثبيت. ';}catch(e){label.textContent=e?.code==='install_permission_required'?'اسمح بالتثبيت من صُنّاع الحياة ثم أعد المحاولة. ':'تعذر التحقق أو فتح التحديث. ';}finally{install.disabled=false;}};
-      close.onclick=()=>notice.remove();notice.append(label,install,close);global.document.body.prepend(notice);
-    }catch{ if(manual)global.alert('تعذر التحقق من وجود تحديث.'); }
+      const outcome=await checkUniversalUpdate();
+      if(['optional','required-online-services','activate-web'].includes(outcome.state)&&outcome.release){
+        if(platform==='web'&&outcome.state==='activate-web'&&!dirtyWork){
+          const result=await activateWeb(outcome);
+          if(result.state==='activation-requested')return;
+        }
+        updateNotice(outcome);
+      }else if(manual){
+        const message=outcome.state==='unavailable'?'لا يوجد تحديث متاح حاليًا.':
+          outcome.state==='deferred-unsaved-work'?'احفظ عملك قبل تحديث التطبيق.':'تعذر التحقق من وجود تحديث.';
+        if(global.showToast)global.showToast(message);else global.alert(message);
+      }
+    }catch{if(manual)global.alert('تعذر التحقق من وجود تحديث.');}
   }
   if(global.document)global.document.addEventListener('DOMContentLoaded',()=>{
+    if(platform==='web'){
+      try{
+        const key='sona3:web-v2-activation';const receipt=JSON.parse(global.sessionStorage.getItem(key)||'null');
+        if(receipt){global.sessionStorage.removeItem(key);
+          if(receipt.projectId===projectId&&receipt.versionCode===identity.buildNumber&&Date.now()-receipt.startedAt<86400000)
+            global.showToast?.('تم تحديث التطبيق بنجاح.');
+        }
+      }catch{}
+    }
     const developer=global.document.getElementById('sideDeveloperModeItem');
     if(developer){
       const launch=global.document.createElement('button');
@@ -359,7 +480,7 @@
   global.Sona3AppCore = Object.freeze({
     identity, readConfig, refresh,
     registerDevice: pairPilotDevice, forgetPilotDevice,
-    enablePilotPush, disablePilotPush, setPilotMetrics, sendPilotMetrics, readPilotBulletin, readPilotRelease, checkUpdate,
+    enablePilotPush, disablePilotPush, setPilotMetrics, sendPilotMetrics, readPilotBulletin, readPilotRelease, checkUpdate, checkUniversalUpdate,
     async reportHealth() { return {status:'pending', reason:'No anonymous telemetry ingestion protocol'}; }
   });
 })(window);

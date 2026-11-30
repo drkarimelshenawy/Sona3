@@ -200,8 +200,10 @@ public final class MainActivity extends Activity {
                             PilotCrashCounter.ack(this,request.getInt("count"));
                             break;
                         case "verify-update":
-                            VerifiedPilotApk.fetch(this,request.getString("url"),request.getString("sha256"),request.getInt("code"),id,reply);
+                            VerifiedPilotApk.fetch(this,request.getString("url"),request.getString("sha256"),request.getInt("code"),
+                                request.optLong("size",0),request.optString("signerSha256",""),id,reply);
                             return;
+                        case "cancel-update": VerifiedPilotApk.cancel(); break;
                         case "push-enable":
                             PilotMessagingService.enable(this, request.optBoolean("interactive"), id, reply);
                             return;
@@ -286,6 +288,7 @@ public final class MainActivity extends Activity {
                 try {
                     InputStream stream = getAssets().open("web" + path);
                     String mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(android.webkit.MimeTypeMap.getFileExtensionFromUrl(path));
+                    if(path.endsWith(".mjs"))mime="text/javascript";
                     return new WebResourceResponse(mime == null ? "application/octet-stream" : mime, "UTF-8", stream);
                 } catch (Exception ignored) { return localNotFound(); }
             }

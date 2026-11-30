@@ -12,14 +12,14 @@
   let nextRequest = 0;
   const pending = new Map();
 
-  function invoke(op, fields = {}, wait=15000) {
+  function invoke(op, fields = {}, wait=15000, onProgress) {
     return new Promise((resolve, reject) => {
       const id = ++nextRequest;
       const timeout = global.setTimeout(() => {
         pending.delete(id);
         reject(Error('تعذر إتمام العملية على Android'));
       }, wait);
-      pending.set(id, {resolve, reject, timeout});
+      pending.set(id, {resolve, reject, timeout, onProgress});
       try { bridge.postMessage(JSON.stringify({id, op, ...fields})); }
       catch (error) { global.clearTimeout(timeout); pending.delete(id); reject(error); }
     });
@@ -31,6 +31,11 @@
       try { reply = JSON.parse(event.data); } catch (_) { return; }
       const request = pending.get(reply.id);
       if (!request) return;
+      if(reply.progress===true){
+        if(Number.isFinite(reply.downloaded)&&reply.downloaded>=0)
+          request.onProgress?.({downloaded:reply.downloaded,total:Number.isFinite(reply.total)?reply.total:null});
+        return;
+      }
       pending.delete(reply.id);
       global.clearTimeout(request.timeout);
       if (reply.ok) request.resolve(reply.value);
@@ -128,7 +133,8 @@
     statePilotMetrics: android ? enabled => invoke("metrics-consent",{enabled}) : null,
     peekPilotCrashes: android ? () => invoke("metrics-peek") : null,
     ackPilotCrashes: android ? count => invoke("metrics-ack",{count}) : null,
-    verifyUpdate: android ? release => invoke("verify-update",release,180000) : null,
+    verifyUpdate: android ? (release,onProgress) => invoke("verify-update",release,180000,onProgress) : null,
+    cancelUpdate: android ? () => invoke("cancel-update") : null,
     networkOnline: () => android ? online : navigator.onLine,
     setNetworkOnline(value) {
       if (!android || online === Boolean(value)) return;
