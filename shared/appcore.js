@@ -3,7 +3,7 @@
   'use strict';
   const projectId = 'sona3';
   const platform = global.Sona3Platform.id;
-  const identity = Object.freeze({projectId, platform, version: platform==='android'?'6.2.7':'6.2.0', buildNumber: platform==='android'?62008:62000});
+  const identity = Object.freeze({projectId, platform, version: platform==='android'?'6.2.8':'6.2.0', buildNumber: platform==='android'?62009:62000});
   const gateway = 'https://appcore-poc.dr-karimelshenawy.workers.dev/api/v1/';
   const cacheKey = 'appcore:v1:sona3:' + platform;
   const defaults = () => ({maintenance:false, flags:{}, revision:0, source:'local'});
