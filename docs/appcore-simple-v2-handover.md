@@ -1,0 +1,13 @@
+# Sona3 × AppCore SIMPLE V2 — development handover
+
+Base: `feat/unified-foundation-20261129` at `900c7c4`; development branch: `feat/sona3-appcore-simple-v2-20261130`.
+
+The six modules in `shared/appcore-v2` are copied unchanged from AppCore `feat/appcore-command-center` at `ee0612564906dc4407c6f10f4236181c01be2b61`: `sdk/web/release-policy-v2.mjs`, `sdk/web/safe-activation-v2.mjs`, and their four `dashboard/` dependencies. They consume the existing `simpleReleases` contract. Keep the copies in sync if the central SDK changes.
+
+Sona3 now evaluates Android and Web release channels independently. A confirmed missing V2 document alone permits the prior Android `publishedReleases/sona3` lookup. Stopped, scheduled, invalid, and unreachable V2 records never fall back. Cached remote configuration remains advisory, with local functions available offline. The native APK path verifies downloaded hash, byte length when V2 supplies it, package ID, increasing version code, installed signing certificate and V2 signer fingerprint before asking Android to install. The user can cancel and retry; reported bytes are actual reads. Installer opening does not mark success. No automatic or silent APK install is attempted.
+
+The Web marker is `version.json` with schema V2 and web build `62000` (`6.2.0`). It has a restricted AppCore CORS origin. Web activation checks the marker, awaits the fully installed service worker for that build, defers when form input may be unsaved, writes a session receipt, and only confirms on the next matching build. The existing atomic shell cache, sessions and user data are preserved. The Android wrapper serves `.mjs` with the MIME type required by ES modules. The update control uses the existing settings entry and project branding, with Arabic labels, dark mode styling, real APK byte progress and an explicit installer stage.
+
+Existing V1 remote configuration, pilot pairing, consent based telemetry, push delivery, and automatic notification registration remain in place. Current `sona3Installations` Firestore rules require a push token, so independent registration before notification permission needs a centrally approved AppCore schema/rules change. Web public Firebase settings must also be configured in the deployment environment. No new collection, administration credential, production database change, or production deployment is included here.
+
+Verification performed locally: `node tests/appcore-v2-release.mjs`, `node tests/appcore-foundation.mjs`, `npm run build`, `npm test`, and syntax/diff checks. Real Android compilation, signed APK installation, push delivery, publication and Web PWA activation require CI/device and controlled deployment checks. A production rollout requires separate authorization.

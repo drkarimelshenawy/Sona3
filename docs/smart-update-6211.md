@@ -1,0 +1,6 @@
+# Sona3 6.2.11 / 62012 — update stall recovery candidate
+Baseline v6.2.10-vc62011 (1e9f043); the 6.2.9 and 6.2.10 native downloader was identical. Field report: 6.2.9 to 6.2.10 remained at connecting, zero bytes. Exact device/network cause is not proven.
+- Native initial stage event, explicit GitHub binary request headers, bounded connect/read timeouts, DNS/TLS/HTTP diagnostics and cancellation race correction. Existing trusted redirect hosts, SHA-256, package/version/signer verification and explicit installer approval unchanged.
+- WebView bridge rejects stalled updates after 45 seconds without changed stage/bytes, requests native cancellation, clears timers and ignores late replies. Existing absolute deadline remains. Deterministic watchdog regression covers repeated zero and real progress.
+- Android V2 group display uses V2 consent and Android permission independently of the legacy paired-push toggle. Legacy messages retain their existing toggle. Central data-only transport remains on AppCore PR #8; no production merge, policy or live broadcast is performed by this change.
+- Install 6.2.11 manually with original signer; then test update to separately signed 6.2.12 on the device via an owner-approved AppCore policy. Do not declare device acceptance based on mocked tests or build alone.

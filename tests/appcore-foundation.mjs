@@ -47,8 +47,8 @@ assert.equal((await client.registerDevice({storage,now:now+5000,fetchImpl:()=>{
 }})).status,'deferred');
 console.log('PASS owner-paired pilot registration and heartbeat cooldown');
 
-assert.equal(client.identity.buildNumber,62007);
-assert.equal(client.identity.version,'6.2.6');
+assert.equal(client.identity.buildNumber,62018);
+assert.equal(client.identity.version,'6.2.17');
 const read=(p)=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 assert.match(read('platform/android/app/src/main/java/com/sona3/app/MainActivity.java'),/onRequestPermissionsResult/);
 assert.doesNotMatch(read('platform/android/app/src/main/java/com/sona3/app/MainActivity.java'),/addFlags\(WindowManager.LayoutParams.FLAG_SECURE\)/);
@@ -57,7 +57,8 @@ console.log('PASS pilot release identity, permission continuation and dedicated 
 
 assert.match(read('service-worker.js'),/if\(IS_PILOT\) await self.skipWaiting\(\)/);
 assert.match(read('service-worker.js'),/IS_PILOT && \(relative.startsWith/);
-assert.match(read('shared/push/client.mjs'),/registration.showNotification/);
+assert.match(read('shared/push/client.mjs'),/Sona3BroadcastDisplay\.legacy/);
+assert.match(read('shared/push/broadcast-display.js'),/registration.showNotification/);
 console.log('PASS pilot-only cache transition and foreground notification wiring');
 
 assert.match(read('shared/push/client.mjs'),/type:'classic'/);

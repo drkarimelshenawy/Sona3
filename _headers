@@ -13,6 +13,11 @@
 /service-worker.js
   Cache-Control: no-cache, no-store, must-revalidate
 
+/version.json
+  Cache-Control: no-cache, no-store, must-revalidate
+  Access-Control-Allow-Origin: https://appcore-2026.web.app
+  Vary: Origin
+
 /config/*
   Cache-Control: no-cache, must-revalidate
 

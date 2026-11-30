@@ -1,0 +1,2 @@
+# Sona3 6.2.16 / 62017
+Android delivery of public AppCore announcements from commit 84ad8a1. No new feature changes beyond aligned release identity; same application ID and approved original signer. Public announcement banner fetches validated public bulletin, supports dismiss and revision deduplication, and respects maintenance/disable flag. Build checks and signature verification required before normal GitHub Release. No AppCore, Firestore, production Web deployment or update policy changes in this delivery. Actual on-device announcement visibility remains a field test.

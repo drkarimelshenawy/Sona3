@@ -1,4 +1,4 @@
-import {writeFile} from 'node:fs/promises';
+import {readFile,writeFile} from 'node:fs/promises';
 const env=process.env;
 const required=(name,regex)=>{
  const value=env[name]??'';
@@ -22,6 +22,9 @@ await writeFile(new URL('../config/appcore-push.mjs',import.meta.url),'// Genera
 const {readPushConfig}=await import('../shared/push/config.mjs');
 readPushConfig();
 if(mode==='web'){
+ const marker=JSON.parse(await readFile(new URL('../version.json',import.meta.url),'utf8'));
+ const worker=await readFile(new URL('../shared/push/worker.js',import.meta.url),'utf8');
+ if(!worker.includes('const SONA3_WEB_BUILD='+marker.versionCode+';'))throw Error('Push worker version drift');
  const {options}=readPushConfig();
  const sdk='https://www.gstatic.com/firebasejs/11.10.0/';
  for(const name of ['firebase-app-compat.js','firebase-messaging-compat.js']){

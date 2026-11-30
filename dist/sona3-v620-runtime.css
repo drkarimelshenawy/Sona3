@@ -1,3 +1,10 @@
+/* ===== css/core/sona3-appcore-update.css ===== */
+.sona3-update-card{position:fixed;inset:auto 1rem 1rem;z-index:9999;max-width:520px;margin:auto;padding:1rem 1.25rem;border:1px solid #d8c58c;border-radius:18px;background:#fff;color:#092b50;box-shadow:0 12px 35px #001c3455;font:inherit;text-align:start;direction:inherit}
+.sona3-update-card strong{display:block;font-size:1.2rem}.sona3-update-card p{margin:.55rem 0;white-space:pre-wrap;overflow-wrap:anywhere}.sona3-update-card button{margin:.5rem .25rem 0;padding:.65rem 1rem;border:0;border-radius:10px;background:#082b5d;color:#fff;font:inherit;cursor:pointer}.sona3-update-card button+button{background:transparent;color:inherit;border:1px solid currentColor}.sona3-update-card button:disabled{opacity:.65;cursor:wait}
+@media(prefers-color-scheme:dark){.sona3-update-card{background:#112a45;color:#f5f5ef;border-color:#b79948;box-shadow:0 12px 35px #0008}.sona3-update-card button{background:#d5b65c;color:#10253d}}
+@media(max-width:430px){.sona3-update-card{inset:auto .5rem .5rem;padding:.8rem;max-height:70vh;overflow:auto}}
+
+
 /* ===== css/extracted/sona3-v081-inline-css.css ===== */
 /* ============================================================
    CSS INDEX — V459_CSS_CLEANUP_BATCH

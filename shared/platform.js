@@ -12,16 +12,15 @@
   let nextRequest = 0;
   const pending = new Map();
 
-  function invoke(op, fields = {}, wait=15000) {
+  function invoke(op, fields = {}, wait=15000, onProgress) {
     return new Promise((resolve, reject) => {
       const id = ++nextRequest;
-      const timeout = global.setTimeout(() => {
-        pending.delete(id);
-        reject(Error('تعذر إتمام العملية على Android'));
-      }, wait);
-      pending.set(id, {resolve, reject, timeout});
-      try { bridge.postMessage(JSON.stringify({id, op, ...fields})); }
-      catch (error) { global.clearTimeout(timeout); pending.delete(id); reject(error); }
+      const timeout=global.setTimeout(()=>{
+        pending.delete(id);const error=Error('تعذر إتمام العملية على Android');error.code='native_timeout';reject(error);
+      },wait);
+      pending.set(id,{resolve,reject,timeout});
+      try{bridge.postMessage(JSON.stringify({id,op,...fields}));}
+      catch(error){global.clearTimeout(timeout);pending.delete(id);reject(error);}
     });
   }
 
@@ -34,7 +33,7 @@
       pending.delete(reply.id);
       global.clearTimeout(request.timeout);
       if (reply.ok) request.resolve(reply.value);
-      else {const e=Error('تعذر إتمام العملية على Android');e.code=/^[a-z_-]{1,60}$/.test(reply.code??'')?reply.code:'native-operation-failed';request.reject(e);}
+      else {const e=Error('تعذر إتمام العملية على Android');e.code=/^[a-z0-9_-]{1,60}$/.test(reply.code??'')?reply.code:'native-operation-failed';request.reject(e);}
     };
   }
 
@@ -123,12 +122,20 @@
     shareBlob: android ? (blob, name) => sendBlob('share', blob, name) : null,
     viewPdf: android ? (blob, name) => sendBlob('pdf', blob, name) : null,
     print: async () => { if (android) await invoke('print'); else global.print(); },
+    nativeVersion: android ? () => invoke("native-version") : null,
+    pushPermission: android ? () => invoke("push-permission") : null,
+    operationalConsent: android ? (metrics,broadcast) => invoke("operational-consent",{metrics,broadcast}) : null,
+    operationalMetrics: android ? () => invoke("operational-metrics") : null,
+    broadcastTopics: android ? enabled => invoke("broadcast-topics",{enabled},90000) : null,
     enablePush: android ? interactive => invoke("push-enable",{interactive:interactive===true},120000) : null,
     disablePush: android ? () => invoke("push-disable") : null,
     statePilotMetrics: android ? enabled => invoke("metrics-consent",{enabled}) : null,
     peekPilotCrashes: android ? () => invoke("metrics-peek") : null,
     ackPilotCrashes: android ? count => invoke("metrics-ack",{count}) : null,
-    verifyUpdate: android ? release => invoke("verify-update",release,180000) : null,
+    startUpdate: android ? release => invoke("start-update",release) : null,
+    updateStatus: android ? () => invoke("update-status") : null,
+    installUpdate: android ? () => invoke("install-update") : null,
+    cancelUpdate: android ? () => invoke("cancel-update") : null,
     networkOnline: () => android ? online : navigator.onLine,
     setNetworkOnline(value) {
       if (!android || online === Boolean(value)) return;

@@ -8,7 +8,8 @@ const manifestPath = path.join(root, "scripts", "runtime-bundle-sources.json");
 const distDir = path.join(root, "dist");
 const cssOutput = "dist/sona3-v620-runtime.css";
 const jsOutput = "dist/sona3-v620-runtime.js";
-const buildQuery = "v620rem2";
+const releaseIdentity = JSON.parse(fs.readFileSync(path.join(root,"version.json"),"utf8"));
+const buildQuery = `v${releaseIdentity.versionName}-b${releaseIdentity.versionCode}`;
 
 function unique(values) {
   return [...new Set(values)];

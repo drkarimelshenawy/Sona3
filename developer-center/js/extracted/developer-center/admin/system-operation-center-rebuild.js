@@ -118,7 +118,7 @@
     });
   }
   function localSettingsMap(){
-    var version = String(CONFIG.appVersion || window.__SONA3_APP_VERSION__ || 'v6.2.0');
+    var version = String(CONFIG.appVersion || window.__SONA3_APP_VERSION__ || 'v6.2.17');
     return {
       appName: CONFIG.appName || 'منظومة الحالات',
       appSubtitle: CONFIG.appShortName || '',
@@ -627,7 +627,7 @@
     var systemName = map['identity.systemName'] || map['appName'] || '';
     var orgName = map['identity.orgName'] || '';
     var shortName = map['identity.shortName'] || orgName || '';
-    var version = String(CONFIG.appVersion || 'v6.2.0');
+    var version = String(CONFIG.appVersion || 'v6.2.17');
     var accent = map['design.accentColor'] || legacySetting('primaryColor', '') || map['primaryColor'] || '';
     var secondary = legacySetting('secondaryColor', '#2563eb') || '#2563eb';
     var loginTitle = map['texts.loginTitle'] || systemName;
@@ -1307,7 +1307,7 @@
       '<div class="soc2-card-actions"><button type="submit" class="soc2-btn primary">حفظ شاشة الدخول</button></div></form>';
   }
   function renderOtherIdentityPane(){
-    var version = String(CONFIG.appVersion || 'v6.2.0');
+    var version = String(CONFIG.appVersion || 'v6.2.17');
     var maintenanceTitle = settingVal('texts.maintenanceTitle','المنظومة في وضع الصيانة');
     var accessDenied = settingVal('texts.accessDenied','ليس لديك صلاحية لتنفيذ هذا الإجراء');
     var accessEditable = settingCanEdit('texts.accessDenied');
@@ -1488,7 +1488,7 @@
   function runHealthChecks(){
     var checks = [
       {name:'جلسة المالك',run:function(){return Promise.resolve(isSuperAdmin()&&accessToken()?{status:'ok',message:'تم التحقق من الحساب والصلاحية من الخادم.'}:{status:'failed',message:'لا توجد جلسة مالك موثقة.'});}},
-      {name:'تطابق الإصدار',run:function(){var expected='v6.2.0',actual=String(CONFIG.appVersion||'');return Promise.resolve(actual===expected?{status:'ok',message:'الإصدار التنفيذي متطابق: '+expected}:{status:'failed',message:'الإصدار الفعلي '+actual+' لا يطابق '+expected+'.'});}},
+      {name:'تطابق الإصدار',run:function(){var expected='v6.2.17',actual=String(CONFIG.appVersion||'');return Promise.resolve(actual===expected?{status:'ok',message:'الإصدار التنفيذي متطابق: '+expected}:{status:'failed',message:'الإصدار الفعلي '+actual+' لا يطابق '+expected+'.'});}},
       tableHealthCheck('تهيئة استمارة الحالة','case_form_sections','id,section_key'),
       tableHealthCheck('تهيئة استمارة الحالة','case_fields','id,field_key'),
       tableHealthCheck('تهيئة القوائم','lookup_lists','id,list_key'),

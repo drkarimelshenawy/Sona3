@@ -155,12 +155,17 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private static boolean trustedHomeOrigin(Uri uri) {
+        return uri!=null&&"https".equals(uri.getScheme())&&"appassets.androidplatform.net".equals(uri.getHost())
+            &&uri.getUserInfo()==null&&(uri.getPort()==-1||uri.getPort()==443);
+    }
     private void attachBridge() {
         WebViewCompat.addWebMessageListener(web, "Sona3Native", Collections.singleton(ORIGIN),
             (view, message, source, mainFrame, reply) -> {
-                String current = view.getUrl();
-                if (!mainFrame || !ORIGIN.equals(source.toString())
-                    || !(ORIGIN.concat("/index.html").equals(current) || ORIGIN.concat("/").equals(current))) return;
+                // Match the trusted origin and document path, not the SPA fragment.
+                if (!mainFrame || !trustedHomeOrigin(source)) return;
+                Uri current=Uri.parse(view.getUrl()==null?"":view.getUrl());
+                if(!trustedHomeOrigin(current)||!("/index.html".equals(current.getPath())||"/".equals(current.getPath())))return;
                 int id = -1;
                 try {
                     String data = message.getData();
@@ -199,9 +204,23 @@ public final class MainActivity extends Activity {
                         case "metrics-ack":
                             PilotCrashCounter.ack(this,request.getInt("count"));
                             break;
-                        case "verify-update":
-                            VerifiedPilotApk.fetch(this,request.getString("url"),request.getString("sha256"),request.getInt("code"),id,reply);
-                            return;
+                        case "start-update":
+                            reply.postMessage(new JSONObject().put("id",id).put("ok",true).put("value",VerifiedPilotApk.start(this,request)).toString());return;
+                        case "update-status":
+                            reply.postMessage(new JSONObject().put("id",id).put("ok",true).put("value",VerifiedPilotApk.status(this)).toString());return;
+                        case "install-update":
+                            reply.postMessage(new JSONObject().put("id",id).put("ok",true).put("value",VerifiedPilotApk.install(this)).toString());return;
+                        case "cancel-update": VerifiedPilotApk.cancel(this); break;
+                        case "native-version":
+                            reply.postMessage(new JSONObject().put("id",id).put("ok",true).put("value",BuildConfig.VERSION_CODE).toString());return;
+                        case "push-permission":
+                            reply.postMessage(new JSONObject().put("id",id).put("ok",true).put("value",PilotMessagingService.permitted(this)).toString());return;
+                        case "operational-consent":
+                            AppCoreV2State.consent(this,request.getBoolean("metrics"),request.getBoolean("broadcast"));break;
+                        case "operational-metrics":
+                            reply.postMessage(new JSONObject().put("id",id).put("ok",true).put("value",AppCoreV2State.metrics(this)).toString());return;
+                        case "broadcast-topics":
+                            PilotMessagingService.topics(this,request.getBoolean("enabled"),id,reply);return;
                         case "push-enable":
                             PilotMessagingService.enable(this, request.optBoolean("interactive"), id, reply);
                             return;
@@ -211,8 +230,10 @@ public final class MainActivity extends Activity {
                         default: throw new IllegalArgumentException("Unknown operation");
                     }
                     reply.postMessage(new JSONObject().put("id", id).put("ok", true).toString());
+                } catch (VerifiedPilotApk.UpdateError error) {
+                    reply.postMessage("{\"id\":"+id+",\"ok\":false,\"code\":"+JSONObject.quote(error.code)+"}");
                 } catch (Exception error) {
-                    reply.postMessage("{\"id\":" + id + ",\"ok\":false}");
+                    reply.postMessage("{\"id\":" + id + ",\"ok\":false,\"code\":\"native_operation_failed\"}");
                 }
             });
     }
@@ -227,6 +248,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        noteNotificationOpen(getIntent());
         PilotCrashCounter.install(getApplicationContext());
         getWindow().setStatusBarColor(Color.TRANSPARENT);
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
@@ -286,6 +308,7 @@ public final class MainActivity extends Activity {
                 try {
                     InputStream stream = getAssets().open("web" + path);
                     String mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(android.webkit.MimeTypeMap.getFileExtensionFromUrl(path));
+                    if(path.endsWith(".mjs"))mime="text/javascript";
                     return new WebResourceResponse(mime == null ? "application/octet-stream" : mime, "UTF-8", stream);
                 } catch (Exception ignored) { return localNotFound(); }
             }
@@ -338,8 +361,15 @@ public final class MainActivity extends Activity {
         return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
             Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
     }
+    private void noteNotificationOpen(Intent intent){
+        if(intent==null)return;
+        String id=intent.getStringExtra("sona3ReceiptId");
+        if(AppCoreV2State.valid(id))AppCoreV2State.event(this,id,true);
+        intent.removeExtra("sona3ReceiptId");
+    }
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        noteNotificationOpen(intent);
         if (isHomeLink(intent)) setIntent(intent);
     }
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -393,7 +423,13 @@ public final class MainActivity extends Activity {
         }
         super.onStop();
     }
-    @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); }
+    @Override protected void onResume() {
+        super.onResume();
+        if(web!=null){
+            web.onResume();
+            if(pageReady)web.evaluateJavascript("window.dispatchEvent(new Event('sona3-native-resume'))",null);
+        }
+    }
     @Override protected void onDestroy() {
         if (fileCallback != null) fileCallback.onReceiveValue(null);
         if (bootstrap != null) bootstrap.remove();

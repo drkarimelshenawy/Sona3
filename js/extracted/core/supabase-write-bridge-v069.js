@@ -525,6 +525,8 @@
 
 	  window.submitForm = async function(){
     if(typeof userHasPermission === "function" && !userHasPermission("canAdd")){ toast("ليس لديك صلاحية إضافة حالات", "error"); return; }
+    if(window.Sona3AppCore&&!(await window.Sona3AppCore.allowOnlineService()))return;
+    const savedEpoch=window.Sona3AppCore?.workEpoch('add');
     const data = collectAddData();
     if(!requireCaseName(data, "add")) return;
     if(!validateCanonicalNumbers(data, "add", null)) return;
@@ -552,6 +554,7 @@
       if(msg) msg.innerHTML = '<div class="result-card">تم حفظ الحالة وكل حقولها' + imageWarning + '</div>';
       toast(imageWarning ? "تم حفظ الحالة والبيانات؛ راجع تنبيه الصورة" : "تم حفظ الحالة وكل بياناتها", imageWarning ? "warning" : "success", imageWarning ? 5500 : 3000);
       safe(function(){ if(typeof resetAddFormAfterSave === "function") resetAddFormAfterSave(); });
+      if(!imageWarning)window.Sona3AppCore?.savedWork('add',savedEpoch);
       refreshAfterWrite();
     }catch(e){
       if(typeof hideLoader === "function") hideLoader();
@@ -563,6 +566,8 @@
 	  window.saveEdit = async function(){
     if(typeof userHasPermission === "function" && !userHasPermission("canEdit")){ if(typeof showPermissionDenied === "function") showPermissionDenied(); return; }
     if(!selectedRowForEdit){ toast("لا توجد حالة محددة للتعديل", "warning"); return; }
+    if(window.Sona3AppCore&&!(await window.Sona3AppCore.allowOnlineService()))return;
+    const savedEpoch=window.Sona3AppCore?.workEpoch('editModal');
     const data = collectEditData();
     if(!requireCaseName(data, "edit")) return;
     if(!validateCanonicalNumbers(data, "edit", selectedRowForEdit)) return;
@@ -591,6 +596,7 @@
       await reloadCaseRow(id, fallbackRow, false);
       toast(imageWarning || "تم تعديل الحالة وحفظ كل بياناتها في معاملة واحدة", imageWarning ? "warning" : "success", imageWarning ? 5500 : 3000);
       if(typeof closeEditModal === "function") closeEditModal();
+      if(!imageWarning)window.Sona3AppCore?.savedWork('editModal',savedEpoch);
       refreshAfterWrite();
     }catch(e){
       if(typeof hideLoader === "function") hideLoader();
@@ -604,6 +610,7 @@
       ? window.SONA3_SESSION_MANAGER.hasPermission("canDelete")
       : (typeof window.userHasPermission === "function" && window.userHasPermission("canDelete"));
     if(!allowed){ toast(CASE_DELETE_POLICY_LABEL, "error", 5000); return; }
+    if(window.Sona3AppCore&&!(await window.Sona3AppCore.allowOnlineService()))return;
     const label = row && (row[1] || row[10]) || "الحالة";
     if(!confirm("تأكيد الحذف الآمن للحالة: " + label + "\n\nستُخفى الحالة من القوائم مع الاحتفاظ بسجلها وبياناتها للرجوع والمراجعة.")) return;
     try{

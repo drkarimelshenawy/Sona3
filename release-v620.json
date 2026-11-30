@@ -1,10 +1,10 @@
 {
-  "version": "v6.2.0",
-  "release": "v6.2.0",
-  "build": "v620-20260730-remediation2",
-  "cache_build_key": "sona3-v620-20260730-remediation2",
-  "base": "v6.2.0 audited source",
-  "date": "2026-07-30",
+  "version": "v6.2.17",
+  "release": "v6.2.17",
+  "build": "v6.2.17-b62018",
+  "cache_build_key": "sona3-v6.2.17-b62018",
+  "base": "v6.2.16 + final selected integration",
+  "date": "2026-12-01",
   "production": true,
   "scope": [
     "central-version-owner",
@@ -28,7 +28,9 @@
     "wcag-aa-contrast-fixes",
     "pwa-atomic-offline-shell",
     "mobile-touch-targets",
-    "unsupported-developer-tools-removed"
+    "unsupported-developer-tools-removed",
+    "public-appcore-announcement-banner",
+    "final-selected-appcore-integration"
   ],
   "database_changes": false,
   "replacement_delivery": true

@@ -1,0 +1,10 @@
+.sona3-update-card{position:fixed;inset:auto 1rem 1rem;z-index:9999;max-width:520px;margin:auto;padding:1rem 1.25rem;border:1px solid #d8c58c;border-radius:18px;background:#fff;color:#092b50;box-shadow:0 12px 35px #001c3455;font:inherit;text-align:start;direction:inherit}
+.sona3-update-card strong{display:block;font-size:1.2rem}.sona3-update-card p{margin:.55rem 0;white-space:pre-wrap;overflow-wrap:anywhere}.sona3-update-card button{margin:.5rem .25rem 0;padding:.65rem 1rem;border:0;border-radius:10px;background:#082b5d;color:#fff;font:inherit;cursor:pointer}.sona3-update-card button+button{background:transparent;color:inherit;border:1px solid currentColor}.sona3-update-card button:disabled{opacity:.65;cursor:wait}
+@media(prefers-color-scheme:dark){.sona3-update-card{background:#112a45;color:#f5f5ef;border-color:#b79948;box-shadow:0 12px 35px #0008}.sona3-update-card button{background:#d5b65c;color:#10253d}}
+@media(max-width:430px){.sona3-update-card{inset:auto .5rem .5rem;padding:.8rem;max-height:70vh;overflow:auto}}
+
+.sona3-update-card [hidden]{display:none!important}.sona3-update-card progress{display:block;width:100%;height:14px;accent-color:#176c9e;direction:ltr;margin:.75rem 0 .2rem}.sona3-update-card .sona3-update-figures{text-align:center;font-weight:700;font-variant-numeric:tabular-nums;direction:ltr}.sona3-update-card .sona3-update-hint{display:block;font-size:.82em;opacity:.9;line-height:1.5}.sona3-update-card .sona3-update-status{font-weight:600}.sona3-update-card button:disabled{cursor:default}
+@media(prefers-color-scheme:dark){.sona3-update-card progress{accent-color:#d5b65c}}
+
+/* Shared design geometry, also applied when this stylesheet is loaded dynamically. */
+.sona3-update-card{border-radius:16px;padding:16px}.sona3-update-card button{min-height:44px;border-radius:10px;font-weight:700;margin-inline:0 8px}.sona3-update-card button:focus-visible{outline:2px solid currentColor;outline-offset:2px}@media(max-width:480px){.sona3-update-card button{min-height:48px}}

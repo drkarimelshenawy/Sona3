@@ -1,0 +1,13 @@
+/* AppCore v1 geometry, preserving Sona3 palette and feature-specific controls. */
+:root{--ac-space-1:4px;--ac-space-2:8px;--ac-space-3:12px;--ac-space-4:16px;--ac-space-5:24px;--ac-control:44px;--ac-control-radius:10px;--ac-card-radius:16px}
+@media screen {
+.modal-box,.notification-modal-box,.login-card,.home-hero-card,.home-follow-card,.home-stat-card,.home-activity-card,.search-simple-card,.add-section-card{border-radius:var(--ac-card-radius)}
+.modal-actions{gap:var(--ac-space-2);flex-wrap:wrap}
+.modal-actions>.btn,.login-submit-btn,.search-main-btn{min-height:var(--ac-control);border-radius:var(--ac-control-radius);line-height:1.5;font-weight:700}
+.login-card input:not([type=checkbox]):not([type=radio]),.modal-box input:not([type=checkbox]):not([type=radio]):not([type=file]),.modal-box select,.modal-box textarea{min-height:var(--ac-control);border-radius:var(--ac-control-radius)}
+.modal-actions>.btn:focus-visible,.login-submit-btn:focus-visible,.search-main-btn:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.sona3-update-card{border-radius:var(--ac-card-radius);padding:var(--ac-space-4)}
+.sona3-update-card button{min-height:var(--ac-control);border-radius:var(--ac-control-radius);font-weight:700;margin-inline:0 var(--ac-space-2)}
+.sona3-update-card button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media(max-width:480px){.modal-actions>.btn{flex:1 1 130px;min-width:0;white-space:normal}.sona3-update-card button{min-height:48px}}
+}

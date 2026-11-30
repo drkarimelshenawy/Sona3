@@ -253,6 +253,8 @@ initDistributionAndDelivery = async function(){
 };
 
 saveDeliveryCampaign = async function(){
+    if(window.Sona3AppCore&&!(await window.Sona3AppCore.allowOnlineService()))return;
+    const savedEpoch=window.Sona3AppCore?.workEpoch('dtCreateDistributionBox');
     if(!userCanManageDistribution()){
         showPermissionDenied();
         return;
@@ -296,6 +298,7 @@ saveDeliveryCampaign = async function(){
         hideLoader();
         renderDeliveryAll();
         showToast(result.message || "تم حفظ التوزيع في Supabase", "success");
+        window.Sona3AppCore?.savedWork("dtCreateDistributionBox",savedEpoch);
     }catch(err){
         hideLoader();
         showToast(err.message || "تعذر حفظ التوزيع في Supabase. لن يتم تعديل Google Sheet.", "error", 7500);

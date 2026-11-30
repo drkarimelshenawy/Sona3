@@ -4,10 +4,11 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const expectedVersion = "v6.2.0";
-const expectedBuild = "v620-20260730-remediation2";
+const marker = JSON.parse(fs.readFileSync(path.join(root,"version.json"),"utf8"));
+const expectedVersion = `v${marker.versionName}`;
+const expectedBuild = `${expectedVersion}-b${marker.versionCode}`;
 const expectedCache = `sona3-${expectedBuild}`;
-const expectedQuery = "v620rem2";
+const expectedQuery = expectedBuild;
 const failures = [];
 
 function fail(message) {
@@ -89,9 +90,8 @@ const developerHtml = validateHtml("developer-center/index.html");
 const mainScripts = [...mainHtml.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/gi)].map((match) => match[1]);
 const mainStyles = [...mainHtml.matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*\bhref="([^"]+)"/gi)].map((match) => match[1]);
 if (mainScripts.length !== 6) fail(`index.html: expected 6 scripts, found ${mainScripts.length}`);
-if (mainStyles.filter((value) => !/^https?:/i.test(value)).length !== 2) {
-  fail("index.html: expected two local stylesheets");
-}
+const localStyles=mainStyles.filter(value=>!/^https?:/i.test(value)).map(value=>value.split("?")[0]);
+if(JSON.stringify(localStyles)!==JSON.stringify(["css/core/sona3-early-safety-v620.css","dist/sona3-v620-runtime.css","css/core/appcore-design-v1.css"]))fail("index.html: unexpected local stylesheets");
 if (!mainScripts.every((value) => value.includes(`build=${expectedQuery}`))) {
   fail("index.html: inconsistent JavaScript build query");
 }
@@ -127,6 +127,16 @@ for (const relative of versionFiles) {
 }
 
 const versionOwner = read("js/extracted/release/sona3-v620-release.js");
+// Canonical marker is checked against every active delivery identity; drift blocks release.
+if(marker.schemaVersion!==2||marker.projectId!=="sona3"||marker.platform!=="web"||!/^\d+\.\d+\.\d+$/.test(marker.versionName)||!Number.isSafeInteger(marker.versionCode)||marker.versionCode<=0)fail("Invalid canonical release identity");
+if(JSON.parse(read("package.json")).version!==marker.versionName||JSON.parse(read("manifest.json")).version!==expectedVersion)fail("Package/PWA version drift");
+const gradle=read("platform/android/app/build.gradle");
+if(!gradle.includes("versionCode "+marker.versionCode+"; versionName '"+marker.versionName+"'"))fail("Android version drift");
+if(!read("shared/appcore.js").includes("version:'"+marker.versionName+"', buildNumber:"+marker.versionCode))fail("AppCore version drift");
+if(!read("service-worker.js").includes("SONA3_WEB_VERSION_CODE = "+marker.versionCode+";")||!read("service-worker.js").includes('SONA3_SW_VERSION = "'+expectedCache+'"'))fail("Worker version drift");
+if(!versionOwner.includes('DEFAULT_VERSION = "'+expectedVersion+'"'))fail("Runtime version drift");
+for(const id of ["loginVersionBadge","sidebarVersionBadge","homeVersionChip","designAppVersion"]){const line=mainHtml.split("\n").find(l=>l.includes('id="'+id+'"'));if(!line?.includes(expectedVersion))fail("Static version drift: "+id);}
+if(!read("developer-center/js/extracted/developer-center/admin/system-operation-center-rebuild.js").includes("var expected='"+expectedVersion+"'"))fail("Developer diagnostics version drift");
 if (/localStorage\.getItem\(["']sona3\.runtime\.version/.test(versionOwner)) {
   fail("Runtime version owner reads a localStorage version");
 }

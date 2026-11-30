@@ -260,7 +260,7 @@ function applyDesignSettings(){
 /* ===== B17) Settings: design / theme / version ===== */
 function getDesignVersionFallback(){
     if(typeof window.sona3GetAppVersion === "function"){ return window.sona3GetAppVersion(); }
-    return String(window.__SONA3_APP_VERSION__ || (window.SONA3_CONFIG && window.SONA3_CONFIG.appVersion) || "v6.2.0");
+    return String(window.__SONA3_APP_VERSION__ || (window.SONA3_CONFIG && window.SONA3_CONFIG.appVersion) || "v6.2.17");
 }
 
 function loadDesignSettingsForm(){

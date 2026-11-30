@@ -1,6 +1,9 @@
+import './operational-state.js';
+import './broadcast-display.js';
 import {readPushConfig} from './config.mjs';
 import {initializeApp,getApps} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {getMessaging,getToken,deleteToken,onMessage,isSupported} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-messaging.js';
+const currentBuild=()=>globalThis.Sona3AppCore?.identity?.buildNumber;
 let messaging;
 let boot;
 const fail=code=>Object.assign(Error(code),{code});
@@ -23,7 +26,7 @@ async function verifyPushWorker(registration){
     const channel=new MessageChannel();
     const finish=value=>{clearTimeout(timer);channel.port1.close();resolve(value);};
     const timer=setTimeout(()=>finish(false),1200);
-    channel.port1.onmessage=e=>finish(e.data?.type==='sona3-push-ready'&&e.data?.implementation==='classic-compat-11.10.0');
+    channel.port1.onmessage=e=>finish(e.data?.type==='sona3-push-ready'&&e.data?.implementation==='classic-compat-11.10.0'&&Number.isSafeInteger(currentBuild())&&e.data?.build===currentBuild());
     try{worker.postMessage({type:'sona3-push-health'},[channel.port2]);}catch{finish(false);}
    });
    if(ready)return;
@@ -39,16 +42,18 @@ async function setup(){
   const app=getApps().find(a=>a.name==='sona3-pilot')??initializeApp(options,'sona3-pilot');
   messaging=getMessaging(app);
   let registration;try{registration=await navigator.serviceWorker.register(new URL('./worker.js',import.meta.url),{type:'classic',scope:'/shared/push/',updateViaCache:'none'});}catch(error){throw fail(error?.name==='SecurityError'?'worker-security':'worker-registration-failed');}
+  await registration.update().catch(()=>{});
   await waitForActive(registration);
   // An active old module worker is not sufficient: require the new worker's initialization receipt.
   await verifyPushWorker(registration);
-  onMessage(messaging,message=>{
+  onMessage(messaging,async message=>{
    const d=message?.data;
+   try{if(await globalThis.Sona3BroadcastDisplay.display(message,registration,currentBuild()))return;}catch{return}
    if(d?.type==='sona3_test'){
     window.dispatchEvent(new Event('sona3:pilot-notification'));
-    registration.showNotification('صُنّاع الحياة',{body:'إشعار AppCore اختباري',icon:'/assets/icons/icon-192.png',tag:'sona3-pilot-test',renotify:false}).catch(()=>{});
+    globalThis.Sona3BroadcastDisplay.legacy(message,registration,'صُنّاع الحياة','إشعار AppCore اختباري','sona3-pilot-test').catch(()=>{});
    }else if(d?.type==='sona3_notice'&&typeof d.title==='string'&&d.title.trim()&&d.title.length<=80&&typeof d.body==='string'&&d.body.trim()&&d.body.length<=400){
-    registration.showNotification(d.title,{body:d.body,icon:'/assets/icons/icon-192.png',tag:'sona3-notice',renotify:false}).catch(()=>{});
+    globalThis.Sona3BroadcastDisplay.legacy(message,registration,d.title,d.body,'sona3-notice').catch(()=>{});
    }
   });
   return {registration,vapidKey};

@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+import {installationReport} from '../shared/appcore-v2/dashboard/installation-contract.mjs';
+import {createInstallationReporter} from '../shared/appcore-v2/sdk/web/installation-v2.mjs';
+import {providerTarget} from '../shared/appcore-v2/dashboard/broadcast-contract.mjs';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+let time=10000000,allowed=true,writes=[],deleted=[];
+const reporter=createInstallationReporter({db:{},doc:(...p)=>p.slice(1).join('/'),setDoc:async(p,d)=>writes.push([p,d]),deleteDoc:async p=>deleted.push(p),serverTimestamp:()=>123,getInstallationUid:async()=>'same-anonymous-id',hasConsent:async()=>allowed,clock:()=>time});
+const base={projectId:'sona3',platform:'android',versionCode:62018,features:['registration-v2']};
+assert.equal((await reporter.report(base)).state,'reported');assert.equal(writes[0][0],'universalInstallations/sona3_android/items/same-anonymous-id');assert.equal(writes[0][1].metrics,null);assert.equal(writes[0][1].pushEnabled,false);
+assert.equal((await reporter.report(base)).state,'throttled');
+assert.equal((await reporter.report({...base,pushEnabled:true,broadcastConsent:true})).state,'reported');
+assert.throws(()=>installationReport({...base,broadcastConsent:true}));
+assert.deepEqual(providerTarget('sona3','android','all',0),{topic:'appcore_v2_sona3_android_all'});
+assert.deepEqual(providerTarget('sona3','android','version',62018),{topic:'appcore_v2_sona3_android_v62018'});
+assert.throws(()=>providerTarget('sona3','web','all',0));
+allowed=false;assert.equal((await reporter.report(base)).state,'skipped');await reporter.withdraw('sona3','android');assert.equal(deleted.length,1);
+const sandbox={};vm.runInNewContext(read('shared/push/operational-state.js'),sandbox);const op=sandbox.Sona3OperationalState,s=op.empty();
+assert.equal(s.observed,false);s.registration=s.metricsConsent=true;
+assert.equal(op.reduce(s,'notificationsOpened','job'),false);
+assert.equal(op.reduce(s,'notificationsReceived','job'),true);assert.equal(op.reduce(s,'notificationsReceived','job'),false);
+assert.equal(op.reduce(s,'notificationsOpened','job'),true);assert.equal(op.reduce(s,'notificationsOpened','job'),false);
+assert.equal(op.reduce(s,'updatesSucceeded','android:62018'),true);assert.equal(op.reduce(s,'updatesSucceeded','android:62018'),false);
+assert.equal(s.counters.notificationsReceived,1);assert.equal(s.counters.notificationsOpened,1);assert.equal(s.counters.updatesSucceeded,1);
+const marker=JSON.parse(read('version.json'));assert.equal(marker.versionCode,62018);assert.match(read('service-worker.js'),/SONA3_WEB_VERSION_CODE = 62018/);assert.match(read('shared/appcore.js'),/buildNumber:62018/);
+assert.match(read('shared/push/universal.mjs'),/registerInstallation\(\{platform,versionCode:identity.buildNumber,pushToken:token\}\)/);
+assert.match(read('shared/push/worker.js'),/message.notification\)return/);
+assert.match(read('platform/android/app/src/main/java/com/sona3/app/PilotMessagingService.java'),/unsubscribeFromTopic\(VERSION\+old\)/);
+console.log('PASS official registry contract, consent, throttling, topics, deduplication and Web build identity');
+
+// The production Web marker is not accepted from stale offline storage.
+assert.match(read('service-worker.js'),/marker.versionCode!==SONA3_WEB_VERSION_CODE/);
+assert.match(read('service-worker.js'),/Version unavailable/);
+assert.match(read('shared/push/universal.mjs'),/signal:AbortSignal.timeout\(10000\)/);
+assert.match(read('shared/appcore.js'),/nativeVersion\?\.\(\)===identity.buildNumber/);
+const displays=[];const faked={Sona3OperationalState:{read:async()=>({registration:true,broadcast:true}),reserve:async()=>true,record:async()=>{},release:async()=>{}}};
+vm.runInNewContext(read('shared/push/broadcast-display.js'),faked);
+const d={type:'appcore_broadcast_v2',projectId:'sona3',appcoreNotificationId:'00000000-0000-4000-8000-000000000001',audience:'version',versionCode:'62018',title:'Test',body:'Fixture'};
+const registration={showNotification:async(...x)=>displays.push(x)};
+await faked.Sona3BroadcastDisplay.display({data:{...d,versionCode:'62011'}},registration,62018);assert.equal(displays.length,0);
+await faked.Sona3BroadcastDisplay.display({data:d},registration,62018);assert.equal(displays.length,1);
+faked.Sona3OperationalState.read=async()=>({registration:true,broadcast:false});await faked.Sona3BroadcastDisplay.display({data:d},registration,62018);assert.equal(displays.length,1);
+console.log('PASS Web version scope, local consent and stale-marker protection');
+
+const fresh=op.empty();op.defaultState(fresh);assert.equal(fresh.registration,true);assert.equal(fresh.broadcast,true);assert.equal(fresh.metricsConsent,false);
+const refused=op.empty();refused.decided=true;op.defaultState(refused);assert.equal(refused.registration,false);assert.equal(refused.broadcast,false);
+const optedIn=op.empty();optedIn.decided=optedIn.registration=optedIn.broadcast=optedIn.metricsConsent=true;op.defaultState(optedIn);assert.equal(optedIn.metricsConsent,false);assert.equal(optedIn.registration,true);assert.equal(optedIn.broadcast,true);
+console.log('PASS defaults, explicit refusal and excluded metrics disabled');
+
+assert.match(read('shared/push/worker.js'),new RegExp('SONA3_WEB_BUILD='+marker.versionCode+';'));
+assert.match(read('shared/push/client.mjs'),/e\.data\?\.build===currentBuild\(\)/);
+assert.match(read('shared/push/universal.mjs'),/const metrics=null/);
+console.log('PASS exact Web worker build and excluded telemetry contract');

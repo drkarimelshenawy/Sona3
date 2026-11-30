@@ -1,5 +1,6 @@
 {
   "css": [
+    "css/core/sona3-appcore-update.css",
     "css/extracted/sona3-v081-inline-css.css",
     "css/release/sona3-v600-release.css",
     "css/release/sona3-v603-release.css",
