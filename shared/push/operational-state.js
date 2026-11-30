@@ -32,7 +32,16 @@
   }
   return true;
  }
+ // Defaults apply only to an undecided installation; never overwrite a recorded refusal.
+ function initializeDefaults(s){
+   if(!s.decided&&!s.withdrawPending){s.decided=true;s.registration=true;s.broadcast=true;}
+   // Optional metrics keep their actual previous consent; never synthesize consent.
+   return {...s,seen:undefined};
+ }
  g.Sona3OperationalState=Object.freeze({
+  initializeDefaults:()=>transaction(initializeDefaults),
+  markNotificationPrompted:()=>transaction(s=>{s.notificationPrompted=true;}),
+  defaultState:initializeDefaults,
   read:()=>transaction(s=>({...s,seen:undefined})),
   consent:value=>transaction(s=>{
    if(s.registration&&!value.registration)s.withdrawPending=true;

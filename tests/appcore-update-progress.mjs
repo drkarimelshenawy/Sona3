@@ -26,7 +26,7 @@ let osState={...release,stage:'idle',downloaded:0,total:release.size},installCou
 function page(){
  const body=new Node('body'),document={body,documentElement:{lang:'ar'},getElementById:id=>body.children.find(n=>n.id===id&&n.isConnected)||null,createElement:t=>new Node(t)};
  const w={Sona3Platform:{id:'android',startUpdate:async()=>{starts++;osState={...osState,stage:'queued'};return osState},updateStatus:async()=>osState,installUpdate:async()=>{installCount++;if(!permission)throw Object.assign(Error(),{code:'install_permission_required'});return 'installer_opened'},cancelUpdate:async()=>{cancelCount++;osState={stage:'idle'}}},localStorage:storage,fetch:async()=>{},...clock};
- const source=read('shared/appcore.js').replace('  global.Sona3AppCore = Object.freeze({','  global.testNotice=updateNotice;global.testRestore=restoreNativeUpdate;\n  global.Sona3AppCore = Object.freeze({');
+ const source=read('shared/appcore.js').replace('  global.Sona3AppCore = Object.freeze({','  global.testNotice=updateNotice;global.testRestore=restoreNativeUpdate;global.testCheck=manualUpdateCheck;\n  global.Sona3AppCore = Object.freeze({');
  vm.runInNewContext(source,{window:w,AbortController,setTimeout,clearTimeout});w.document=document;return {w,body};
 }
 let a=page();a.w.testNotice({state:'optional',release});let card=a.body.children[0],buttons=card.children.filter(n=>n.tag==='button');
@@ -49,5 +49,21 @@ assert.match(native,/if\(!"ready"\.equals\(state\.optString\("stage"\)\)\)/);
 assert.match(native,/now-last>120000L/);
 assert.match(activity,/trustedHomeOrigin\(current\)/);assert.match(activity,/sona3-native-resume/);
 assert.doesNotMatch(ui,/operationalConsentPanel\(true\)|خصوصية خدمات AppCore/);
-assert.match(ui,/privacy\.textContent='الإشعارات والخصوصية'/);
+assert.match(ui,/notificationSettings\.append\(privacy\)/);
+assert.doesNotMatch(ui,/launch\.after\(privacy\)/);
 console.log('PASS native lifecycle, integrity, origin and privacy source guards (not a physical device test)');
+
+osState={stage:'idle'};
+let c=page(),resolveCheck;
+const checking=c.w.testCheck(()=>new Promise(resolve=>resolveCheck=resolve));
+await Promise.resolve();await Promise.resolve();
+let dialog=c.body.children[0],status=dialog.children[2],bar=dialog.children[3];
+assert.match(status.textContent,/جارٍ التحقق/);assert.equal(bar.hidden,false);
+resolveCheck({state:'unavailable',legacyFallback:true});await checking;
+assert.match(status.textContent,/لا توجد تحديثات/);assert.equal(bar.hidden,true);
+dialog.children.at(-1).onclick();
+await c.w.testCheck(async()=>({state:'unavailable',legacyFallback:false}));
+dialog=c.body.children[0];assert.match(dialog.children[2].textContent,/تعذر/);assert.equal(dialog.children[4].hidden,false);dialog.children.at(-1).onclick();
+await c.w.testCheck(async()=>({state:'optional',release}));
+dialog=c.body.children[0];assert.match(dialog.children[2].textContent,/إصدار جديد متاح/);assert.equal(dialog.children[5].hidden,false);dialog.children.at(-1).onclick();
+console.log('PASS manual update dialog checking, no update, connection failure and update available');

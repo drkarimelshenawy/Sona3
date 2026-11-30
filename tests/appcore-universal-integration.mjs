@@ -42,3 +42,8 @@ await faked.Sona3BroadcastDisplay.display({data:{...d,versionCode:'62011'}},regi
 await faked.Sona3BroadcastDisplay.display({data:d},registration,62015);assert.equal(displays.length,1);
 faked.Sona3OperationalState.read=async()=>({registration:true,broadcast:false});await faked.Sona3BroadcastDisplay.display({data:d},registration,62015);assert.equal(displays.length,1);
 console.log('PASS Web version scope, local consent and stale-marker protection');
+
+const fresh=op.empty();op.defaultState(fresh);assert.equal(fresh.registration,true);assert.equal(fresh.broadcast,true);assert.equal(fresh.metricsConsent,false);
+const refused=op.empty();refused.decided=true;op.defaultState(refused);assert.equal(refused.registration,false);assert.equal(refused.broadcast,false);
+const optedIn=op.empty();optedIn.decided=optedIn.registration=optedIn.broadcast=optedIn.metricsConsent=true;op.defaultState(optedIn);assert.equal(optedIn.metricsConsent,true);
+console.log('PASS defaults, explicit refusal and previously granted metrics consent');

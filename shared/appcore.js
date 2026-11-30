@@ -292,8 +292,16 @@
   const opsHooks=()=>({pairedPush:pairedLocally()?enablePilotPush:undefined,disablePaired:pairedLocally()?disablePilotPush:async()=>{const native=global.Sona3Platform.disablePush;if(native)await native();else await (await getPilotPushModule()).disablePush();}});
   async function automaticNotifications(interactive=false){
     try{
-      const local=await localOperational(),s=await local.read();
-      if(s.registration||s.withdrawPending){const mod=await operational();await mod.reportOperational(identity,{...opsHooks(),interactive});}
+      const local=await localOperational(),s=await local.initializeDefaults();
+      if(s.registration||s.withdrawPending){
+        const mod=await operational();
+        // Ask Android once using its own permission dialog, never change an earlier denial.
+        let requestPermission=interactive;
+        if(platform==='android'&&s.registration&&s.broadcast&&!s.withdrawPending&&!await global.Sona3Platform.pushPermission?.()){
+          if(!s.notificationPrompted){await local.markNotificationPrompted();requestPermission=true;}
+        }
+        await mod.reportOperational(identity,{...opsHooks(),interactive:requestPermission});
+      }
       else if(pairedLocally()&&!s.withdrawPending)await enablePilotPush(interactive);
     }catch{}
   }
@@ -576,8 +584,59 @@
     }catch{}
     return false;
   }
+  // Manual checks always display their own progress and outcome; no toast-only or silent activation.
+  async function manualUpdateCheck(check=checkUniversalUpdate){
+    const doc=global.document;
+    if(!doc?.body||doc.getElementById('sona3-update-check'))return;
+    const en=localLanguage()==='en',t=(ar,english)=>en?english:ar;
+    const panel=doc.createElement('aside');panel.id='sona3-update-check';panel.className='sona3-update-card';
+    panel.setAttribute('role','dialog');panel.setAttribute('aria-label',t('التحقق من وجود تحديثات','Check for updates'));
+    panel.style.zIndex='10001';
+    const title=doc.createElement('strong');title.textContent=t('التحقق من وجود تحديثات','Check for updates');
+    const current=doc.createElement('p');current.textContent=t('الإصدار الحالي: ','Current version: ')+identity.version;
+    const status=doc.createElement('p');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+    const progress=doc.createElement('progress');progress.setAttribute('aria-label',t('جارٍ التحقق','Checking'));
+    const retry=doc.createElement('button');retry.type='button';retry.textContent=t('إعادة المحاولة','Retry');retry.hidden=true;
+    const proceed=doc.createElement('button');proceed.type='button';proceed.textContent=t('عرض التحديث','View update');proceed.hidden=true;
+    const close=doc.createElement('button');close.type='button';close.textContent=t('إغلاق','Close');
+    let generation=0,closed=false,outcome=null;
+    const dismiss=()=>{closed=true;generation++;panel.remove();};
+    close.onclick=dismiss;
+    proceed.onclick=()=>{const found=outcome;dismiss();if(found)updateNotice(found);else void restoreNativeUpdate();};
+    async function run(){
+      const token=++generation;outcome=null;progress.hidden=false;retry.hidden=true;proceed.hidden=true;
+      status.textContent=t('جارٍ التحقق من وجود تحديثات...','Checking for updates…');
+      try{
+        // Existing native download must not be cancelled or superseded by a manual check.
+        const active=platform==='android'&&global.Sona3Platform.updateStatus?await global.Sona3Platform.updateStatus().catch(()=>null):null;
+        if(closed||token!==generation)return;
+        if(active&&active.stage!=='idle'&&active.versionCode>identity.buildNumber&&active.stage!=='failed'){
+          status.textContent=t('يوجد تحديث قيد التنزيل أو جاهز للتثبيت.','An update is downloading or ready to install.');
+          proceed.textContent=t('متابعة التحديث','View current update');proceed.hidden=false;return;
+        }
+        const result=await check();
+        if(closed||token!==generation)return;
+        if(['optional','required-online-services','activate-web'].includes(result.state)&&result.release){
+          outcome=result;status.textContent=t('إصدار جديد متاح: ','New version available: ')+result.release.versionName+(result.release.size?' · '+(result.release.size/1048576).toFixed(2)+' MB':'');
+          proceed.textContent=t('عرض التحديث','View update');proceed.hidden=false;
+        }else if(result.state==='unavailable'&&(result.release||result.legacyFallback)||result.state==='no-v2-record'){
+          status.textContent=t('أنت تستخدم أحدث إصدار متاح حاليًا. لا توجد تحديثات.','You are using the latest available version. No updates found.');
+        }else if(result.state==='deferred-unsaved-work'){
+          status.textContent=t('يوجد تحديث، احفظ عملك أولًا ثم أعد التحقق.','An update is available. Save your work and check again.');retry.hidden=false;
+        }else if(result.state==='client-update-required'){
+          status.textContent=t('يوجد تحديث يتطلب إصدارًا متوافقًا من التطبيق.','An update requires a compatible app version.');retry.hidden=false;
+        }else{
+          status.textContent=t('تعذر التحقق من وجود تحديثات. تحقق من الاتصال ثم أعد المحاولة.','Could not check for updates. Check your connection and retry.');retry.hidden=false;
+        }
+      }catch{
+        if(!closed&&token===generation){status.textContent=t('تعذر الاتصال بخادم التحديث. حاول مرة أخرى.','Could not reach the update server. Retry.');retry.hidden=false;}
+      }finally{if(!closed&&token===generation)progress.hidden=true;}
+    }
+    retry.onclick=run;panel.append(title,current,status,progress,retry,proceed,close);doc.body.prepend(panel);
+    await run();
+  }
   async function offerUpdate(manual=false,showMessage=manual){
-    if((updateNoticeChecked&&!manual)||!global.document?.body)return;
+    if(global.document?.getElementById('sona3-update-check')||(updateNoticeChecked&&!manual)||!global.document?.body)return;
     if(await restoreNativeUpdate())return;
     if(updateBusy)return;
     updateNoticeChecked=true;
@@ -625,9 +684,14 @@
     if(developer){
       const launch=global.document.createElement('button');
       launch.type='button';launch.className='side-item';launch.textContent='التحقق من وجود تحديثات';
-      launch.onclick=()=>{global.closeSidebar?.();void offerUpdate(true);};
+      launch.onclick=()=>{global.closeSidebar?.();void manualUpdateCheck();};
       developer.after(launch);
-      const privacy=global.document.createElement('button');privacy.type='button';privacy.className='side-item';privacy.textContent='الإشعارات والخصوصية';privacy.onclick=()=>{global.closeSidebar?.();void operationalConsentPanel().catch(()=>{});};launch.after(privacy);
+    }
+    const notificationSettings=global.document.getElementById('settings-section-notifications');
+    if(notificationSettings){
+      const privacy=global.document.createElement('button');privacy.type='button';privacy.className='btn';privacy.textContent='تفضيلات الإشعارات والخصوصية';
+      privacy.onclick=()=>void operationalConsentPanel().catch(()=>{});
+      notificationSettings.append(privacy);
     }
     void offerUpdate();
     void automaticNotifications(false);
