@@ -250,6 +250,38 @@
        typeof title!=='string'||!title||title.length>100||typeof body!=='string'||!body||body.length>1000)return null;
     return {title,body,revision};
   }
+  // Public announcements contain administrator-authored text only, never case or user data.
+  let bulletinPending=false,bulletinLast=0,bulletinSeen=0;
+  async function refreshPublicBulletin(){
+    const doc=global.document;
+    if(!doc?.body||doc.hidden||bulletinPending||Date.now()-bulletinLast<60000)return;
+    bulletinPending=true;bulletinLast=Date.now();
+    const id='sona3-appcore-bulletin';
+    try{
+      const cfg=await readConfig();
+      if(cfg.maintenance||cfg.flags?.disable_bulletins===true){doc.getElementById(id)?.remove();return}
+      const f=await readPilotDocument('publicBulletins');
+      if(!f)return;
+      const title=f.title?.stringValue,body=f.body?.stringValue,revision=Number(f.revision?.integerValue);
+      if(f.appId?.stringValue!=='sona3'||!Number.isSafeInteger(revision)||revision<1||revision<bulletinSeen)return;
+      if(f.active?.booleanValue!==true){doc.getElementById(id)?.remove();bulletinSeen=revision;return}
+      if(typeof title!=='string'||!title||title.length>100||typeof body!=='string'||!body||body.length>1000)return;
+      let dismissed=0;try{dismissed=Number(global.localStorage.getItem('appcore:bulletin:sona3:dismissed'))||0}catch{}
+      if(revision<=dismissed){doc.getElementById(id)?.remove();return}
+      if(revision===bulletinSeen&&doc.getElementById(id))return;
+      bulletinSeen=revision;doc.getElementById(id)?.remove();
+      const banner=doc.createElement('aside'),heading=doc.createElement('strong'),message=doc.createElement('p'),close=doc.createElement('button');
+      banner.id=id;banner.setAttribute('role','status');banner.style.cssText='position:fixed;inset:auto 12px max(12px,env(safe-area-inset-bottom));z-index:9000;max-width:480px;margin:auto;padding:16px;border:1px solid #b6c7da;border-radius:16px;background:#fff;color:#092b50;box-shadow:0 4px 18px #0002;direction:rtl;overflow-wrap:anywhere;max-height:40vh;overflow:auto';
+      heading.textContent=title;message.textContent=body;message.style.whiteSpace='pre-wrap';close.type='button';close.textContent='إغلاق';close.className='btn btn-light';close.onclick=()=>{try{global.localStorage.setItem('appcore:bulletin:sona3:dismissed',String(revision))}catch{}banner.remove()};
+      banner.append(heading,message,close);doc.body.append(banner);
+    }catch{}finally{bulletinPending=false}
+  }
+  if(global.document){
+    global.document.addEventListener('DOMContentLoaded',refreshPublicBulletin,{once:true});
+    global.document.addEventListener('visibilitychange',refreshPublicBulletin);
+    global.addEventListener('online',refreshPublicBulletin);
+    global.setInterval(refreshPublicBulletin,60000);
+  }
   async function readPilotRelease(options){
     const f=await readPilotDocument('pilotReleases',options);
     if(f?.appId?.stringValue!=='sona3'||f?.version?.stringValue!=='PILOT-ONLY'||
