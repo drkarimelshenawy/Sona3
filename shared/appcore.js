@@ -3,7 +3,7 @@
   'use strict';
   const projectId = 'sona3';
   const platform = global.Sona3Platform.id;
-  const identity = Object.freeze({projectId, platform, version:'6.2.10', buildNumber:62011});
+  const identity = Object.freeze({projectId, platform, version:'6.2.11', buildNumber:62012});
   const gateway = 'https://appcore-poc.dr-karimelshenawy.workers.dev/api/v1/';
   const cacheKey = 'appcore:v1:sona3:' + platform;
   const defaults = () => ({maintenance:false, flags:{}, revision:0, source:'local'});
@@ -512,6 +512,11 @@
         const errors={
           cancelled:t('تم إلغاء التنزيل. يمكنك إعادة المحاولة.','Download cancelled. You can retry.'),
           install_permission_required:t('اسمح بالتثبيت من التطبيق ثم أعد المحاولة.','Allow installation from this app, then retry.'),
+          download_stalled:t('لم يصل تقدم من محرك التنزيل؛ أوقفت المحاولة. تحقق من الاتصال ثم أعد المحاولة.','No download progress received; attempt stopped. Check connection and retry.'),
+          network_dns:t('تعذر الوصول إلى عنوان خادم التنزيل. تحقق من الشبكة أو DNS.','Download host could not be resolved. Check network or DNS.'),
+          network_tls:t('تعذر إنشاء اتصال آمن بخادم التنزيل.','Secure download connection failed.'),
+          source_forbidden:t('خادم التنزيل رفض الوصول إلى الملف.','Download server refused access.'),
+          source_not_found:t('رابط ملف التحديث غير موجود أو لم يعد متاحًا.','Update file link not found.'),
           network_timeout:t('انتهت مهلة الاتصال؛ أعد المحاولة.','Connection timed out. Retry.'),
           native_timeout:t('انتهت مهلة العملية؛ تحقق من الاتصال وأعد المحاولة.','Operation timed out. Check connection and retry.'),
           network_error:t('انقطع الاتصال أو تعذر التنزيل بعد المحاولات.','Download failed after retries. Check your connection.'),
