@@ -3,7 +3,7 @@
   'use strict';
   const projectId = 'sona3';
   const platform = global.Sona3Platform.id;
-  const identity = Object.freeze({projectId, platform, version: platform==='android'?'6.2.8':'6.2.0', buildNumber: platform==='android'?62009:62000});
+  const identity = Object.freeze({projectId, platform, version: platform==='android'?'6.2.9':'6.2.0', buildNumber: platform==='android'?62010:62000});
   const gateway = 'https://appcore-poc.dr-karimelshenawy.workers.dev/api/v1/';
   const cacheKey = 'appcore:v1:sona3:' + platform;
   const defaults = () => ({maintenance:false, flags:{}, revision:0, source:'local'});
@@ -386,59 +386,129 @@
       clearReceipt:async()=>global.sessionStorage.removeItem(receiptKey)});
     return activation.activate(outcome,{userConfirmed:true});
   }
+  const updateReceiptKey='sona3:android-update-receipt';
+  let updateBusy=false;
+  function rememberUpdate(release){
+    try{global.localStorage.setItem(updateReceiptKey,JSON.stringify({versionCode:release.versionCode,startedAt:Date.now()}));}catch{}
+  }
+  function clearUpdateReceipt(){try{global.localStorage.removeItem(updateReceiptKey);}catch{}}
+  function confirmInstalledUpdate(){
+    try{
+      const receipt=JSON.parse(global.localStorage.getItem(updateReceiptKey)||'null');
+      if(!receipt)return;
+      if(receipt.versionCode===identity.buildNumber&&Date.now()-receipt.startedAt<7*86400000){
+        clearUpdateReceipt();global.showToast?.('تم تحديث التطبيق بنجاح.');
+      }else if(receipt.versionCode<identity.buildNumber||Date.now()-receipt.startedAt>=7*86400000)clearUpdateReceipt();
+    }catch{}
+  }
   function updateNotice(outcome){
+    if(updateBusy)return;
     const release=outcome.release,web=platform==='web',required=outcome.state==='required-online-services';
-    const en=localLanguage()==='en';
+    const en=localLanguage()==='en',t=(ar,english)=>en?english:ar;
     let notice=global.document.getElementById('sona3-smart-update');
     if(notice)notice.remove();
     notice=global.document.createElement('aside');notice.id='sona3-smart-update';
-    notice.className='sona3-update-card';notice.setAttribute('role','status');
-    const heading=global.document.createElement('strong');heading.textContent=release.title||(en?'New app version available':'إصدار جديد متاح');
+    notice.className='sona3-update-card';notice.setAttribute('role','region');notice.setAttribute('aria-label',t('تحديث التطبيق','App update'));
+    const heading=global.document.createElement('strong');heading.textContent=release.title||t('إصدار جديد متاح','New app version available');
     const detail=global.document.createElement('p');
-    detail.textContent=`${identity.version} ← ${release.versionName}`+(release.size?` · ${(release.size/1048576).toFixed(1)} MB`:'');
+    const versions=global.document.createElement('bdi');versions.dir='ltr';versions.textContent=identity.version+' → '+release.versionName;
+    detail.append(versions);if(release.size)detail.append(' · '+(release.size/1048576).toFixed(2)+' MB');
     const notes=global.document.createElement('p');notes.textContent=release.notes||release.message||'';
-    const progress=global.document.createElement('p');progress.setAttribute('aria-live','polite');
-    const meter=global.document.createElement('progress');meter.hidden=true;meter.max=100;
-    const action=global.document.createElement('button');action.type='button';
-    action.textContent=web?(en?'Quick app update':'تحديث سريع للتطبيق'):(en?'Update now':'تحديث الآن');
-    const later=global.document.createElement('button');later.type='button';later.textContent=en?'Later':'لاحقًا';
-    const cancel=global.document.createElement('button');cancel.type='button';cancel.textContent=en?'Cancel download':'إلغاء التنزيل';cancel.hidden=true;
-    cancel.onclick=()=>{void global.Sona3Platform.cancelUpdate?.();cancel.disabled=true;};
+    const permission=global.document.createElement('small');permission.className='sona3-update-hint';permission.hidden=web;
+    permission.textContent=t('قد يطلب Android السماح بالتثبيت من صُنّاع الحياة. لن يُثبّت التحديث دون موافقتك.','Android may request installation permission. Installation always requires your approval.');
+    const progress=global.document.createElement('p');progress.setAttribute('aria-live','polite');progress.className='sona3-update-status';
+    const meter=global.document.createElement('progress');meter.hidden=true;meter.max=100;meter.setAttribute('aria-label',t('تقدم التنزيل','Download progress'));
+    const figures=global.document.createElement('p');figures.className='sona3-update-figures';figures.hidden=true;figures.dir='ltr';
+    const speed=global.document.createElement('small');speed.className='sona3-update-hint';speed.hidden=true;
+    const action=global.document.createElement('button');action.type='button';action.textContent=web?t('تحديث سريع للتطبيق','Quick app update'):t('تحديث الآن','Update now');
+    const later=global.document.createElement('button');later.type='button';later.textContent=t('لاحقًا','Later');
+    const cancel=global.document.createElement('button');cancel.type='button';cancel.textContent=t('إلغاء التنزيل','Cancel download');cancel.hidden=true;
+    let sampleBytes=0,sampleTime=0,rate=0,cancelling=false;
+    const clock=()=>global.performance?.now?.()??Date.now();
+    function render(value){
+      const {stage,downloaded,total}=value;
+      const amount=(downloaded/1048576).toFixed(2);
+      meter.hidden=figures.hidden=false;
+      if(total>0){
+        const percent=Math.min(100,Math.floor(downloaded*100/total));
+        meter.value=percent;figures.textContent=percent+'% · '+amount+' / '+(total/1048576).toFixed(2)+' MB';
+      }else{meter.removeAttribute('value');figures.textContent=amount+' MB';}
+      if(cancelling)return;
+      const labels={
+        connecting:t('جارٍ الاتصال بخادم التنزيل...','Connecting to download server…'),
+        retrying:t('انقطع الاتصال؛ جارٍ استئناف التنزيل أو إعادة المحاولة...','Connection interrupted; retrying or resuming…'),
+        downloading:t('جارٍ تنزيل التحديث...','Downloading update…'),
+        hash:t('اكتمل التنزيل؛ جارٍ التحقق من سلامة الملف SHA-256...','Download complete; verifying SHA-256…'),
+        signature:t('جارٍ التحقق من الحزمة وشهادة التوقيع...','Verifying package and signing certificate…'),
+        ready:t('تم التحقق؛ التحديث جاهز للتثبيت.','Verified; ready to install.'),
+        installing:t('جارٍ فتح مثبت Android...','Opening Android installer…')
+      };
+      progress.textContent=labels[stage]||labels.downloading;
+      cancel.disabled=stage==='installing';
+      const now=clock();
+      if(stage==='downloading'&&downloaded>sampleBytes&&now-sampleTime>=500){
+        const instant=(downloaded-sampleBytes)*1000/(now-sampleTime);
+        rate=rate?rate*.65+instant*.35:instant;sampleTime=now;sampleBytes=downloaded;
+      }else if(stage!=='downloading'||downloaded<sampleBytes){sampleBytes=downloaded;sampleTime=now;rate=0;}
+      speed.hidden=stage!=='downloading'||!(rate>0)||downloaded===total;
+      if(!speed.hidden){
+        const eta=total>downloaded?Math.ceil((total-downloaded)/rate):null;
+        speed.textContent=(rate/1024).toFixed(0)+' KB/s'+(eta===null?'':t(' · المتبقي تقريبًا ',' · Approx. remaining ')+Math.floor(eta/60)+':'+String(eta%60).padStart(2,'0'));
+      }
+      if(stage==='ready'||stage==='installing')rememberUpdate(release);
+    }
+    cancel.onclick=async()=>{
+      if(cancelling)return;cancelling=true;cancel.disabled=true;
+      progress.textContent=t('جارٍ إلغاء التنزيل...','Cancelling download…');
+      try{await global.Sona3Platform.cancelUpdate?.();}
+      catch{cancelling=false;cancel.disabled=false;progress.textContent=t('تعذر تأكيد الإلغاء؛ انتظر نتيجة العملية.','Cancellation could not be confirmed; check the operation result.');}
+    };
     action.onclick=async()=>{
-      action.disabled=true;
-      progress.textContent=web?(en?'Updating app…':'جارٍ تحديث التطبيق...'):(en?'Downloading and checking update…':'جارٍ تنزيل التحديث والتحقق من سلامته...');
+      if(updateBusy)return;
+      updateBusy=true;action.disabled=true;later.disabled=true;cancelling=false;sampleBytes=0;sampleTime=clock();rate=0;
+      progress.textContent=t('جارٍ تحديث التطبيق...','Updating app…');
       try{
         if(web){
           const result=await activateWeb(outcome);
           if(result.state!=='activation-requested')throw Error(result.state);
-          progress.textContent=en?'Updating app…':'جارٍ تحديث التطبيق...';
         }else{
           cancel.hidden=false;cancel.disabled=false;
+          render({stage:'connecting',downloaded:0,total:release.size||null});
           await global.Sona3Platform.verifyUpdate({url:release.url,sha256:release.sha256,code:release.versionCode,
-            size:release.size,signerSha256:release.signerSha256},value=>{
-            const amount=(value.downloaded/1048576).toFixed(1);
-            if(value.total){const percent=Math.min(100,Math.floor(100*value.downloaded/value.total));
-              meter.hidden=false;meter.value=percent;
-              progress.textContent=en?`Downloading: ${percent}% · ${amount} of ${(value.total/1048576).toFixed(1)} MB`:
-                `جارٍ التنزيل: ${percent}% · ${amount} من ${(value.total/1048576).toFixed(1)} MB`;
-            }else progress.textContent=en?`Downloaded: ${amount} MB`:`جارٍ التنزيل: ${amount} MB`;
-          });
-          progress.textContent=en?'Installer opened. We will confirm after the new app starts.':'تم فتح المثبّت؛ سنؤكد الإصدار بعد تشغيل التطبيق الجديد.';
+            size:release.size,signerSha256:release.signerSha256},render);
+          rememberUpdate(release);
+          progress.textContent=t('تم فتح المثبّت؛ أكمل التثبيت ثم افتح التطبيق الجديد.','Installer opened; finish installation and reopen the app.');
         }
-      }catch(error){progress.textContent=error?.code==='cancelled'?(en?'Download cancelled.':'تم إلغاء التنزيل.'):
-        error?.code==='install_permission_required'?(en?'Allow installation and retry.':'اسمح بالتثبيت ثم أعد المحاولة.'):
-        web?(en?'Update failed; try again.':'تعذر التحديث، حاول مرة أخرى.'):
-        (en?'Download or verification failed. Try again.':'تعذر تنزيل التحديث أو التحقق منه. حاول مرة أخرى.');}
-      finally{action.disabled=false;cancel.hidden=true;meter.hidden=true;}
+      }catch(error){
+        if(!web)clearUpdateReceipt();
+        const errors={
+          cancelled:t('تم إلغاء التنزيل. يمكنك إعادة المحاولة.','Download cancelled. You can retry.'),
+          install_permission_required:t('اسمح بالتثبيت من التطبيق ثم أعد المحاولة.','Allow installation from this app, then retry.'),
+          network_timeout:t('انتهت مهلة الاتصال؛ أعد المحاولة.','Connection timed out. Retry.'),
+          native_timeout:t('انتهت مهلة العملية؛ تحقق من الاتصال وأعد المحاولة.','Operation timed out. Check connection and retry.'),
+          network_error:t('انقطع الاتصال أو تعذر التنزيل بعد المحاولات.','Download failed after retries. Check your connection.'),
+          storage_full:t('مساحة التخزين غير كافية.','Not enough storage.'),
+          storage_error:t('تعذر حفظ ملف التحديث.','Could not save the update file.'),
+          hash_mismatch:t('فشل فحص بصمة الملف؛ لن يتم تثبيته.','File hash mismatch; installation blocked.'),
+          signature_mismatch:t('الحزمة أو التوقيع غير مطابق؛ لن يتم تثبيته.','Package or signature mismatch; installation blocked.'),
+          size_mismatch:t('حجم الملف غير مطابق؛ لن يتم تثبيته.','File size mismatch; installation blocked.'),
+          source_unavailable:t('ملف التحديث غير متاح على الخادم.','Update file unavailable on server.'),
+          invalid_source:t('مصدر التنزيل غير معتمد.','Untrusted download source.'),
+          invalid_update:t('التحديث غير صالح أو توجد عملية أخرى جارية.','Invalid update or another operation is running.'),
+          installer_unavailable:t('تعذر فتح مثبت Android.','Could not open Android installer.')
+        };
+        progress.textContent=errors[error?.code]||t('تعذر إتمام التحديث. حاول مرة أخرى.','Update failed. Try again.');
+        action.textContent=t('إعادة المحاولة','Retry');
+      }finally{updateBusy=false;action.disabled=false;later.disabled=false;cancel.hidden=true;speed.hidden=true;}
     };
-    later.onclick=()=>notice.remove();
-    notice.append(heading,detail,notes,progress,meter,action);
+    later.onclick=()=>{if(!updateBusy)notice.remove();};
+    notice.append(heading,detail,notes,permission,progress,meter,figures,speed,action);
     if(!required)notice.append(later);
     if(!web)notice.append(cancel);
     global.document.body.prepend(notice);
   }
   async function offerUpdate(manual=false){
-    if((updateNoticeChecked&&!manual)||!global.document?.body)return;
+    if(updateBusy||(updateNoticeChecked&&!manual)||!global.document?.body)return;
     updateNoticeChecked=true;
     try{
       const outcome=await checkUniversalUpdate();
@@ -456,6 +526,7 @@
     }catch{if(manual)global.alert('تعذر التحقق من وجود تحديث.');}
   }
   if(global.document)global.document.addEventListener('DOMContentLoaded',()=>{
+    if(platform==='android')confirmInstalledUpdate();
     if(platform==='web'){
       try{
         const key='sona3:web-v2-activation';const receipt=JSON.parse(global.sessionStorage.getItem(key)||'null');

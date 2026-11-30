@@ -13,6 +13,11 @@ import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.IOException;
+import java.net.SocketTimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.security.MessageDigest;
@@ -25,15 +30,28 @@ final class VerifiedPilotApk {
     private static final long LIMIT = 160L * 1024 * 1024;
     private static final AtomicBoolean downloading=new AtomicBoolean();
     private static final AtomicBoolean cancelled=new AtomicBoolean();
+    private static final AtomicReference<HttpURLConnection> activeConnection=new AtomicReference<>();
+    private static final long DOWNLOAD_LIMIT_MS=600000L;
+    private static final Pattern CONTENT_RANGE=Pattern.compile("bytes ([0-9]+)-([0-9]+)/([0-9]+)");
+    private static final class UpdateError extends IOException {
+        final String code;
+        UpdateError(String code){super(code);this.code=code;}
+    }
     private static final String SOURCE="https://github.com/drkarimelshenawy/Sona3/releases/download/";
     private static final String CENTRAL="https://github.com/drkarimelshenawy/AppCore/releases/download/appcore-sona3-";
     private static final Set<String> REDIRECTS=new HashSet<>(Arrays.asList("release-assets.githubusercontent.com","objects.githubusercontent.com"));
 
-    static void cancel(){cancelled.set(true);}
+    static void cancel(){
+        if(!downloading.get())return;
+        cancelled.set(true);
+        HttpURLConnection connection=activeConnection.get();
+        if(connection!=null)new Thread(connection::disconnect,"sona3-update-cancel").start();
+    }
     static void fetch(Activity activity, String address, String expected, int code, long expectedSize, String expectedSigner, int id, JavaScriptReplyProxy response) {
         if(!(address.matches(SOURCE.replace(".","\\.")+"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*\\.apk")
             || address.equals(CENTRAL+expected+"/signed.apk"))
-            || !expected.matches("[a-f0-9]{64}") || code<=BuildConfig.VERSION_CODE || !downloading.compareAndSet(false,true)){
+            || !expected.matches("[a-f0-9]{64}") || code<=BuildConfig.VERSION_CODE || expectedSize<0 || expectedSize>LIMIT
+            || !downloading.compareAndSet(false,true)){
             reply(id,response,false,"invalid_update");return;
         }
         if(!activity.getPackageManager().canRequestPackageInstalls()){
@@ -50,9 +68,17 @@ final class VerifiedPilotApk {
                 if(!directory.isDirectory()&&!directory.mkdirs())throw new java.io.IOException();
                 File[] stale=directory.listFiles((dir,name)->name.startsWith("sona3-update-")&&name.endsWith(".apk"));
                 if(stale!=null)for(File old:stale)if(System.currentTimeMillis()-old.lastModified()>86400000L)old.delete();
+                if(directory.getUsableSpace()<(expectedSize>0?expectedSize:LIMIT)+8L*1024*1024)throw new UpdateError("storage_full");
                 file=File.createTempFile("sona3-update-",".apk",directory);
-                if(!download(file,address,expectedSize,id,response).equals(expected)||cancelled.get()||
-                    !authentic(activity,file,code,expectedSigner))throw new SecurityException();
+                download(activity,file,address,expectedSize,id,response);
+                ensureActive();
+                progress(activity,id,response,"hash",file.length(),file.length());
+                if(!hash(file).equals(expected))throw new UpdateError("hash_mismatch");
+                ensureActive();
+                progress(activity,id,response,"signature",file.length(),file.length());
+                if(!authentic(activity,file,code,expectedSigner))throw new UpdateError("signature_mismatch");
+                ensureActive();
+                progress(activity,id,response,"ready",file.length(),file.length());
                 File verified=file;
                 activity.runOnUiThread(()->{
                     try{
@@ -63,6 +89,7 @@ final class VerifiedPilotApk {
                         Intent install=new Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive");
                         install.setClipData(ClipData.newRawUri("Sona3 verified APK",uri));
                         install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        progress(activity,id,response,"installing",verified.length(),verified.length());
                         activity.startActivity(install);
                         reply(id,response,true,"installer_opened");
                     }catch(RuntimeException failure){verified.delete();reply(id,response,false,"installer_unavailable");}
@@ -71,49 +98,127 @@ final class VerifiedPilotApk {
             }catch(Exception failure){
                 if(file!=null)file.delete();
                 downloading.set(false);
-                boolean wasCancelled=cancelled.get();
-                activity.runOnUiThread(()->reply(id,response,false,wasCancelled?"cancelled":"verification_failed"));
+                String reason=cancelled.get()?"cancelled":failure instanceof UpdateError?((UpdateError)failure).code:
+                    failure instanceof SocketTimeoutException?"network_timeout":
+                    failure instanceof IOException?"network_error":"verification_failed";
+                activity.runOnUiThread(()->reply(id,response,false,reason));
             }
         },"sona3-update").start();
     }
-    private static String download(File file,String address,long expectedSize,int id,JavaScriptReplyProxy response)throws Exception{
-        URI current=URI.create(address);
-        long deadline=android.os.SystemClock.elapsedRealtime()+120000;
-        for(int hop=0;hop<4;hop++){
-            HttpURLConnection connection=(HttpURLConnection)current.toURL().openConnection();
+    private static void ensureActive()throws UpdateError{
+        if(cancelled.get())throw new UpdateError("cancelled");
+    }
+    private static void deadline(long end)throws UpdateError{
+        ensureActive();
+        if(android.os.SystemClock.elapsedRealtime()>=end)throw new UpdateError("network_timeout");
+    }
+    private static String hash(File file)throws Exception{
+        MessageDigest digest=MessageDigest.getInstance("SHA-256");
+        try(InputStream in=new java.io.FileInputStream(file)){
+            byte[] buffer=new byte[65536];int size;
+            while((size=in.read(buffer))!=-1){ensureActive();digest.update(buffer,0,size);}
+        }
+        StringBuilder hex=new StringBuilder();
+        for(byte value:digest.digest())hex.append(Character.forDigit((value>>>4)&15,16)).append(Character.forDigit(value&15,16));
+        return hex.toString();
+    }
+    // A partial file is kept only inside this bounded operation. Resume requires
+    // a valid byte range and expected total; the entire final file is hashed again.
+    private static void download(Activity activity,File file,String address,long expectedSize,int id,JavaScriptReplyProxy response)throws Exception{
+        long end=android.os.SystemClock.elapsedRealtime()+DOWNLOAD_LIMIT_MS;
+        String[] validator={null};
+        for(int attempt=0;attempt<3;attempt++){
+            deadline(end);
+            long offset=expectedSize>0?file.length():0;
+            if(offset==expectedSize&&expectedSize>0)return;
+            progress(activity,id,response,attempt==0?"connecting":"retrying",offset,expectedSize);
             try{
-                connection.setConnectTimeout(10000);connection.setReadTimeout(10000);
+                downloadAttempt(activity,file,address,expectedSize,validator,id,response,end);
+                return;
+            }catch(UpdateError fatal){throw fatal;}
+            catch(IOException network){
+                ensureActive();
+                if(attempt==2)throw network;
+                // Never block UI; backoff is short and cancellation-aware.
+                for(int n=0;n<5*(attempt+1);n++){deadline(end);Thread.sleep(100);}
+            }
+        }
+    }
+    private static void downloadAttempt(Activity activity,File file,String address,long expectedSize,String[] validator,int id,JavaScriptReplyProxy response,long end)throws Exception{
+        URI current=URI.create(address);
+        long offset=expectedSize>0?file.length():0;
+        for(int hop=0;hop<4;hop++){
+            deadline(end);
+            HttpURLConnection connection=(HttpURLConnection)current.toURL().openConnection();
+            activeConnection.set(connection);
+            try{
+                deadline(end);
+                connection.setConnectTimeout(12000);connection.setReadTimeout(15000);
                 connection.setInstanceFollowRedirects(false);
+                connection.setRequestProperty("Accept-Encoding","identity");
+                if(offset>0){
+                    connection.setRequestProperty("Range","bytes="+offset+"-");
+                    if(validator[0]!=null)connection.setRequestProperty("If-Range",validator[0]);
+                }
                 int status=connection.getResponseCode();
                 if(status>=300&&status<400){
-                    current=current.resolve(connection.getHeaderField("Location"));
+                    String location=connection.getHeaderField("Location");
+                    if(location==null)throw new UpdateError("invalid_source");
+                    current=current.resolve(location);
                     if(!"https".equals(current.getScheme())||!REDIRECTS.contains(current.getHost())||
-                       current.getUserInfo()!=null||(current.getPort()!=-1&&current.getPort()!=443))throw new SecurityException();
+                       current.getUserInfo()!=null||(current.getPort()!=-1&&current.getPort()!=443))throw new UpdateError("invalid_source");
                     continue;
                 }
-                long announced=connection.getContentLengthLong();
-                if(status!=200||announced>LIMIT||(expectedSize>0&&announced>0&&announced!=expectedSize)||
-                    (expectedSize>0&&(expectedSize>LIMIT||expectedSize<1)))throw new java.io.IOException();
-                MessageDigest digest=MessageDigest.getInstance("SHA-256");
-                long lastProgress=0;
-                try(InputStream in=connection.getInputStream();FileOutputStream out=new FileOutputStream(file)){
-                    byte[] buffer=new byte[65536];int size;long total=0;
-                    while((size=in.read(buffer))!=-1){
-                        total+=size;
-                        if(cancelled.get()||total>LIMIT||android.os.SystemClock.elapsedRealtime()>deadline)throw new java.io.IOException();
-                        digest.update(buffer,0,size);out.write(buffer,0,size);
-                        long now=android.os.SystemClock.elapsedRealtime();
-                        if(now-lastProgress>350){progress(id,response,total,expectedSize>0?expectedSize:announced);lastProgress=now;}
-                    }
-                    if(expectedSize>0&&total!=expectedSize)throw new java.io.IOException();
-                    progress(id,response,total,expectedSize>0?expectedSize:announced);
+                if(status==408||status==429||status>=500)throw new IOException("Temporary HTTP error");
+                if(status==416&&offset>0){
+                    try(FileOutputStream reset=new FileOutputStream(file,false)){}
+                    validator[0]=null;throw new IOException("Restart range");
                 }
-                StringBuilder hex=new StringBuilder();
-                for(byte b:digest.digest())hex.append(Character.forDigit((b>>>4)&15,16)).append(Character.forDigit(b&15,16));
-                return hex.toString();
-            }finally{connection.disconnect();}
+                if(status!=200&&status!=206)throw new UpdateError("source_unavailable");
+                long announced=connection.getContentLengthLong();
+                long totalExpected=expectedSize>0?expectedSize:announced;
+                String tag=connection.getHeaderField("ETag");
+                if(status==206){
+                    Matcher range=CONTENT_RANGE.matcher(String.valueOf(connection.getHeaderField("Content-Range")));
+                    boolean valid=offset>0&&expectedSize>0&&range.matches();
+                    if(valid){
+                        long start=Long.parseLong(range.group(1)),finish=Long.parseLong(range.group(2)),total=Long.parseLong(range.group(3));
+                        valid=start==offset&&total==expectedSize&&finish==total-1&&(announced<0||announced==finish-start+1);
+                    }
+                    if(!valid||(validator[0]!=null&&tag!=null&&!validator[0].equals(tag))){
+                        try(FileOutputStream reset=new FileOutputStream(file,false)){}
+                        validator[0]=null;throw new IOException("Invalid resume; restart");
+                    }
+                }else{
+                    offset=0;
+                    if(expectedSize>0&&announced>0&&announced!=expectedSize)throw new UpdateError("size_mismatch");
+                }
+                if(announced>LIMIT||totalExpected>LIMIT)throw new UpdateError("size_mismatch");
+                validator[0]=tag!=null&&!tag.startsWith("W/")&&tag.startsWith("\"")&&tag.endsWith("\"")?tag:null;
+                long remaining=totalExpected>0?totalExpected-offset:LIMIT;
+                if(file.getParentFile().getUsableSpace()<remaining+8L*1024*1024)throw new UpdateError("storage_full");
+                long total=offset,lastProgress=0;
+                try(FileOutputStream out=new FileOutputStream(file,offset>0);InputStream in=connection.getInputStream()){
+                    progress(activity,id,response,"downloading",total,totalExpected);
+                    byte[] buffer=new byte[65536];int size;
+                    while((size=in.read(buffer))!=-1){
+                        deadline(end);
+                        if(size==0)continue;
+                        total+=size;
+                        if(total>LIMIT||(totalExpected>0&&total>totalExpected))throw new UpdateError("size_mismatch");
+                        try{out.write(buffer,0,size);}catch(IOException write){throw new UpdateError("storage_error");}
+                        long now=android.os.SystemClock.elapsedRealtime();
+                        if(now-lastProgress>=250){progress(activity,id,response,"downloading",total,totalExpected);lastProgress=now;}
+                    }
+                    deadline(end);
+                    if(totalExpected>0&&total!=totalExpected)throw new IOException("Incomplete response");
+                    if(total<=0)throw new UpdateError("size_mismatch");
+                    progress(activity,id,response,"downloading",total,total);
+                }
+                return;
+            }finally{activeConnection.compareAndSet(connection,null);connection.disconnect();}
         }
-        throw new java.io.IOException();
+        throw new UpdateError("invalid_source");
     }
     private static boolean authentic(Activity activity,File file,int expected,String expectedSigner)throws Exception{
         PackageManager pm=activity.getPackageManager();
@@ -140,12 +245,17 @@ final class VerifiedPilotApk {
         for(byte b:digest.digest(signers[0].toByteArray()))hex.append(Character.forDigit((b>>>4)&15,16)).append(Character.forDigit(b&15,16));
         return expected.equals(hex.toString());
     }
-    private static void progress(int id,JavaScriptReplyProxy response,long downloaded,long total){
-        try{response.postMessage(new JSONObject().put("id",id).put("progress",true).put("downloaded",downloaded)
-            .put("total",total>0?total:JSONObject.NULL).toString());}catch(org.json.JSONException ignored){}
+    private static void progress(Activity activity,int id,JavaScriptReplyProxy response,String stage,long downloaded,long total){
+        // JavaScriptReplyProxy is UI-thread only. Never let a detached WebView abort the download.
+        activity.runOnUiThread(()->{
+            if(activity.isFinishing()||activity.isDestroyed())return;
+            try{response.postMessage(new JSONObject().put("id",id).put("progress",true).put("stage",stage)
+                .put("downloaded",downloaded).put("total",total>0?total:JSONObject.NULL).toString());}
+            catch(org.json.JSONException|RuntimeException ignored){}
+        });
     }
     private static void reply(int id,JavaScriptReplyProxy response,boolean ok,String value){
         try{response.postMessage(new JSONObject().put("id",id).put("ok",ok).put(ok?"value":"code",value).toString());}
-        catch(org.json.JSONException ignored){}
+        catch(org.json.JSONException|RuntimeException ignored){}
     }
 }

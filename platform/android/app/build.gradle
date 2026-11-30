@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.sona3.app'
     compileSdk 35
-    defaultConfig { applicationId 'com.sona3.app'; minSdk 26; targetSdk 35; versionCode 62009; versionName '6.2.8' }
+    defaultConfig { applicationId 'com.sona3.app'; minSdk 26; targetSdk 35; versionCode 62010; versionName '6.2.9' }
     buildFeatures { buildConfig true }
     for (def key : ['SONA3_FIREBASE_ANDROID_APP_ID', 'SONA3_FIREBASE_API_KEY']) {
         def value = providers.gradleProperty(key).orElse('').get()

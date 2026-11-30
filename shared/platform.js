@@ -17,7 +17,8 @@
       const id = ++nextRequest;
       const timeout = global.setTimeout(() => {
         pending.delete(id);
-        reject(Error('تعذر إتمام العملية على Android'));
+        const error=Error('تعذر إتمام العملية على Android');error.code='native_timeout';reject(error);
+        if(op==='verify-update')void invoke('cancel-update').catch(()=>{});
       }, wait);
       pending.set(id, {resolve, reject, timeout, onProgress});
       try { bridge.postMessage(JSON.stringify({id, op, ...fields})); }
@@ -32,8 +33,11 @@
       const request = pending.get(reply.id);
       if (!request) return;
       if(reply.progress===true){
-        if(Number.isFinite(reply.downloaded)&&reply.downloaded>=0)
-          request.onProgress?.({downloaded:reply.downloaded,total:Number.isFinite(reply.total)?reply.total:null});
+        const stages=['connecting','retrying','downloading','hash','signature','ready','installing'];
+        if(Number.isSafeInteger(reply.downloaded)&&reply.downloaded>=0&&
+           (reply.total===null||Number.isSafeInteger(reply.total)&&reply.total>0&&reply.downloaded<=reply.total)){
+          try{request.onProgress?.({stage:stages.includes(reply.stage)?reply.stage:'downloading',downloaded:reply.downloaded,total:reply.total});}catch{}
+        }
         return;
       }
       pending.delete(reply.id);
@@ -133,7 +137,7 @@
     statePilotMetrics: android ? enabled => invoke("metrics-consent",{enabled}) : null,
     peekPilotCrashes: android ? () => invoke("metrics-peek") : null,
     ackPilotCrashes: android ? count => invoke("metrics-ack",{count}) : null,
-    verifyUpdate: android ? (release,onProgress) => invoke("verify-update",release,180000,onProgress) : null,
+    verifyUpdate: android ? (release,onProgress) => invoke("verify-update",release,660000,onProgress) : null,
     cancelUpdate: android ? () => invoke("cancel-update") : null,
     networkOnline: () => android ? online : navigator.onLine,
     setNetworkOnline(value) {
