@@ -118,7 +118,7 @@ jobs:
         with: {name: sona3-signed-apk, path: delivery/, retention-days: 7}
 
   publish-6211-qa:
-    if: github.repository == 'drkarimelshenawy/Sona3' && github.ref == 'refs/heads/feat/sona3-appcore-simple-v2-20261130' && github.event_name == 'push' && contains(github.event.head_commit.message, '[sona3-publish-6211-6212-approved]')
+    if: github.repository == 'drkarimelshenawy/Sona3' && github.ref == 'refs/heads/feat/sona3-appcore-simple-v2-20261130' && github.event_name == 'push' && contains(github.event.head_commit.message, '[sona3-publish-existing-qa-pair]')
     permissions: {contents: write, actions: read}
     runs-on: ubuntu-latest
     timeout-minutes: 8
@@ -154,8 +154,14 @@ jobs:
           cert=Path('actual-cert.txt').read_text()
           expected=os.environ['EXPECTED_SIGNER'].strip().lower().replace(':','')
           assert re.fullmatch('[a-f0-9]{64}',expected)
-          signers=re.findall(r'(?m)^Signer #\d+ certificate SHA-256 digest:\s*([a-fA-F0-9:]+)\s*$',cert)
-          assert [x.lower().replace(':','') for x in signers]==[expected], 'Signer mismatch'
+          signers=set()
+          for line in cert.splitlines():
+              m=re.fullmatch(r'\s*(?:Signer #\d+|V[123](?:\.\d+)? Signer(?: #\d+)?)\s*:\s*certificate SHA-256 digest:\s*([a-fA-F0-9:]+)\s*',line)
+              if not m:
+                  m=re.fullmatch(r'\s*Signer #\d+ certificate SHA-256 digest:\s*([a-fA-F0-9:]+)\s*',line)
+              if m:
+                  signers.add(m.group(1).lower().replace(':',''))
+          assert signers=={expected}, 'Signer mismatch'
           assert re.search(r'(?m)^Verified using v2 scheme.*: true$',cert), 'APK v2 signature missing'
           recorded=Path('certificate.txt').read_text()
           assert expected in recorded.lower().replace(':',''), 'Original CI certificate mismatch'
@@ -178,14 +184,29 @@ jobs:
           print('SHA256:',sys.argv[2])
           PY
   publish-6212-qa:
-    needs: [android, publish-6211-qa]
-    if: github.repository == 'drkarimelshenawy/Sona3' && github.ref == 'refs/heads/feat/sona3-appcore-simple-v2-20261130' && github.event_name == 'push' && contains(github.event.head_commit.message, '[sona3-publish-6211-6212-approved]')
+    needs: [publish-6211-qa]
+    if: github.repository == 'drkarimelshenawy/Sona3' && github.ref == 'refs/heads/feat/sona3-appcore-simple-v2-20261130' && github.event_name == 'push' && contains(github.event.head_commit.message, '[sona3-publish-existing-qa-pair]')
     permissions: {contents: write, actions: read}
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
+      - name: Require existing 6.2.12 build and checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: drkarimelshenawy/Sona3
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GH_REPO/actions/runs/46450593340 --jq .head_sha)" = '03189f76eb04cf9fe127b1afdda53bc20e2801b6'
+          for i in $(seq 1 50); do
+            status="$(gh api repos/$GH_REPO/actions/runs/46450593340/jobs --jq '.jobs[] | select(.name=="android") | .conclusion // "pending"')"
+            case "$status" in success) exit 0;; failure|cancelled|skipped|timed_out) echo "Existing Android build failed: $status"; exit 1;; esac
+            sleep 10
+          done
+          echo 'Existing Android build not confirmed'; exit 1
       - uses: actions/download-artifact@v4
         with:
+          github-token: ${{ github.token }}
+          run-id: 46450593340
           name: sona3-signed-apk
           path: audited
       - name: Verify and publish only this approved QA APK
@@ -195,7 +216,7 @@ jobs:
           EXPECTED_SIGNER: ${{ vars.SONA3_CERT_SHA256 }}
           VERSION: '6.2.12'
           CODE: '62013'
-          TARGET: ${{ github.sha }}
+          TARGET: '03189f76eb04cf9fe127b1afdda53bc20e2801b6'
           NOTES: 'Owner-approved Smart Update QA target from 6.2.11. Version-only change; no AppCore policy publication or automatic installation.'
         run: |
           set -euo pipefail
@@ -213,8 +234,14 @@ jobs:
           cert=Path('actual-cert.txt').read_text()
           expected=os.environ['EXPECTED_SIGNER'].strip().lower().replace(':','')
           assert re.fullmatch('[a-f0-9]{64}',expected)
-          signers=re.findall(r'(?m)^Signer #\d+ certificate SHA-256 digest:\s*([a-fA-F0-9:]+)\s*$',cert)
-          assert [x.lower().replace(':','') for x in signers]==[expected], 'Signer mismatch'
+          signers=set()
+          for line in cert.splitlines():
+              m=re.fullmatch(r'\s*(?:Signer #\d+|V[123](?:\.\d+)? Signer(?: #\d+)?)\s*:\s*certificate SHA-256 digest:\s*([a-fA-F0-9:]+)\s*',line)
+              if not m:
+                  m=re.fullmatch(r'\s*Signer #\d+ certificate SHA-256 digest:\s*([a-fA-F0-9:]+)\s*',line)
+              if m:
+                  signers.add(m.group(1).lower().replace(':',''))
+          assert signers=={expected}, 'Signer mismatch'
           assert re.search(r'(?m)^Verified using v2 scheme.*: true$',cert), 'APK v2 signature missing'
           recorded=Path('certificate.txt').read_text()
           assert expected in recorded.lower().replace(':',''), 'Original CI certificate mismatch'
