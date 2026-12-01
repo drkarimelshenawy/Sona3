@@ -1,0 +1,16 @@
+name: Sona3 persistent config focused QA
+on:
+  push:
+    branches: [feat/sona3-persistent-config-20261202]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check shared/appcore.js && node tests/appcore-foundation.mjs && node tests/appcore-selected-integration.mjs

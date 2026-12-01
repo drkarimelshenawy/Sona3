@@ -95,3 +95,10 @@ assert.match(read('shared/push/installation.mjs'),/signInAnonymously\(auth\)/);
 assert.match(read('shared/push/installation.mjs'),/documents\/sona3Installations\//);
 assert.doesNotMatch(read('shared/push/installation.mjs'),/SupabasePlatform|currentUser\?\.id|access_token|caseId/);
 console.log('PASS simplified user UI, isolated anonymous installation and update action');
+
+const permanent={...valid,revision:10,expiresAt:0,maintenance:true};
+assert.equal((await client.readConfig({storage,now,fetchImpl:async url=>{assert.match(url,/persistent=1$/);return {ok:true,json:async()=>permanent}}})).source,'network');
+assert.equal((await client.readConfig({storage,now:now+86400000*365,fetchImpl:async()=>{throw Error('offline')}})).maintenance,true);
+assert.equal((await client.readConfig({storage,now,fetchImpl:probe({...permanent,maintenance:false})})).maintenance,true);
+assert.notEqual((await client.readConfig({pilot:true,storage,now,fetchImpl:probe(permanent)})).revision,10);
+console.log('PASS permanent production decision, same-revision conflict and pilot isolation');

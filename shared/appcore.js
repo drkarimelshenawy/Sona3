@@ -7,12 +7,12 @@
   const gateway = 'https://appcore-poc.dr-karimelshenawy.workers.dev/api/v1/';
   const cacheKey = 'appcore:v1:sona3:' + platform;
   const defaults = () => ({maintenance:false, flags:{}, revision:0, source:'local'});
-  function validate(value, now) {
+  function validate(value, now, pilot=false) {
     if (!value || typeof value !== 'object' || Array.isArray(value) ||
         Object.keys(value).sort().join(',') !== ['schemaVersion','projectId','platform','revision','expiresAt','maintenance','flags'].sort().join(',') ||
         value.schemaVersion !== 1 || value.projectId !== projectId || value.platform !== platform ||
         !Number.isSafeInteger(value.revision) || value.revision < 1 ||
-        !Number.isSafeInteger(value.expiresAt) || value.expiresAt <= now || value.expiresAt > now + 86400000 ||
+        !Number.isSafeInteger(value.expiresAt) || (!(!pilot && value.expiresAt===0) && (value.expiresAt <= now || value.expiresAt > now + 86400000)) ||
         typeof value.maintenance !== 'boolean' || !value.flags || typeof value.flags !== 'object' ||
         Array.isArray(value.flags) || Object.keys(value.flags).length > 50) throw Error('Invalid AppCore config');
     for (const [key, flag] of Object.entries(value.flags)) {
@@ -23,30 +23,30 @@
   async function readConfig({fetchImpl=global.fetch.bind(global), storage, now=Date.now(), pilot=false}={}) {
     if (!storage) { try { storage=global.localStorage; } catch (_) {} }
     const key=cacheKey+(pilot?':pilot':'');
-    const endpoint=gateway+(pilot?'pilot/':'')+'apps/sona3/'+platform+'/config';
+    const endpoint=gateway+(pilot?'pilot/':'')+'apps/sona3/'+platform+'/config'+(pilot?'':'?persistent=1');
     let previous;
     let lastRevision=0;
     let remembered;
     try {
       remembered=JSON.parse(storage?.getItem(key));
       const expiry=remembered?.expiresAt;
-      if (Number.isSafeInteger(expiry)) lastRevision=validate(remembered,Math.min(now,expiry-1)).revision;
-      if (lastRevision && expiry>now) previous=remembered;
+      if (Number.isSafeInteger(expiry)) lastRevision=validate(remembered,expiry===0?now:Math.min(now,expiry-1),pilot).revision;
+      if (lastRevision && (expiry===0&&!pilot||expiry>now)) previous=remembered;
     } catch (_) {}
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 5000);
     try {
       const response = await fetchImpl(endpoint, {credentials:'omit', redirect:'error', cache:'no-store', signal:controller.signal});
       if (!response.ok) throw Error('AppCore unavailable');
-      const current = validate(await response.json(), now);
+      const current = validate(await response.json(), now, pilot);
       if (current.revision < lastRevision) throw Error('Stale revision');
-      if (current.revision===lastRevision && remembered && (current.expiresAt!==remembered.expiresAt ||
+      if (current.revision===lastRevision && remembered && ((pilot && current.expiresAt!==remembered.expiresAt) ||
           current.maintenance!==remembered.maintenance ||
           Object.keys(current.flags).length!==Object.keys(remembered.flags).length ||
           Object.entries(current.flags).some(([name,value])=>remembered.flags[name]!==value))) throw Error('Conflicting revision');
       try { storage?.setItem(key, JSON.stringify(current)); } catch (_) {}
       return {...current, source:'network'};
-    } catch (_) { return previous && previous.expiresAt>now ? {...previous, source:'cache'} : defaults(); }
+    } catch (_) { return previous && (!pilot&&previous.expiresAt===0||previous.expiresAt>now) ? {...previous, source:'cache'} : defaults(); }
     finally { clearTimeout(timer); }
   }
   let lastRefresh=0;
