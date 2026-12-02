@@ -13,3 +13,5 @@ rm -rf "$dir"
 Continue subsequent changes from this cumulative branch.
 
 Focused JavaScript checks: source syntax, seven release-selection cases and eight mock bridge/UI routing assertions passed. Repeat with `node tests/appcore-update-notice.mjs` after checkout. The mock test does not verify Android delivery or APK installation.
+
+Change 02 — bilingual Sona3 privacy notice, approved support contact and local disclosure in the existing notification/privacy panel. Separates Supabase case data from AppCore installation reporting. No change to permissions, registration behavior, version, APK, deployment or scheduling. Public source notice: docs/PRIVACY.md; actual app publication and operator/privacy acceptance remain gated.

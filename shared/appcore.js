@@ -351,6 +351,11 @@
     const summary=global.document.createElement('p');summary.textContent='اختياراتك هنا اختيارية ويمكن تغييرها في أي وقت. لا تُشارك أسماء المستخدمين أو بيانات الحالات مع خدمة التحديث والإشعارات.';
     function checkbox(label,value){const row=global.document.createElement('label'),input=global.document.createElement('input');input.type='checkbox';input.checked=value;row.append(input,' '+label);row.style.display='block';row.style.margin='.6rem 0';panel.append(row);return input;}
     panel.append(title,summary);
+    const privacy=global.document.createElement('details'),privacyTitle=global.document.createElement('summary'),privacyAr=global.document.createElement('p'),privacyEn=global.document.createElement('p');
+    privacyTitle.textContent='بيان الخصوصية والدعم / Privacy & support';
+    privacyAr.textContent="صُنّاع الحياة يستخدم Supabase لتسجيل دخول المستخدمين المخوّلين وإدارة بيانات الحالات والخدمات. قد تتضمن السجلات بيانات شخصية وطبية حساسة؛ ويجب استخدامها فقط في حدود الصلاحيات والغرض من الخدمة. أما AppCore فيستخدم معرّف تثبيت عشوائيًا والمنصة والإصدار وآخر اتصال، ورمز الإشعارات عند السماح بها. لا تُنقل بيانات الحالات أو الحسابات الشخصية إلى سجل AppCore. يمكنك تغيير اختيارات التسجيل والإشعارات هنا؛ وقد ينتظر سحب التسجيل الاتصال بالخادم. للاستفسار عن الخصوصية أو ممارسة الحقوق المنطبقة: AppCore.web@gmail.com.";
+    privacyEn.lang='en';privacyEn.dir='ltr';privacyEn.textContent="Sona3 uses Supabase for authorized user sessions and case and service records, which may include sensitive personal and medical information. AppCore is separate: it uses a random installation identifier, platform, version, last contact and, when permitted, a notification token. Case information and personal accounts are not reported to the AppCore registry. Registration and notification choices can be changed here; withdrawal may require connectivity. For privacy inquiries or applicable rights: AppCore.web@gmail.com.";
+    privacy.append(privacyTitle,privacyAr,privacyEn);panel.append(privacy);
     const registration=checkbox('المساعدة في إدارة إصدارات التطبيق بمعرّف عشوائي',s.registration),broadcast=checkbox('استقبال أخبار التطبيق والتنبيهات العامة',s.broadcast);
     function update(){broadcast.disabled=!registration.checked;if(!registration.checked)broadcast.checked=false;}
     registration.onchange=update;update();
