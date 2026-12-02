@@ -1,0 +1,119 @@
+name: Sona3 6.2.18 signed closure QA
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/sona3-6218-closure-20261202]
+    paths: ['.github/workflows/closure-6218.yml']
+permissions:
+  contents: read
+jobs:
+  web:
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[sona3-release-audit-only]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '20'}
+      - name: Configure registered Web Pilot app
+        env:
+          SONA3_FIREBASE_WEB_APP_ID: ${{ vars.SONA3_FIREBASE_WEB_APP_ID }}
+          SONA3_FIREBASE_WEB_API_KEY: ${{ vars.SONA3_FIREBASE_WEB_API_KEY }}
+          SONA3_FIREBASE_WEB_VAPID_KEY: ${{ vars.SONA3_FIREBASE_WEB_VAPID_KEY }}
+        run: node scripts/configure-pilot-push.mjs web
+      - run: npm run build && npm test && npm run test:appcore && node tests/appcore-v2-release.mjs && node tests/appcore-update-progress.mjs && node tests/appcore-universal-integration.mjs && node tests/appcore-selected-integration.mjs && npm run android:prepare
+      - name: Prepare standalone Web Pilot
+        run: |
+          mkdir -p "$RUNNER_TEMP/sona3-web-pilot"
+          cp -R platform/android/app/src/main/assets/web/. "$RUNNER_TEMP/sona3-web-pilot/"
+          cp -R _headers _redirects developer-center release-v*.json "$RUNNER_TEMP/sona3-web-pilot/"
+      - uses: actions/upload-artifact@v4
+        with: {name: sona3-web-pilot, path: '${{ runner.temp }}/sona3-web-pilot/', retention-days: 3}
+  android-compile:
+    if: github.event_name == 'workflow_dispatch' || (!contains(github.event.head_commit.message, '[sona3-web-only]') && !contains(github.event.head_commit.message, '[sona3-release-audit-only]'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '20'}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: "8.10.2"}
+      - run: npm run android:prepare
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python -m pip install --disable-pip-version-check Pillow==11.3.0 && python scripts/normalize-android-icon.py
+      - run: gradle :app:processDebugResources :app:compileDebugJavaWithJavac --no-daemon
+        working-directory: platform/android
+  android:
+    needs: [web, android-compile]
+    if: github.ref == 'refs/heads/feat/sona3-6218-closure-20261202' && vars.SONA3_ENABLE_SIGNED_BUILD == 'true' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[sona3-signed-build]'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '20'}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: "8.10.2"}
+      - name: Configure registered Firebase pilot apps
+        env:
+          SONA3_FIREBASE_ANDROID_APP_ID: ${{ vars.SONA3_FIREBASE_ANDROID_APP_ID }}
+          SONA3_FIREBASE_API_KEY: ${{ vars.SONA3_FIREBASE_API_KEY }}
+          SONA3_FIREBASE_WEB_APP_ID: ${{ vars.SONA3_FIREBASE_WEB_APP_ID }}
+          SONA3_FIREBASE_WEB_API_KEY: ${{ vars.SONA3_FIREBASE_WEB_API_KEY }}
+          SONA3_FIREBASE_WEB_VAPID_KEY: ${{ vars.SONA3_FIREBASE_WEB_VAPID_KEY }}
+        run: node scripts/configure-pilot-push.mjs
+      - run: npm run android:prepare
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Normalize existing Android icon for release resource compiler
+        run: |
+          python -m pip install --disable-pip-version-check Pillow==11.3.0
+          python scripts/normalize-android-icon.py
+      - name: Build with the approved Sona3 signer
+        working-directory: platform/android
+        env:
+          SONA3_KEYSTORE_B64: ${{ secrets.SONA3_KEYSTORE_B64 }}
+          SONA3_KEYSTORE_PASSWORD: ${{ secrets.SONA3_KEYSTORE_PASSWORD }}
+          SONA3_KEY_ALIAS: ${{ secrets.SONA3_KEY_ALIAS }}
+          SONA3_KEY_PASSWORD: ${{ secrets.SONA3_KEY_PASSWORD }}
+          EXPECTED_SIGNER: ${{ vars.SONA3_CERT_SHA256 }}
+          ORG_GRADLE_PROJECT_SONA3_FIREBASE_ANDROID_APP_ID: ${{ vars.SONA3_FIREBASE_ANDROID_APP_ID }}
+          ORG_GRADLE_PROJECT_SONA3_FIREBASE_API_KEY: ${{ vars.SONA3_FIREBASE_API_KEY }}
+        run: |
+          set -euo pipefail
+          : "${SONA3_KEYSTORE_B64:?Missing keystore}" "${SONA3_KEYSTORE_PASSWORD:?Missing store password}" "${SONA3_KEY_ALIAS:?Missing alias}" "${SONA3_KEY_PASSWORD:?Missing key password}" "${EXPECTED_SIGNER:?Missing approved fingerprint}"
+          umask 077
+          export SONA3_KEYSTORE_PATH="$(mktemp)"
+          trap 'rm -f "$SONA3_KEYSTORE_PATH"' EXIT
+          printf '%s' "$SONA3_KEYSTORE_B64" | base64 -d > "$SONA3_KEYSTORE_PATH"
+          unset SONA3_KEYSTORE_B64
+          actual="$(keytool -exportcert -keystore "$SONA3_KEYSTORE_PATH" -alias "$SONA3_KEY_ALIAS" -storepass:env SONA3_KEYSTORE_PASSWORD | sha256sum | cut -d ' ' -f 1)"
+          test "$actual" = "${EXPECTED_SIGNER,,}"
+          gradle assembleRelease --no-daemon
+      - name: Verify APK signature and package identity
+        working-directory: platform/android
+        env:
+          EXPECTED_SIGNER: ${{ vars.SONA3_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK" || { echo "::error::Expected release APK not found"; exit 1; }
+          echo "Release APK present"
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Missing Android SDK}}"
+          SIGNER="$(find "$SDK/build-tools" -type f -name apksigner | sort -V | tail -1)"
+          test -x "$SIGNER" || { echo "::error::apksigner unavailable"; exit 1; }
+          AAPT="$(dirname "$SIGNER")/aapt"
+          test -x "$AAPT" || { echo "::error::aapt unavailable"; exit 1; }
+          "$SIGNER" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/sona3-cert.txt"
+          "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/sona3-badging.txt"
+          python ../../scripts/verify-signed-apk.py "$RUNNER_TEMP/sona3-cert.txt" "$RUNNER_TEMP/sona3-badging.txt"
+          mkdir -p ../../delivery
+          cp "$APK" ../../delivery/Sona3-6.2.18-vc62019-signed.apk
+          (cd ../../delivery && sha256sum *.apk > SHA256SUMS.txt)
+          cp "$RUNNER_TEMP/sona3-cert.txt" ../../delivery/certificate.txt
+          echo "Verified package com.sona3.app, versionCode 62019, permanent signer, non-debuggable" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: {name: sona3-signed-apk, path: delivery/, retention-days: 7}
