@@ -119,3 +119,5 @@ jobs:
         with: {name: sona3-signed-apk, path: delivery/, retention-days: 7}
 
 # Re-run after synchronizing release identities.
+
+# Verify synchronized push worker and release identities.
