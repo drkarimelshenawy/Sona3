@@ -123,6 +123,8 @@
     viewPdf: android ? (blob, name) => sendBlob('pdf', blob, name) : null,
     print: async () => { if (android) await invoke('print'); else global.print(); },
     nativeVersion: android ? () => invoke("native-version") : null,
+    takeUpdateNotice: android ? () => invoke("update-notice-take") : null,
+    reconcileUpdateNotice: android ? (versionCode,language) => invoke("update-notice-reconcile",{versionCode,language}) : null,
     pushPermission: android ? () => invoke("push-permission") : null,
     operationalConsent: android ? (metrics,broadcast) => invoke("operational-consent",{metrics,broadcast}) : null,
     operationalMetrics: android ? () => invoke("operational-metrics") : null,

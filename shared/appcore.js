@@ -486,6 +486,7 @@
     nativeCard?.dispose();nativeCard=null;
     global.document.getElementById('sona3-smart-update')?.remove();
     const notice=global.document.createElement('aside');notice.id='sona3-smart-update';notice.className='sona3-update-card';
+    notice.dataset.noticeBuild=String(outcome.release?.versionCode??'');
     notice.setAttribute('role','region');notice.setAttribute('aria-label',t('تحديث التطبيق','App update'));
     const heading=global.document.createElement('strong');heading.textContent=release.title||t('إصدار جديد متاح','New app version available');
     const detail=global.document.createElement('p'),versions=global.document.createElement('bdi');versions.dir='ltr';
@@ -696,6 +697,50 @@
     retry.onclick=run;panel.append(title,current,status,progress,retry,proceed,close);doc.body.prepend(panel);
     await run();
   }
+  // Android-only notification routing. The same fresh production resolver and existing UI
+  // are used for both warm/cold launch. Legacy fallback is not eligible for a V2 notice.
+  function noticeBuild(outcome){
+    return !outcome?.legacyFallback&&!outcome?.distributionStopped&&['optional','required-online-services'].includes(outcome?.state)
+      &&Number.isSafeInteger(outcome.release?.versionCode)&&outcome.release.versionCode>identity.buildNumber?outcome.release.versionCode:0;
+  }
+  async function reconcileNotice(outcome){
+    if(platform!=='android')return;
+    const active=noticeBuild(outcome);
+    const known=active||outcome?.distributionStopped||outcome?.release||outcome?.legacyFallback;
+    await global.Sona3Platform.reconcileUpdateNotice?.(known?active:-1,localLanguage()).catch(()=>{});
+  }
+  let handlingNotice=false,noticeAgain=false;
+  async function handleUpdateNotice(){
+    if(platform!=='android'||!global.Sona3Platform.takeUpdateNotice)return false;
+    if(handlingNotice){noticeAgain=true;return true;}
+    handlingNotice=true;let handled=false;
+    try{
+      const pending=await global.Sona3Platform.takeUpdateNotice();
+      const target=pending?.versionCode;
+      if(!Number.isSafeInteger(target)||target<=identity.buildNumber)return false;
+      handled=true;
+      const check=async()=>{
+        const outcome=await checkUniversalUpdate();
+        await reconcileNotice(outcome);
+        return noticeBuild(outcome)===target?outcome:{state:'unavailable',localAccess:true,legacyFallback:false,
+          ...(outcome.distributionStopped?{distributionStopped:true}:outcome.release||outcome.legacyFallback?{release:{}}:{})};
+      };
+      if(pending.tap){
+        // Recheck at tap, even if a download is already visible. Never auto-install.
+        const checked=await check();
+        if(!global.document.getElementById('sona3-update-check')){
+          let first=true;
+          await manualUpdateCheck(()=>{if(first){first=false;return Promise.resolve(checked);}return check();});
+        }
+      }else{
+        const outcome=await check();
+        if(noticeBuild(outcome)===target&&!updateBusy&&!global.document.getElementById('sona3-update-check')
+          &&global.document.getElementById('sona3-smart-update')?.dataset.noticeBuild!==String(target))updateNotice(outcome);
+      }
+      return handled;
+    }catch{return handled;}
+    finally{handlingNotice=false;if(noticeAgain){noticeAgain=false;void handleUpdateNotice();}}
+  }
   async function offerUpdate(manual=false,showMessage=manual){
     if(global.document?.getElementById('sona3-update-check')||(updateNoticeChecked&&!manual)||!global.document?.body)return;
     if(await restoreNativeUpdate())return;
@@ -703,12 +748,13 @@
     updateNoticeChecked=true;
     try{
       const outcome=await checkUniversalUpdate();
+      await reconcileNotice(outcome);
       if(['optional','required-online-services','activate-web'].includes(outcome.state)&&outcome.release){
         if(platform==='web'&&outcome.state==='activate-web'&&!dirtyWork()){
           const result=await activateWeb(outcome);
           if(result.state==='activation-requested')return;
         }
-        updateNotice(outcome);
+        if(global.document.getElementById('sona3-smart-update')?.dataset.noticeBuild!==String(outcome.release.versionCode))updateNotice(outcome);
       }else {
         if(!updateBusy&&!nativeCard)global.document.getElementById('sona3-smart-update')?.remove();
         if(!showMessage)return;
@@ -757,13 +803,19 @@
         notificationSettings.append(allow);
       }
     }
-    void offerUpdate();
+    if(platform==='android'){
+      global.addEventListener('sona3-update-notice',()=>void handleUpdateNotice());
+      void global.Sona3Platform.reconcileUpdateNotice?.(-1,localLanguage()).catch(()=>{});
+      if(typeof MutationObserver==='function')new MutationObserver(()=>void global.Sona3Platform.reconcileUpdateNotice?.(-1,localLanguage()).catch(()=>{}))
+        .observe(global.document.documentElement,{attributes:true,attributeFilter:['lang']});
+      void handleUpdateNotice().then(handled=>{if(!handled)void offerUpdate();});
+    }else void offerUpdate();
     void automaticNotifications(false);
     let lastPolicyCheck=Date.now();
     const refreshPolicy=()=>{if(!updateBusy&&Date.now()-lastPolicyCheck>30000){lastPolicyCheck=Date.now();void offerUpdate(true,false);}};
     global.addEventListener('online',()=>{lastPolicyCheck=0;refreshPolicy();void automaticNotifications(false);});
     global.addEventListener('offline',()=>{if(platform==='web'&&!updateBusy)global.document.getElementById('sona3-smart-update')?.remove();});
-    const onReturn=()=>{if(!global.document.hidden){void restoreNativeUpdate();refreshPolicy();void automaticNotifications(false);}};
+    const onReturn=()=>{if(!global.document.hidden){void handleUpdateNotice().then(handled=>{if(!handled){void restoreNativeUpdate();refreshPolicy();}});void automaticNotifications(false);}};
     global.document.addEventListener('visibilitychange',onReturn);global.addEventListener('sona3-native-resume',onReturn);
     global.setInterval(()=>{if(!global.document.hidden)refreshPolicy();},60000);
   },{once:true});

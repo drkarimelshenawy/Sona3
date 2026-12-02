@@ -66,17 +66,29 @@ public final class PilotMessagingService extends FirebaseMessagingService {
     }
     static void disable(Activity activity,int id,JavaScriptReplyProxy response) {
         activity.getSharedPreferences("sona3-pilot-notifications",MODE_PRIVATE).edit().putBoolean("enabled",false).apply();
+        revokeUpdateTopic(activity);
         if(!configured(activity)){reply(response,id,true,null);return;}
         FirebaseMessaging.getInstance().deleteToken().addOnCompleteListener(task->reply(response,id,task.isSuccessful(),null));
     }
     private static final String ALL="appcore_v2_sona3_android_all",VERSION="appcore_v2_sona3_android_v";
     private static boolean topicBusy=false;
+    private static boolean revokeAfterTopics=false;
+    static void revokeUpdateTopic(Context c){
+        UpdateNoticeV2.reconcile(c,-1,null);
+        android.content.SharedPreferences p=AppCoreV2State.prefs(c);
+        if(!p.getBoolean("topicUpdate",false))return;
+        if(topicBusy){revokeAfterTopics=true;return;}
+        if(!configured(c))return;
+        FirebaseMessaging.getInstance().unsubscribeFromTopic(UpdateNoticeContract.TOPIC).addOnSuccessListener(v->{
+            if(!UpdateNoticeV2.allowed(c))p.edit().remove("topicUpdate").apply();
+        });
+    }
     static void topics(Activity activity,boolean wanted,int id,JavaScriptReplyProxy response){
         if(topicBusy){failure(response,id,"topics_busy");return;}
         boolean enable=wanted&&AppCoreV2State.broadcast(activity)&&permitted(activity);
         android.content.SharedPreferences p=AppCoreV2State.prefs(activity);
         int old=p.getInt("topicVersion",0);
-        if(!enable&&old==0&&!p.getBoolean("topicAll",false)){reply(response,id,true,"disabled");return;}
+        if(!enable&&old==0&&!p.getBoolean("topicAll",false)&&!p.getBoolean("topicUpdate",false)){reply(response,id,true,"disabled");return;}
         if(!configured(activity)){failure(response,id,"firebase_unconfigured");return;}
         topicBusy=true;
         FirebaseMessaging f=FirebaseMessaging.getInstance();
@@ -84,24 +96,30 @@ public final class PilotMessagingService extends FirebaseMessagingService {
         com.google.android.gms.tasks.Task<Void> task=com.google.android.gms.tasks.Tasks.forResult(null);
         if(old>0&&(!enable||old!=BuildConfig.VERSION_CODE))task=task.onSuccessTask(v->f.unsubscribeFromTopic(VERSION+old));
         if(!enable){
-            task=task.onSuccessTask(v->f.unsubscribeFromTopic(VERSION+BuildConfig.VERSION_CODE)).onSuccessTask(v->f.unsubscribeFromTopic(ALL));
+            task=task.onSuccessTask(v->f.unsubscribeFromTopic(VERSION+BuildConfig.VERSION_CODE)).onSuccessTask(v->f.unsubscribeFromTopic(ALL)).onSuccessTask(v->f.unsubscribeFromTopic(UpdateNoticeContract.TOPIC));
         }else{
             task=task.onSuccessTask(v->{
                 if(!AppCoreV2State.broadcast(activity)||!permitted(activity))throw new IllegalStateException("Consent withdrawn");
                 p.edit().putInt("topicVersion",BuildConfig.VERSION_CODE).putBoolean("topicAll",true).commit();
                 return f.subscribeToTopic(ALL);
-            }).onSuccessTask(v->{if(!AppCoreV2State.broadcast(activity)||!permitted(activity))throw new IllegalStateException("Consent withdrawn");return f.subscribeToTopic(VERSION+BuildConfig.VERSION_CODE);});
+            }).onSuccessTask(v->{if(!AppCoreV2State.broadcast(activity)||!permitted(activity))throw new IllegalStateException("Consent withdrawn");return f.subscribeToTopic(VERSION+BuildConfig.VERSION_CODE);}).onSuccessTask(v->{
+                if(!UpdateNoticeV2.allowed(activity))throw new IllegalStateException("Consent withdrawn");
+                p.edit().putBoolean("topicUpdate",true).commit();
+                return f.subscribeToTopic(UpdateNoticeContract.TOPIC);
+            });
         }
         task.addOnCompleteListener(result->{
             topicBusy=false;
+            if(revokeAfterTopics||!UpdateNoticeV2.allowed(activity)){revokeAfterTopics=false;revokeUpdateTopic(activity);}
             if(result.isSuccessful()){
-                if(!enable)p.edit().remove("topicVersion").remove("topicAll").commit();
+                if(!enable)p.edit().remove("topicVersion").remove("topicAll").remove("topicUpdate").commit();
                 reply(response,id,true,enable?"enabled":"disabled");
             }else failure(response,id,"topic_sync_failed");
         });
     }
     @Override public void onMessageReceived(RemoteMessage message) {
         String type=message.getData().get("type"),broadcastId=message.getData().get("appcoreNotificationId");
+        if(UpdateNoticeContract.TYPE.equals(type)){UpdateNoticeV2.receive(this,message);return;}
         boolean group=broadcastId!=null&&broadcastId.matches("[a-f0-9-]{36}")&&"sona3".equals(message.getData().get("projectId"));
         if(!permitted(this))return;
         if(group){

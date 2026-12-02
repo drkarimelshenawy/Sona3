@@ -28,6 +28,9 @@ import java.io.InputStream;
 public final class MainActivity extends Activity {
     private static final String ORIGIN = "https://appassets.androidplatform.net";
     private WebView web;
+    private static volatile MainActivity resumedActivity;
+    static boolean updateNoticeForeground(){return resumedActivity!=null;}
+    static void signalUpdateNotice(){MainActivity a=resumedActivity;if(a!=null)a.runOnUiThread(()->{if(resumedActivity==a&&a.pageReady&&!a.isDestroyed())a.web.evaluateJavascript("window.dispatchEvent(new Event('sona3-update-notice'))",null);});}
     private int pushPermissionRequestId = -1;
     private androidx.webkit.JavaScriptReplyProxy pushPermissionReply;
 
@@ -216,7 +219,13 @@ public final class MainActivity extends Activity {
                         case "push-permission":
                             reply.postMessage(new JSONObject().put("id",id).put("ok",true).put("value",PilotMessagingService.permitted(this)).toString());return;
                         case "operational-consent":
-                            AppCoreV2State.consent(this,request.getBoolean("metrics"),request.getBoolean("broadcast"));break;
+                            AppCoreV2State.consent(this,request.getBoolean("metrics"),request.getBoolean("broadcast"));
+                            if(!UpdateNoticeV2.allowed(this))PilotMessagingService.revokeUpdateTopic(this);
+                            break;
+                        case "update-notice-take":
+                            reply.postMessage(new JSONObject().put("id",id).put("ok",true).put("value",UpdateNoticeV2.take(this)).toString());return;
+                        case "update-notice-reconcile":
+                            UpdateNoticeV2.reconcile(this,request.getInt("versionCode"),request.optString("language"));break;
                         case "operational-metrics":
                             reply.postMessage(new JSONObject().put("id",id).put("ok",true).put("value",AppCoreV2State.metrics(this)).toString());return;
                         case "broadcast-topics":
@@ -249,6 +258,7 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         noteNotificationOpen(getIntent());
+        UpdateNoticeV2.tap(this,getIntent());
         PilotCrashCounter.install(getApplicationContext());
         getWindow().setStatusBarColor(Color.TRANSPARENT);
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
@@ -370,6 +380,8 @@ public final class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         noteNotificationOpen(intent);
+        UpdateNoticeV2.tap(this,intent);
+        signalUpdateNotice();
         if (isHomeLink(intent)) setIntent(intent);
     }
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -407,7 +419,7 @@ public final class MainActivity extends Activity {
             if (web.canGoBack()) web.goBack(); else moveTaskToBack(true);
         });
     }
-    @Override protected void onPause() { web.onPause(); super.onPause(); }
+    @Override protected void onPause() { if(resumedActivity==this)resumedActivity=null; web.onPause(); super.onPause(); }
     @Override protected void onStart() {
         super.onStart();
         if (connectivity != null) {
@@ -425,9 +437,13 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onResume() {
         super.onResume();
+        resumedActivity=this;
+        UpdateNoticeV2.reconcile(this,-1,null);
+        if(!UpdateNoticeV2.allowed(this))PilotMessagingService.revokeUpdateTopic(this);
         if(web!=null){
             web.onResume();
             if(pageReady)web.evaluateJavascript("window.dispatchEvent(new Event('sona3-native-resume'))",null);
+            signalUpdateNotice();
         }
     }
     @Override protected void onDestroy() {
