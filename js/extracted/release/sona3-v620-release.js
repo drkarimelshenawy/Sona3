@@ -1,11 +1,11 @@
-/* Sona3 v6.2.17 — single runtime owner for the application version. */
+/* Sona3 v6.2.18 — single runtime owner for the application version. */
 (function sona3V620VersionOwner(){
   "use strict";
   if(window.__SONA3_V620_VERSION_OWNER__) return;
   window.__SONA3_V620_VERSION_OWNER__ = true;
 
-  var DEFAULT_VERSION = "v6.2.17";
-  var BUILD = "v6.2.17-b62018";
+  var DEFAULT_VERSION = "v6.2.18";
+  var BUILD = "v6.2.18-b62019";
   var applying = false;
   var currentVersion = DEFAULT_VERSION;
 
@@ -32,7 +32,7 @@
   }
   function validate(value){
     var version = normalize(value);
-    if(!version) return {valid:false, version:"", error:"اكتب رقم الإصدار بالصيغة v6.2.17"};
+    if(!version) return {valid:false, version:"", error:"اكتب رقم الإصدار بالصيغة v6.2.18"};
     if(version !== DEFAULT_VERSION) return {valid:false, version:version, error:"رقم الإصدار التنفيذي ثابت: " + DEFAULT_VERSION};
     return {valid:true, version:DEFAULT_VERSION, error:""};
   }

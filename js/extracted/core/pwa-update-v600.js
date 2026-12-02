@@ -1,4 +1,4 @@
-/* Sona3 v6.2.17 — safe PWA update lifecycle. */
+/* Sona3 v6.2.18 — safe PWA update lifecycle. */
 (function(){
   "use strict";
 
@@ -18,7 +18,7 @@
 
   var BUILD = String(
     (window.SONA3_CONFIG || {}).releaseCode ||
-    "v6.2.17-b62018"
+    "v6.2.18-b62019"
   );
 
   function debug(stage, detail, level){

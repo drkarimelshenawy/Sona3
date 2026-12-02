@@ -1,8 +1,8 @@
 {
-  "version": "v6.2.17",
-  "release": "v6.2.17",
-  "build": "v6.2.17-b62018",
-  "cache_build_key": "sona3-v6.2.17-b62018",
+  "version": "v6.2.18",
+  "release": "v6.2.18",
+  "build": "v6.2.18-b62019",
+  "cache_build_key": "sona3-v6.2.18-b62019",
   "base": "v6.2.16 + final selected integration",
   "date": "2026-12-01",
   "production": true,

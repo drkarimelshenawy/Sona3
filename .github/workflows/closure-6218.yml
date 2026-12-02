@@ -117,3 +117,5 @@ jobs:
           echo "Verified package com.sona3.app, versionCode 62019, permanent signer, non-debuggable" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with: {name: sona3-signed-apk, path: delivery/, retention-days: 7}
+
+# Re-run after synchronizing release identities.
