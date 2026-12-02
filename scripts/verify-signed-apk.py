@@ -23,7 +23,7 @@ print('PASS APK signer:', expected)
 line = next((line for line in badging.splitlines() if line.startswith('package:')), '')
 fields = dict(re.findall(r"(\w+)='([^']*)'", line))
 print('APK identity:', line)
-if fields.get('name') != 'com.sona3.app' or fields.get('versionCode') != '62018' or fields.get('versionName') != '6.2.17':
+if fields.get('name') != 'com.sona3.app' or fields.get('versionCode') != '62019' or fields.get('versionName') != '6.2.18':
     sys.exit('Package identity/versionCode mismatch')
 if re.search(r'^application-debuggable\b', badging, re.MULTILINE):
     sys.exit('Release APK is debuggable')
