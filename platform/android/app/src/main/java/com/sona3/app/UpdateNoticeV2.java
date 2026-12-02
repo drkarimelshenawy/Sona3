@@ -25,7 +25,12 @@ final class UpdateNoticeV2 {
     private static final int ID=620;
     private static final String ENDPOINT="https://firestore.googleapis.com/v1/projects/appcore-2026/databases/(default)/documents/simpleReleases/sona3_android_production";
     private static SharedPreferences prefs(Context c){return c.getSharedPreferences("sona3-update-notices-v2",Context.MODE_PRIVATE);}
-    static boolean allowed(Context c){return AppCoreV2State.broadcast(c)&&PilotMessagingService.permitted(c);}
+    static boolean allowed(Context c){
+        NotificationChannel channel=c.getSystemService(NotificationManager.class).getNotificationChannel(CHANNEL);
+        return AppCoreV2State.broadcast(c)&&PilotMessagingService.permitted(c)
+            &&c.getSharedPreferences("sona3-pilot-notifications",Context.MODE_PRIVATE).getBoolean("enabled",false)
+            &&(channel==null||channel.getImportance()!=NotificationManager.IMPORTANCE_NONE);
+    }
     private static String str(JSONObject fields,String k)throws Exception{return fields.getJSONObject(k).getString("stringValue");}
     private static long number(JSONObject fields,String k)throws Exception{
         String s=fields.getJSONObject(k).getString("integerValue");
@@ -63,7 +68,7 @@ final class UpdateNoticeV2 {
         SharedPreferences p=prefs(c);
         if("en".equals(language)||"ar".equals(language))p.edit().putString("language",language).apply();
         int shown=p.getInt("shown",0),pending=p.getInt("pending",0);
-        if(!allowed(c)||shown<=BuildConfig.VERSION_CODE||(active>=0&&shown!=active)){
+        if(!allowed(c)||shown<=BuildConfig.VERSION_CODE||(active>=0&&(shown!=active||MainActivity.updateNoticeForeground()))){
             c.getSystemService(NotificationManager.class).cancel(TAG,ID);p.edit().remove("shown").apply();
         }
         if(!allowed(c)||pending<=BuildConfig.VERSION_CODE)p.edit().remove("pending").remove("tap").apply();
@@ -74,7 +79,7 @@ final class UpdateNoticeV2 {
         p.edit().putStringSet("seen",kept).apply();
     }
     static void receive(Context c,RemoteMessage message){
-        if(!allowed(c)){reconcile(c,-1,null);return;}
+        if(!allowed(c)){reconcile(c,-1,null);PilotMessagingService.syncUpdateTopic(c,false);return;}
         if(message.getNotification()!=null)return; // contract is data-only
         int target=UpdateNoticeContract.build(message.getData(),BuildConfig.VERSION_CODE);
         if(target==0)return;

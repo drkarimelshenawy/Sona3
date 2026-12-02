@@ -220,7 +220,7 @@ public final class MainActivity extends Activity {
                             reply.postMessage(new JSONObject().put("id",id).put("ok",true).put("value",PilotMessagingService.permitted(this)).toString());return;
                         case "operational-consent":
                             AppCoreV2State.consent(this,request.getBoolean("metrics"),request.getBoolean("broadcast"));
-                            if(!UpdateNoticeV2.allowed(this))PilotMessagingService.revokeUpdateTopic(this);
+                            PilotMessagingService.syncUpdateTopic(this,UpdateNoticeV2.allowed(this));
                             break;
                         case "update-notice-take":
                             reply.postMessage(new JSONObject().put("id",id).put("ok",true).put("value",UpdateNoticeV2.take(this)).toString());return;
@@ -439,7 +439,7 @@ public final class MainActivity extends Activity {
         super.onResume();
         resumedActivity=this;
         UpdateNoticeV2.reconcile(this,-1,null);
-        if(!UpdateNoticeV2.allowed(this))PilotMessagingService.revokeUpdateTopic(this);
+        PilotMessagingService.syncUpdateTopic(this,UpdateNoticeV2.allowed(this));
         if(web!=null){
             web.onResume();
             if(pageReady)web.evaluateJavascript("window.dispatchEvent(new Event('sona3-native-resume'))",null);

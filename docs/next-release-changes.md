@@ -11,3 +11,5 @@ rm -rf "$dir"
 ```
 25 contract checks passed locally on the standalone Java sources. Android bridge/lifecycle/FCM delivery, notification channel permission, foreground/background, tap warm/cold, persistent dedup, stopped policy, update integrity and regression acceptance require a later combined Android build and physical-device QA. FCM delivery cannot be guaranteed after force-stop or OS restrictions. No new recurring worker.
 Continue subsequent changes from this cumulative branch.
+
+Focused JavaScript checks: source syntax, seven release-selection cases and eight mock bridge/UI routing assertions passed. Repeat with `node tests/appcore-update-notice.mjs` after checkout. The mock test does not verify Android delivery or APK installation.
