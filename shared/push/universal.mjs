@@ -51,7 +51,7 @@ async function sync(identity,{pairedPush,disablePaired,interactive=false,force=f
  lastTry=Date.now();
  pending=(async()=>{
   let s=await state.read(),platform=identity.platform,native=globalThis.Sona3Platform;
-  if(platform==='android')await native.operationalConsent?.(s.registration&&s.metricsConsent,s.registration&&s.broadcast);
+  if(platform==='android')await native.operationalConsent?.(s.registration&&s.metricsConsent,s.registration&&!s.withdrawPending);
   if(s.withdrawPending){
    let revokeOK=true;
    try{if(platform==='android')await native.broadcastTopics?.(false);else await (await import('./client.mjs')).disablePush();}catch{revokeOK=false}
@@ -60,8 +60,9 @@ async function sync(identity,{pairedPush,disablePaired,interactive=false,force=f
    if(revokeOK){await state.clearWithdrawal();await state.setLegacyProof(null);}
    else return {state:'withdrawal-pending'};
    s=await state.read();
+   if(platform==='android')await native.operationalConsent?.(s.registration&&s.metricsConsent,s.registration&&!s.withdrawPending);
   }
-  if(!s.registration)return {state:'consent-required'};
+  if(!s.registration||s.withdrawPending)return {state:'consent-required'};
   await setup();
   // Create the installation before any permission or FCM token request.
   const uid=await getUid(),ref=doc(db,'universalInstallations','sona3_'+platform,'items',uid);
@@ -75,7 +76,8 @@ async function sync(identity,{pairedPush,disablePaired,interactive=false,force=f
     pushEnabled=typeof token==='string'&&token.length>=20&&token.length<=4096;
    }catch{}
   }
-  if(!(await state.read()).registration)return {state:'consent-required'};
+  const latest=await state.read();
+  if(!latest.registration||latest.withdrawPending)return {state:'consent-required'};
   if(pushEnabled){
    try{
     const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),x=>x.toString(16).padStart(2,'0')).join('');
@@ -87,10 +89,10 @@ async function sync(identity,{pairedPush,disablePaired,interactive=false,force=f
   }else if(s.legacyProof){
    try{await withdrawLegacyInstallation();await state.setLegacyProof(null);}catch{}
   }
-  s=await state.read();if(!s.registration)return {state:'consent-required'};
+  s=await state.read();if(!s.registration||s.withdrawPending)return {state:'consent-required'};
   if(platform==='android'){
-   try{await native.broadcastTopics?.(s.broadcast&&pushEnabled);broadcastConsent=s.broadcast&&pushEnabled;}catch{broadcastConsent=false;}
-  }else broadcastConsent=s.broadcast&&pushEnabled&&legacyReady;
+   try{await native.broadcastTopics?.(pushEnabled);broadcastConsent=pushEnabled;}catch{broadcastConsent=false;}
+  }else broadcastConsent=pushEnabled&&legacyReady;
   const metrics=null; // Sona3 selected scope excludes analytics; keep the shared registry contract.
   const report=installationReport({projectId:'sona3',platform,versionCode:identity.buildNumber,features:capabilities.filter(k=>platform==='web'||k!=='safe-web-activation-v2'),pushEnabled,broadcastConsent,metrics});
   // Honor server cooldown across restarts too, without retrying rejected writes.
@@ -105,7 +107,7 @@ export const readConsent=()=>state.read();
 export function saveConsent(identity,value,hooks={}){
  consentWork=consentWork.catch(()=>{}).then(async()=>{
   const s=await state.consent(value);
-  if(identity.platform==='android')await Promise.resolve(globalThis.Sona3Platform.operationalConsent?.(s.registration&&s.metricsConsent,s.registration&&s.broadcast)).catch(()=>{});
+  if(identity.platform==='android')await Promise.resolve(globalThis.Sona3Platform.operationalConsent?.(s.registration&&s.metricsConsent,s.registration&&!s.withdrawPending)).catch(()=>{});
   if(pending)await pending.catch(()=>{});
   return sync(identity,{...hooks,force:true});
  });return consentWork;

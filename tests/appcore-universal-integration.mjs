@@ -34,17 +34,35 @@ assert.match(read('service-worker.js'),/marker.versionCode!==SONA3_WEB_VERSION_C
 assert.match(read('service-worker.js'),/Version unavailable/);
 assert.match(read('shared/push/universal.mjs'),/signal:AbortSignal.timeout\(10000\)/);
 assert.match(read('shared/appcore.js'),/nativeVersion\?\.\(\)===identity.buildNumber/);
-const displays=[];const faked={Sona3OperationalState:{read:async()=>({registration:true,broadcast:true}),reserve:async()=>true,record:async()=>{},release:async()=>{}}};
+const displays=[];const faked={Notification:{permission:'granted'},Sona3OperationalState:{read:async()=>({registration:true,broadcast:true}),reserve:async()=>true,record:async()=>{},release:async()=>{}}};
 vm.runInNewContext(read('shared/push/broadcast-display.js'),faked);
 const d={type:'appcore_broadcast_v2',projectId:'sona3',appcoreNotificationId:'00000000-0000-4000-8000-000000000001',audience:'version',versionCode:'62019',title:'Test',body:'Fixture'};
 const registration={showNotification:async(...x)=>displays.push(x)};
 await faked.Sona3BroadcastDisplay.display({data:{...d,versionCode:'62011'}},registration,62019);assert.equal(displays.length,0);
 await faked.Sona3BroadcastDisplay.display({data:d},registration,62019);assert.equal(displays.length,1);
-faked.Sona3OperationalState.read=async()=>({registration:true,broadcast:false});await faked.Sona3BroadcastDisplay.display({data:d},registration,62019);assert.equal(displays.length,1);
-console.log('PASS Web version scope, local consent and stale-marker protection');
+faked.Sona3OperationalState.read=async()=>({registration:true,broadcast:false});
+await faked.Sona3BroadcastDisplay.display({data:d},registration,62019);assert.equal(displays.length,2);
+faked.Notification.permission='denied';
+await faked.Sona3BroadcastDisplay.display({data:d},registration,62019);assert.equal(displays.length,2);
+await faked.Sona3BroadcastDisplay.legacy({messageId:'x'},registration,'Title','Body','tag');assert.equal(displays.length,2);
+faked.Notification.permission='default';
+await faked.Sona3BroadcastDisplay.display({data:d},registration,62019);assert.equal(displays.length,2);
+faked.Notification.permission='granted';
+faked.Sona3OperationalState.read=async()=>({registration:false});await faked.Sona3BroadcastDisplay.display({data:d},registration,62019);assert.equal(displays.length,2);
+faked.Sona3OperationalState.read=async()=>({registration:true,withdrawPending:true});await faked.Sona3BroadcastDisplay.display({data:d},registration,62019);assert.equal(displays.length,2);
+delete faked.Notification;
+faked.Sona3OperationalState.read=async()=>({registration:true});
+await faked.Sona3BroadcastDisplay.display({data:d},registration,62019);assert.equal(displays.length,2);
+registration.pushManager={permissionState:async options=>{assert.equal(options.userVisibleOnly,true);return 'granted';}};
+await faked.Sona3BroadcastDisplay.display({data:d},registration,62019);assert.equal(displays.length,3);
+console.log('PASS Web version scope, system permission and stale-marker protection');
 
 const fresh=op.empty();op.defaultState(fresh);assert.equal(fresh.registration,true);assert.equal(fresh.broadcast,true);assert.equal(fresh.metricsConsent,false);
 const refused=op.empty();refused.decided=true;op.defaultState(refused);assert.equal(refused.registration,false);assert.equal(refused.broadcast,false);
+const legacyBroadcastOff=op.empty();legacyBroadcastOff.decided=true;legacyBroadcastOff.registration=true;op.defaultState(legacyBroadcastOff);
+assert.equal(legacyBroadcastOff.broadcast,true);
+const withdrawing=op.empty();withdrawing.decided=true;withdrawing.registration=true;withdrawing.withdrawPending=true;op.defaultState(withdrawing);
+assert.equal(withdrawing.broadcast,false);
 const optedIn=op.empty();optedIn.decided=optedIn.registration=optedIn.broadcast=optedIn.metricsConsent=true;op.defaultState(optedIn);assert.equal(optedIn.metricsConsent,false);assert.equal(optedIn.registration,true);assert.equal(optedIn.broadcast,true);
 console.log('PASS defaults, explicit refusal and excluded metrics disabled');
 

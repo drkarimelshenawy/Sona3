@@ -10,7 +10,7 @@
 
 **AppCore:** خدمة تشغيل منفصلة عن بيانات الحالات. قد تسجل معرّف تثبيت عشوائيًا، المنصة، رقم الإصدار ووقت آخر اتصال، وبيانات الاشتراك ورمز FCM عند السماح بالإشعارات، لتوصيل الإعلانات والتنبيهات وإدارة الإصدارات والتحديثات والصيانة. لا تُرسل أسماء المستفيدين أو أرقامهم القومية أو بياناتهم الطبية أو حسابات المستخدمين إلى سجل الحسابات المركزي في AppCore. لا يشمل التكامل المختار إضافة تحليلات استخدام أو تتبع أداء أو Crashlytics. توجد آليات قديمة للقياسات الاختيارية، ولا يُعد اختيار الإشعارات موافقة عليها.
 
-**التحكم:** يمكن تغيير التسجيل والإشعارات من إعدادات الإشعارات والخصوصية ومن إعدادات نظام التشغيل أو المتصفح؛ وقد يتأخر سحب التسجيل عند غياب الاتصال. تحديث التطبيق لا يعني موافقة على معالجة إضافية. لا يضمن إرسال إشعار وصوله إلى الجهاز.
+**التحكم:** يمكن تغيير التسجيل التشغيلي المجهول داخل التطبيق. تعتمد إشعارات AppCore التشغيلية على التسجيل وإذن نظام التشغيل أو المتصفح، ولا يوقفها مفتاح منفصل داخل التطبيق. قد يتأخر سحب التسجيل عند غياب الاتصال. تحديث التطبيق لا يعني موافقة على معالجة إضافية. لا يضمن إرسال إشعار وصوله إلى الجهاز.
 
 **الاحتفاظ والحقوق:** لا يحدد هذا النص مدة حذف تلقائي ثابتة؛ يخضع الاحتفاظ بسجلات الحالات والبيانات التشغيلية للغرض واحتياجات الجهة المشغلة والحقوق والالتزامات المنطبقة. لا يعني حذف التطبيق حذف السجلات المشتركة أو الملفات المصدرة. يمكن للمستخدمين وأصحاب البيانات التواصل عبر القنوات المختصة لدى الجهة المشغلة أو البريد المعتمد للاستفسارات وطلبات الخصوصية الواجبة: AppCore.web@gmail.com. لا تُرسل معلومات الحالات الحساسة أو كلمات المرور عبر البريد. يخضع طلب الوصول أو التصحيح أو الحذف للتحقق والصلاحيات والمتطلبات المنطبقة.
 
@@ -24,7 +24,7 @@
 
 **AppCore:** This is a separate operational service. It may use a random installation identifier, platform, version code, last contact, subscription details and an FCM token when notifications are permitted, for announcements, notices, release management, updates and maintenance. Beneficiary names, national identifiers, medical records and user accounts are not reported to AppCore's central account registry. The selected integration does not introduce usage analytics, performance tracking or Crashlytics. Legacy optional metrics mechanisms exist; notification choices are not consent to those metrics.
 
-**Controls:** Registration and notification preferences can be changed in the application's notification and privacy settings and in the OS or browser settings. Withdrawal may await connectivity. Installing an update is not consent to additional processing. Sending a notification does not guarantee delivery.
+**Controls:** Anonymous operational registration can be changed in the app. AppCore operational notifications depend on registration and permission from the OS or browser, without a separate switch in the app. Withdrawal may await connectivity. Installing an update is not consent to additional processing. Sending a notification does not guarantee delivery.
 
 **Retention and rights:** No fixed automatic deletion period is specified here. Retention of operational and case data depends on its purpose, the operator's requirements and applicable rights and obligations. Uninstalling does not erase shared records or exported files. For applicable access, correction, deletion and other privacy inquiries, contact the responsible operator or the approved support channel, AppCore.web@gmail.com. Do not send sensitive case details or passwords by email. Requests are subject to verification, authorization and applicable requirements.
 

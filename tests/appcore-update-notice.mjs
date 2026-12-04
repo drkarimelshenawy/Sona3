@@ -29,3 +29,11 @@ await w.testHandleNotice(async()=>({...active,release:{versionCode:installed+2}}
 assert.equal(w.testOffers.length,1);
 assert.ok(reconciled.some(([code])=>code===0));
 console.log('PASS: update notice routing and fresh policy cases (mock bridge/UI)');
+
+const receiver=readFileSync(new URL('../platform/android/app/src/main/java/com/sona3/app/UpdateNoticeV2.java',import.meta.url),'utf8');
+const noticeGate=receiver.slice(receiver.indexOf('static boolean allowed('),receiver.indexOf('private static String str('));
+assert.match(noticeGate,/AppCoreV2State\.broadcast\(c\)/); // native mirror of anonymous enrollment, not the old broadcast switch
+assert.match(noticeGate,/PilotMessagingService\.permitted\(c\)/);
+assert.match(noticeGate,/IMPORTANCE_NONE/);
+assert.doesNotMatch(noticeGate,/sona3-pilot-notifications|getBoolean\("enabled"/);
+console.log('PASS: Android notice keeps system/channel gates without the paired-pilot preference');

@@ -34,7 +34,9 @@
  }
  // Defaults apply only to an undecided installation; never overwrite a recorded refusal.
  function initializeDefaults(s){
-   if(!s.decided&&!s.withdrawPending){s.decided=true;s.registration=true;s.broadcast=true;}
+   if(!s.decided&&!s.withdrawPending){s.decided=true;s.registration=true;}
+   // The legacy broadcast field remains a compatibility mirror, not a user preference.
+   s.broadcast=s.registration===true&&!s.withdrawPending;
    // Final selected scope: no notification/update analytics in Sona3.
    s.metricsConsent=false;s.observed=false;s.counters=empty().counters;
    return {...s,seen:undefined};
@@ -46,7 +48,7 @@
   read:()=>transaction(s=>({...s,seen:undefined})),
   consent:value=>transaction(s=>{
    if(s.registration&&!value.registration)s.withdrawPending=true;
-   s.decided=true;s.registration=value.registration===true;s.broadcast=s.registration&&value.broadcast===true;s.metricsConsent=false;
+   s.decided=true;s.registration=value.registration===true;s.broadcast=s.registration&&!s.withdrawPending;s.metricsConsent=false;
    if(!s.metricsConsent){s.observed=false;s.counters=empty().counters;}
    return {...s,seen:undefined};
   }),

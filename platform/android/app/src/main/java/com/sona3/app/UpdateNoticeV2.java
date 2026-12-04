@@ -28,7 +28,6 @@ final class UpdateNoticeV2 {
     static boolean allowed(Context c){
         NotificationChannel channel=c.getSystemService(NotificationManager.class).getNotificationChannel(CHANNEL);
         return AppCoreV2State.broadcast(c)&&PilotMessagingService.permitted(c)
-            &&c.getSharedPreferences("sona3-pilot-notifications",Context.MODE_PRIVATE).getBoolean("enabled",false)
             &&(channel==null||channel.getImportance()!=NotificationManager.IMPORTANCE_NONE);
     }
     private static String str(JSONObject fields,String k)throws Exception{return fields.getJSONObject(k).getString("stringValue");}

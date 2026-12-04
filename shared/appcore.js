@@ -328,7 +328,7 @@
         const mod=await operational();
         // Ask Android once using its own permission dialog, never change an earlier denial.
         let requestPermission=interactive;
-        if(platform==='android'&&s.registration&&s.broadcast&&!s.withdrawPending&&!await global.Sona3Platform.pushPermission?.()){
+        if(platform==='android'&&s.registration&&!s.withdrawPending&&!await global.Sona3Platform.pushPermission?.()){
           if(!s.notificationPrompted){await local.markNotificationPrompted();requestPermission=true;}
         }
         await mod.reportOperational(identity,{...opsHooks(),interactive:requestPermission});
@@ -348,7 +348,7 @@
     if(global.document.getElementById('sona3-operational-consent'))return;
     const panel=global.document.createElement('aside');panel.id='sona3-operational-consent';panel.className='sona3-update-card';panel.style.zIndex='10000';
     const title=global.document.createElement('strong');title.textContent='الإشعارات والخصوصية';
-    const summary=global.document.createElement('p');summary.textContent='اختياراتك هنا اختيارية ويمكن تغييرها في أي وقت. لا تُشارك أسماء المستخدمين أو بيانات الحالات مع خدمة التحديث والإشعارات.';
+    const summary=global.document.createElement('p');summary.textContent='تصل تنبيهات AppCore التشغيلية عند السماح بإشعارات النظام أو المتصفح وعند تشغيل التسجيل المجهول. لا تُشارك أسماء المستخدمين أو بيانات الحالات مع خدمة التحديث والإشعارات.';
     function checkbox(label,value){const row=global.document.createElement('label'),input=global.document.createElement('input');input.type='checkbox';input.checked=value;row.append(input,' '+label);row.style.display='block';row.style.margin='.6rem 0';panel.append(row);return input;}
     panel.append(title,summary);
     const privacy=global.document.createElement('details'),privacyTitle=global.document.createElement('summary'),privacyAr=global.document.createElement('p'),privacyEn=global.document.createElement('p');
@@ -356,21 +356,19 @@
     privacyAr.textContent="صُنّاع الحياة يستخدم Supabase لتسجيل دخول المستخدمين المخوّلين وإدارة بيانات الحالات والخدمات. قد تتضمن السجلات بيانات شخصية وطبية حساسة؛ ويجب استخدامها فقط في حدود الصلاحيات والغرض من الخدمة. أما AppCore فيستخدم معرّف تثبيت عشوائيًا والمنصة والإصدار وآخر اتصال، ورمز الإشعارات عند السماح بها. لا تُنقل بيانات الحالات أو الحسابات الشخصية إلى سجل AppCore. يمكنك تغيير اختيارات التسجيل والإشعارات هنا؛ وقد ينتظر سحب التسجيل الاتصال بالخادم. للاستفسار عن الخصوصية أو ممارسة الحقوق المنطبقة: AppCore.web@gmail.com.";
     privacyEn.lang='en';privacyEn.dir='ltr';privacyEn.textContent="Sona3 uses Supabase for authorized user sessions and case and service records, which may include sensitive personal and medical information. AppCore is separate: it uses a random installation identifier, platform, version, last contact and, when permitted, a notification token. Case information and personal accounts are not reported to the AppCore registry. Registration and notification choices can be changed here; withdrawal may require connectivity. For privacy inquiries or applicable rights: AppCore.web@gmail.com.";
     privacy.append(privacyTitle,privacyAr,privacyEn);panel.append(privacy);
-    const registration=checkbox('المساعدة في إدارة إصدارات التطبيق بمعرّف عشوائي',s.registration),broadcast=checkbox('استقبال أخبار التطبيق والتنبيهات العامة',s.broadcast);
-    function update(){broadcast.disabled=!registration.checked;if(!registration.checked)broadcast.checked=false;}
-    registration.onchange=update;update();
+    const registration=checkbox('التسجيل التشغيلي بمعرّف عشوائي',s.registration);
     const save=global.document.createElement('button');save.type='button';save.textContent='حفظ الاختيارات';
     const status=global.document.createElement('p');status.setAttribute('role','status');
     save.onclick=async()=>{
-      save.disabled=true;const value={registration:registration.checked,broadcast:broadcast.checked,metricsConsent:false};
-      // Browser permission requires the actual user gesture. Ask only if explicitly opting into broadcasts.
-      if(value.broadcast&&platform==='web'&&global.Notification?.permission==='default')try{await global.Notification.requestPermission();}catch{}
+      save.disabled=true;const value={registration:registration.checked,metricsConsent:false};
+      // Browser permission requires a user gesture and is never granted by app preferences.
+      if(value.registration&&platform==='web'&&global.Notification?.permission==='default')try{await global.Notification.requestPermission();}catch{}
       try{
         const stored=await local.consent(value);
-        if(platform==='android')await Promise.resolve(global.Sona3Platform.operationalConsent?.(stored.registration&&stored.metricsConsent,stored.registration&&stored.broadcast)).catch(()=>{});
+        if(platform==='android')await Promise.resolve(global.Sona3Platform.operationalConsent?.(stored.registration&&stored.metricsConsent,stored.registration&&!stored.withdrawPending)).catch(()=>{});
         panel.remove();
         // The local choice is durable even when the network or Firebase is unavailable.
-        if(stored.registration||stored.withdrawPending){const mod=await operational();const result=await mod.saveConsent(identity,value,{...opsHooks(),interactive:value.broadcast});if(result?.state==='withdrawal-pending')global.showToast?.('سحب الاشتراك على الخادم ينتظر الاتصال.');}
+        if(stored.registration||stored.withdrawPending){const mod=await operational();const result=await mod.saveConsent(identity,value,{...opsHooks(),interactive:value.registration});if(result?.state==='withdrawal-pending')global.showToast?.('سحب الاشتراك على الخادم ينتظر الاتصال.');}
       }catch{global.showToast?.('تعذر إتمام حفظ أو مزامنة الاختيارات. يمكنك المحاولة مرة أخرى.');if(panel.isConnected)save.disabled=false;}
     };
     const close=global.document.createElement('button');close.type='button';close.textContent='إغلاق';close.onclick=()=>panel.remove();
@@ -802,7 +800,7 @@
     }
     const notificationSettings=global.document.getElementById('settings-section-notifications');
     if(notificationSettings){
-      const privacy=global.document.createElement('button');privacy.type='button';privacy.className='btn';privacy.textContent='تفضيلات الإشعارات والخصوصية';
+      const privacy=global.document.createElement('button');privacy.type='button';privacy.className='btn';privacy.textContent='الخصوصية وأذونات إشعارات AppCore';
       privacy.onclick=()=>void operationalConsentPanel().catch(()=>{});
       notificationSettings.append(privacy);
       if(platform==='web'&&global.Notification){
