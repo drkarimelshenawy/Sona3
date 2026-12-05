@@ -1,12 +1,12 @@
 # سياسة الخصوصية / Privacy notice — صُنّاع الحياة (Sona3)
 
-مراجعة المصدر: 3 ديسمبر 2026. النص معدّ للإصدار القادم، ولا يدّعي أن النسخة المثبتة أو الموقع الحي قد تغيرا. تُراجع سياسة الجهة المشغلة والمتطلبات المنطبقة قبل اعتماد النشر النهائي.
+نسخة المصدر المعدة للإصدار المقبل. يطابق بيان التطبيق والصفحة العامة `privacy.html` هذا النطاق. لا يتضمن هذا التعديل نشرًا أو تغييرًا في المصادقة أو صلاحيات المستخدمين.
 
 ## العربية
 
 **الغرض والبيانات:** صُنّاع الحياة نظام عمل لإدارة الحالات والخدمات والتوزيعات والتقارير للمستخدمين المخولين. بحسب السجلات والصلاحيات، قد تتضمن البيانات أسماء المستفيدين وأفراد الأسرة وأرقام الهواتف والأرقام القومية والعناوين والمناطق والصور والمرفقات ومعلومات اجتماعية ومالية وطبية. تستخدم المعلومات في إدارة الحالات والخدمات والإجراءات والتقارير المصرح بها، وليست مخصصة للإعلان. يجب إدخال البيانات الضرورية فقط وعدم مشاركة التقارير خارج نطاق الصلاحيات.
 
-**التخزين والدخول:** يعتمد التطبيق على Supabase لخدمات الدخول والبيانات المشتركة؛ وقد تحتفظ نسخة Web ببيانات الجلسة والإعدادات والبيانات المؤقتة في المتصفح. تستخدم نسخة Android بيئة WebView المحلية وآليات الجلسة الأصلية. تُطبق صلاحيات الحساب وسياسات قاعدة البيانات؛ لا يعني ذلك ضمان الحماية المطلقة. يمكن اختيار ملفات وصور وإخراج تقارير PDF أو مشاركتها باستخدام وظائف الجهاز. تقع مسؤولية حماية النسخ المصدرة ومشاركتها على المستخدم المخول.
+**التخزين والدخول:** يُستخدم حساب العمل المصرح به لتسجيل الدخول عبر Supabase. تُحفظ سجلات الحالات والخدمات المشتركة في Supabase وفق الصلاحيات، وليس في Google Drive. لا يطلب التطبيق ربط حساب Google أو الوصول إلى رسائله أو جهات اتصاله؛ وقد تحتفظ نسخة Web ببيانات الجلسة والإعدادات والبيانات المؤقتة في المتصفح. تستخدم نسخة Android بيئة WebView المحلية وآليات الجلسة الأصلية. تُطبق صلاحيات الحساب وسياسات قاعدة البيانات؛ لا يعني ذلك ضمان الحماية المطلقة. يمكن اختيار ملفات وصور وإخراج تقارير PDF أو مشاركتها باستخدام وظائف الجهاز. تقع مسؤولية حماية النسخ المصدرة ومشاركتها على المستخدم المخول.
 
 **AppCore:** خدمة تشغيل منفصلة عن بيانات الحالات. قد تسجل معرّف تثبيت عشوائيًا، المنصة، رقم الإصدار ووقت آخر اتصال، وبيانات الاشتراك ورمز FCM عند السماح بالإشعارات، لتوصيل الإعلانات والتنبيهات وإدارة الإصدارات والتحديثات والصيانة. لا تُرسل أسماء المستفيدين أو أرقامهم القومية أو بياناتهم الطبية أو حسابات المستخدمين إلى سجل الحسابات المركزي في AppCore. لا يشمل التكامل المختار إضافة تحليلات استخدام أو تتبع أداء أو Crashlytics. توجد آليات قديمة للقياسات الاختيارية، ولا يُعد اختيار الإشعارات موافقة عليها.
 
@@ -20,7 +20,7 @@
 
 **Purpose and information:** Sona3 supports authorized management of cases, services, distribution and reports. Depending on records and permissions, information may include beneficiary and family names, telephone numbers, national identifiers, addresses, regions, images, attachments, social, financial and medical details. These records are used for authorized case and service administration, not advertising. Enter only necessary information and restrict report sharing to authorized recipients.
 
-**Storage and sign-in:** Supabase provides authentication and shared data services. The Web app may retain session information, preferences and temporary data in browser storage. Android uses the local WebView and native session mechanisms. Account permissions and database policies apply; they do not guarantee absolute security. Selected files, images, exported PDFs and shared reports must be handled securely by authorized users.
+**Storage and sign-in:** Authorized work accounts are authenticated through Supabase. Shared case and service records are stored in Supabase subject to permissions, not in Google Drive. Sona3 does not ask to connect a Google account or access its emails or contacts. The Web app may retain session information, preferences and temporary data in browser storage. Android uses the local WebView and native session mechanisms. Account permissions and database policies apply; they do not guarantee absolute security. Selected files, images, exported PDFs and shared reports must be handled securely by authorized users.
 
 **AppCore:** This is a separate operational service. It may use a random installation identifier, platform, version code, last contact, subscription details and an FCM token when notifications are permitted, for announcements, notices, release management, updates and maintenance. Beneficiary names, national identifiers, medical records and user accounts are not reported to AppCore's central account registry. The selected integration does not introduce usage analytics, performance tracking or Crashlytics. Legacy optional metrics mechanisms exist; notification choices are not consent to those metrics.
 

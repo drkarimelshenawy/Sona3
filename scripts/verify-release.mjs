@@ -86,6 +86,7 @@ for (const file of files.filter((item) => item.endsWith(".json"))) {
 }
 
 const mainHtml = validateHtml("index.html");
+validateHtml("privacy.html");
 const developerHtml = validateHtml("developer-center/index.html");
 const mainScripts = [...mainHtml.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/gi)].map((match) => match[1]);
 const mainStyles = [...mainHtml.matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*\bhref="([^"]+)"/gi)].map((match) => match[1]);

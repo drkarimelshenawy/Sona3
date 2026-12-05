@@ -10,7 +10,7 @@ const CACHE_READY_PATH = "__sona3_v620_release_ready__";
 // لا يُفعّل البناء إذا غاب أي ملف من هذه القائمة. وهي كل الملفات التي يعتمد
 // عليها index.html لتشغيل واجهة سليمة، وليس مجرد HTML منفردًا.
 const CRITICAL_APP_SHELL = [
-  "/", "/index.html", "/manifest.json", "/config/app-config.js",
+  "/", "/index.html", "/privacy.html", "/css/core/sona3-privacy.css", "/manifest.json", "/config/app-config.js",
   "/assets/branding/image-unavailable.svg",
   "/assets/icons/icon-192.png", "/assets/icons/icon-512.png", "/assets/icons/icon-maskable-192.png", "/assets/icons/icon-maskable-512.png",
   "/assets/icons/favicon-16.png", "/assets/icons/favicon-32.png", "/assets/icons/apple-touch-icon.png",
@@ -367,6 +367,12 @@ self.addEventListener("fetch", event => {
   // its HTML, scripts, styles and assets directly instead of routing them
   // through the main application's app-shell cache or navigation fallback.
   if(isDeveloperCenterPath(relative)) return;
+
+  // The public privacy document is a separate page, not the login app shell.
+  if (event.request.mode === "navigate" && relative === "/privacy.html") {
+    event.respondWith(networkFirstStatic(event.request));
+    return;
+  }
 
   if(event.request.mode === "navigate"){
     event.respondWith(navigationResponse(event));

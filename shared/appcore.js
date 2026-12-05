@@ -348,15 +348,14 @@
     if(global.document.getElementById('sona3-operational-consent'))return;
     const panel=global.document.createElement('aside');panel.id='sona3-operational-consent';panel.className='sona3-update-card';panel.style.zIndex='10000';
     const title=global.document.createElement('strong');title.textContent='الإشعارات والخصوصية';
-    const summary=global.document.createElement('p');summary.textContent='تصل تنبيهات AppCore التشغيلية عند السماح بإشعارات النظام أو المتصفح وعند تشغيل التسجيل المجهول. لا تُشارك أسماء المستخدمين أو بيانات الحالات مع خدمة التحديث والإشعارات.';
+    const summary=global.document.createElement('p');summary.textContent='تعمل تنبيهات التحديث والخدمة عند السماح بالإشعارات من النظام أو المتصفح وتفعيل المعرّف العشوائي للجهاز. لا تُشارك حسابات الدخول أو بيانات الحالات مع خدمة الإشعارات.';
     function checkbox(label,value){const row=global.document.createElement('label'),input=global.document.createElement('input');input.type='checkbox';input.checked=value;row.append(input,' '+label);row.style.display='block';row.style.margin='.6rem 0';panel.append(row);return input;}
     panel.append(title,summary);
-    const privacy=global.document.createElement('details'),privacyTitle=global.document.createElement('summary'),privacyAr=global.document.createElement('p'),privacyEn=global.document.createElement('p');
-    privacyTitle.textContent='بيان الخصوصية والدعم / Privacy & support';
-    privacyAr.textContent="صُنّاع الحياة يستخدم Supabase لتسجيل دخول المستخدمين المخوّلين وإدارة بيانات الحالات والخدمات. قد تتضمن السجلات بيانات شخصية وطبية حساسة؛ ويجب استخدامها فقط في حدود الصلاحيات والغرض من الخدمة. أما AppCore فيستخدم معرّف تثبيت عشوائيًا والمنصة والإصدار وآخر اتصال، ورمز الإشعارات عند السماح بها. لا تُنقل بيانات الحالات أو الحسابات الشخصية إلى سجل AppCore. يمكنك تغيير اختيارات التسجيل والإشعارات هنا؛ وقد ينتظر سحب التسجيل الاتصال بالخادم. للاستفسار عن الخصوصية أو ممارسة الحقوق المنطبقة: AppCore.web@gmail.com.";
-    privacyEn.lang='en';privacyEn.dir='ltr';privacyEn.textContent="Sona3 uses Supabase for authorized user sessions and case and service records, which may include sensitive personal and medical information. AppCore is separate: it uses a random installation identifier, platform, version, last contact and, when permitted, a notification token. Case information and personal accounts are not reported to the AppCore registry. Registration and notification choices can be changed here; withdrawal may require connectivity. For privacy inquiries or applicable rights: AppCore.web@gmail.com.";
-    privacy.append(privacyTitle,privacyAr,privacyEn);panel.append(privacy);
-    const registration=checkbox('التسجيل التشغيلي بمعرّف عشوائي',s.registration);
+    const privacy=global.document.createElement('a');privacy.href='privacy.html';
+    privacy.append('سياسة الخصوصية / ');
+    const privacyEn=global.document.createElement('span');privacyEn.lang='en';privacyEn.dir='ltr';privacyEn.textContent='Privacy notice';
+    privacy.append(privacyEn);panel.append(privacy);
+    const registration=checkbox('السماح باستخدام معرّف عشوائي للجهاز للتحديثات والتنبيهات',s.registration);
     const save=global.document.createElement('button');save.type='button';save.textContent='حفظ الاختيارات';
     const status=global.document.createElement('p');status.setAttribute('role','status');
     save.onclick=async()=>{
@@ -800,7 +799,7 @@
     }
     const notificationSettings=global.document.getElementById('settings-section-notifications');
     if(notificationSettings){
-      const privacy=global.document.createElement('button');privacy.type='button';privacy.className='btn';privacy.textContent='الخصوصية وأذونات إشعارات AppCore';
+      const privacy=global.document.createElement('button');privacy.type='button';privacy.className='btn';privacy.textContent='الخصوصية وأذونات الإشعارات';
       privacy.onclick=()=>void operationalConsentPanel().catch(()=>{});
       notificationSettings.append(privacy);
       if(platform==='web'&&global.Notification){
