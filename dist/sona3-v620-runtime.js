@@ -6076,7 +6076,7 @@ function applyDesignSettings(){
 /* ===== B17) Settings: design / theme / version ===== */
 function getDesignVersionFallback(){
     if(typeof window.sona3GetAppVersion === "function"){ return window.sona3GetAppVersion(); }
-    return String(window.__SONA3_APP_VERSION__ || (window.SONA3_CONFIG && window.SONA3_CONFIG.appVersion) || "v6.2.0");
+    return String(window.__SONA3_APP_VERSION__ || (window.SONA3_CONFIG && window.SONA3_CONFIG.appVersion) || "v6.2.18");
 }
 
 function loadDesignSettingsForm(){
@@ -13021,6 +13021,28 @@ window.v493ApplyRegionDropdownScope = function(){
   const ANON_KEY = CONFIG.supabaseAnonKey || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJubGlhdmxpZWNnY2Zwb2NyaXlhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE5NDQ4NDksImV4cCI6MjA5NzUyMDg0OX0.RLARW5ieM487Tyi2Eh-15hg7S_VYHWk8mtG6i1R7Z7I";
   const EMAIL_DOMAIN = "sona3-test.local";
   const SESSION_KEY = "sona3_v067_supabase_session";
+  const workAccountNotice = document.getElementById("workAccountDirectoryNotice");
+  if (workAccountNotice && CONFIG.enableWorkAccountDirectory === true) workAccountNotice.hidden = false;
+
+  // The original session token goes only back to this app's existing Supabase
+  // project. That broker validates the staff account through Supabase; the browser
+  // never forwards account details or its session credentials to AppCore.
+  function reportFreshWorkAccount(session){
+    if (CONFIG.enableWorkAccountDirectory !== true || !workAccountNotice ||
+        workAccountNotice.hidden || !session?.access_token) return;
+    const versionCode = Number(/-b([0-9]+)$/.exec(CONFIG.releaseCode || "")?.[1]);
+    if (!Number.isSafeInteger(versionCode) || versionCode < 1) return;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    try{
+      void fetch(SUPABASE_URL + "/functions/v1/sona3-work-account", {
+        method:"POST",redirect:"error",credentials:"omit",cache:"no-store",
+        headers:{Authorization:"Bearer " + session.access_token,apikey:ANON_KEY,"Content-Type":"application/json"},
+        body:JSON.stringify({versionCode}),signal:controller.signal,
+      }).catch(() => {}).finally(() => clearTimeout(timeout));
+    }catch(_){ clearTimeout(timeout); }
+  }
+
   let refreshInFlight = null;
   let profileRefreshTimer = null;
   let profileRefreshRetryDelay = 30000;
@@ -13551,6 +13573,7 @@ window.v493ApplyRegionDropdownScope = function(){
       // It must never keep the whole application behind a blocking overlay.
       startCasesInBackground("login", true);
       debug("login.success", {profileReady:!!(user && user.id)});
+      reportFreshWorkAccount(session);
     }catch(e){
       debug("login.failure", e, "error");
       clearSession();
@@ -14217,6 +14240,8 @@ initDistributionAndDelivery = async function(){
 };
 
 saveDeliveryCampaign = async function(){
+    if(window.Sona3AppCore&&!(await window.Sona3AppCore.allowOnlineService()))return;
+    const savedEpoch=window.Sona3AppCore?.workEpoch('dtCreateDistributionBox');
     if(!userCanManageDistribution()){
         showPermissionDenied();
         return;
@@ -14260,6 +14285,7 @@ saveDeliveryCampaign = async function(){
         hideLoader();
         renderDeliveryAll();
         showToast(result.message || "تم حفظ التوزيع في Supabase", "success");
+        window.Sona3AppCore?.savedWork("dtCreateDistributionBox",savedEpoch);
     }catch(err){
         hideLoader();
         showToast(err.message || "تعذر حفظ التوزيع في Supabase. لن يتم تعديل Google Sheet.", "error", 7500);
@@ -15531,10 +15557,10 @@ window.__SONA3_V619_BUILD__ = Object.freeze({
   serviceWorkerVersion:"sona3-v619-20260721-pwa-hotfix1", scope:"v619-security-delivery-splash-over-v618-hf4-pwa-cache-hotfix1"
 });
 
-// المصدر التشخيصي الحالي للإصدار الإنتاجي v6.2.0.
+// المصدر التشخيصي الحالي للإصدار الإنتاجي v6.2.18.
 window.__SONA3_V620_BUILD__ = Object.freeze({
-  build:"SONA3_V620_PRODUCTION", version:"v6.2.0", releaseCode:"v620-20260730-remediation2",
-  serviceWorkerVersion:"sona3-v620-20260730-remediation2", scope:"central-version-owner-settings-developer-sync-phase1-phase2"
+  build:"SONA3_V6217", version:"v6.2.18", releaseCode:"v6.2.18-b62019",
+  serviceWorkerVersion:"sona3-v6.2.18-b62019", scope:"central-version-owner-settings-developer-sync-phase1-phase2"
 });
 ;
 
@@ -17996,6 +18022,8 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
 
 	  window.submitForm = async function(){
     if(typeof userHasPermission === "function" && !userHasPermission("canAdd")){ toast("ليس لديك صلاحية إضافة حالات", "error"); return; }
+    if(window.Sona3AppCore&&!(await window.Sona3AppCore.allowOnlineService()))return;
+    const savedEpoch=window.Sona3AppCore?.workEpoch('add');
     const data = collectAddData();
     if(!requireCaseName(data, "add")) return;
     if(!validateCanonicalNumbers(data, "add", null)) return;
@@ -18023,6 +18051,7 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
       if(msg) msg.innerHTML = '<div class="result-card">تم حفظ الحالة وكل حقولها' + imageWarning + '</div>';
       toast(imageWarning ? "تم حفظ الحالة والبيانات؛ راجع تنبيه الصورة" : "تم حفظ الحالة وكل بياناتها", imageWarning ? "warning" : "success", imageWarning ? 5500 : 3000);
       safe(function(){ if(typeof resetAddFormAfterSave === "function") resetAddFormAfterSave(); });
+      if(!imageWarning)window.Sona3AppCore?.savedWork('add',savedEpoch);
       refreshAfterWrite();
     }catch(e){
       if(typeof hideLoader === "function") hideLoader();
@@ -18034,6 +18063,8 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
 	  window.saveEdit = async function(){
     if(typeof userHasPermission === "function" && !userHasPermission("canEdit")){ if(typeof showPermissionDenied === "function") showPermissionDenied(); return; }
     if(!selectedRowForEdit){ toast("لا توجد حالة محددة للتعديل", "warning"); return; }
+    if(window.Sona3AppCore&&!(await window.Sona3AppCore.allowOnlineService()))return;
+    const savedEpoch=window.Sona3AppCore?.workEpoch('editModal');
     const data = collectEditData();
     if(!requireCaseName(data, "edit")) return;
     if(!validateCanonicalNumbers(data, "edit", selectedRowForEdit)) return;
@@ -18062,6 +18093,7 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
       await reloadCaseRow(id, fallbackRow, false);
       toast(imageWarning || "تم تعديل الحالة وحفظ كل بياناتها في معاملة واحدة", imageWarning ? "warning" : "success", imageWarning ? 5500 : 3000);
       if(typeof closeEditModal === "function") closeEditModal();
+      if(!imageWarning)window.Sona3AppCore?.savedWork('editModal',savedEpoch);
       refreshAfterWrite();
     }catch(e){
       if(typeof hideLoader === "function") hideLoader();
@@ -18075,6 +18107,7 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
       ? window.SONA3_SESSION_MANAGER.hasPermission("canDelete")
       : (typeof window.userHasPermission === "function" && window.userHasPermission("canDelete"));
     if(!allowed){ toast(CASE_DELETE_POLICY_LABEL, "error", 5000); return; }
+    if(window.Sona3AppCore&&!(await window.Sona3AppCore.allowOnlineService()))return;
     const label = row && (row[1] || row[10]) || "الحالة";
     if(!confirm("تأكيد الحذف الآمن للحالة: " + label + "\n\nستُخفى الحالة من القوائم مع الاحتفاظ بسجلها وبياناتها للرجوع والمراجعة.")) return;
     try{
@@ -21608,7 +21641,7 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
 ;
 
 /* ===== js/extracted/core/pwa-update-v600.js ===== */
-/* Sona3 v6.2.0 — safe PWA update lifecycle. */
+/* Sona3 v6.2.18 — safe PWA update lifecycle. */
 (function(){
   "use strict";
 
@@ -21628,7 +21661,7 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
 
   var BUILD = String(
     (window.SONA3_CONFIG || {}).releaseCode ||
-    "v620-20260730-remediation2"
+    "v6.2.18-b62019"
   );
 
   function debug(stage, detail, level){
@@ -23571,14 +23604,14 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
 ;
 
 /* ===== js/extracted/release/sona3-v620-release.js ===== */
-/* Sona3 v6.2.0 — single runtime owner for the application version. */
+/* Sona3 v6.2.18 — single runtime owner for the application version. */
 (function sona3V620VersionOwner(){
   "use strict";
   if(window.__SONA3_V620_VERSION_OWNER__) return;
   window.__SONA3_V620_VERSION_OWNER__ = true;
 
-  var DEFAULT_VERSION = "v6.2.0";
-  var BUILD = "v620-20260730-remediation2";
+  var DEFAULT_VERSION = "v6.2.18";
+  var BUILD = "v6.2.18-b62019";
   var applying = false;
   var currentVersion = DEFAULT_VERSION;
 
@@ -23605,7 +23638,7 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
   }
   function validate(value){
     var version = normalize(value);
-    if(!version) return {valid:false, version:"", error:"اكتب رقم الإصدار بالصيغة v6.2.0"};
+    if(!version) return {valid:false, version:"", error:"اكتب رقم الإصدار بالصيغة v6.2.18"};
     if(version !== DEFAULT_VERSION) return {valid:false, version:version, error:"رقم الإصدار التنفيذي ثابت: " + DEFAULT_VERSION};
     return {valid:true, version:DEFAULT_VERSION, error:""};
   }

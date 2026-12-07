@@ -13,6 +13,28 @@
   const ANON_KEY = CONFIG.supabaseAnonKey || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJubGlhdmxpZWNnY2Zwb2NyaXlhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE5NDQ4NDksImV4cCI6MjA5NzUyMDg0OX0.RLARW5ieM487Tyi2Eh-15hg7S_VYHWk8mtG6i1R7Z7I";
   const EMAIL_DOMAIN = "sona3-test.local";
   const SESSION_KEY = "sona3_v067_supabase_session";
+  const workAccountNotice = document.getElementById("workAccountDirectoryNotice");
+  if (workAccountNotice && CONFIG.enableWorkAccountDirectory === true) workAccountNotice.hidden = false;
+
+  // The original session token goes only back to this app's existing Supabase
+  // project. That broker validates the staff account through Supabase; the browser
+  // never forwards account details or its session credentials to AppCore.
+  function reportFreshWorkAccount(session){
+    if (CONFIG.enableWorkAccountDirectory !== true || !workAccountNotice ||
+        workAccountNotice.hidden || !session?.access_token) return;
+    const versionCode = Number(/-b([0-9]+)$/.exec(CONFIG.releaseCode || "")?.[1]);
+    if (!Number.isSafeInteger(versionCode) || versionCode < 1) return;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    try{
+      void fetch(SUPABASE_URL + "/functions/v1/sona3-work-account", {
+        method:"POST",redirect:"error",credentials:"omit",cache:"no-store",
+        headers:{Authorization:"Bearer " + session.access_token,apikey:ANON_KEY,"Content-Type":"application/json"},
+        body:JSON.stringify({versionCode}),signal:controller.signal,
+      }).catch(() => {}).finally(() => clearTimeout(timeout));
+    }catch(_){ clearTimeout(timeout); }
+  }
+
   let refreshInFlight = null;
   let profileRefreshTimer = null;
   let profileRefreshRetryDelay = 30000;
@@ -543,6 +565,7 @@
       // It must never keep the whole application behind a blocking overlay.
       startCasesInBackground("login", true);
       debug("login.success", {profileReady:!!(user && user.id)});
+      reportFreshWorkAccount(session);
     }catch(e){
       debug("login.failure", e, "error");
       clearSession();

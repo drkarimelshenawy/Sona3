@@ -68,6 +68,8 @@
   }, window.SONA3_CONFIG || {}, {
     // قيمتا البناء لا تقبلان override من أي إعداد موروث.
     appVersion: "v6.2.18",
-    releaseCode: "v6.2.18-b62019"
+    releaseCode: "v6.2.18-b62019",
+    // Build-scoped and disabled pending successful staging and operator approval.
+    enableWorkAccountDirectory: false
   });
 })();
