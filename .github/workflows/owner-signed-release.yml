@@ -17,11 +17,15 @@ concurrency:
 jobs:
   release:
     if: github.repository == 'drkarimelshenawy/Sona3' && github.ref == 'refs/heads/feat/sona3-work-account-broker' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[sona3-owner-release]') || contains(github.event.head_commit.message, '[sona3-reuse-62020]'))
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
-      contents: write
+      contents: read
       actions: read
+    outputs:
+      file: ${{ steps.apk.outputs.file }}
+      tag: ${{ steps.apk.outputs.tag }}
+      code: ${{ steps.apk.outputs.code }}
     env:
       EXPECTED_SIGNER: ${{ vars.SONA3_CERT_SHA256 }}
       REUSE_62020: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[sona3-reuse-62020]') }}
@@ -146,11 +150,36 @@ jobs:
           name: sona3-signed-apk
           path: delivery/
           retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sona3-test-apk
+          path: platform/android/app/build/outputs/apk/androidTest/release/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  test-and-publish:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    permissions:
+      contents: write
+      actions: read
+    env:
+      APK: ${{ needs.release.outputs.file }}
+      TAG: ${{ needs.release.outputs.tag }}
+      VERSION_CODE: ${{ needs.release.outputs.code }}
+      REUSE_62020: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[sona3-reuse-62020]') }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sona3-signed-apk
+          path: delivery/
+      - uses: actions/download-artifact@v4
+        with:
+          name: sona3-test-apk
+          path: tests-apk/
 
       - name: Test an in-place Android upgrade and launcher
-        env:
-          APK: ${{ steps.apk.outputs.file }}
-          VERSION_CODE: ${{ steps.apk.outputs.code }}
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-sona3-kvm.rules
           sudo udevadm control --reload-rules
@@ -161,13 +190,22 @@ jobs:
           avdmanager="$(dirname "$sdkmanager")/avdmanager"
           export PATH="$sdk/platform-tools:$sdk/emulator:$PATH"
           image='system-images;android-35;google_apis;x86_64'
+          (cd delivery && sha256sum -c SHA256SUMS.txt)
           "$sdkmanager" --sdk_root="$sdk" --install emulator platform-tools "$image"
           echo no | "$avdmanager" create avd --name sona3-release --package "$image"
-          emulator -avd sona3-release -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/sona3-emulator.log" 2>&1 &
+          "$sdk/emulator/emulator" -accel-check
+          emulator_log="$RUNNER_TEMP/sona3-emulator.log"
+          "$sdk/emulator/emulator" -avd sona3-release -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -memory 3072 -cores 2 > "$emulator_log" 2>&1 &
           emulator_pid=$!
-          trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
-          timeout 120 adb wait-for-device
-          timeout 150 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done'
+          trap 'status=$?; if (( status != 0 )); then tail -100 "$emulator_log"; fi; kill "$emulator_pid" 2>/dev/null || true' EXIT
+          adb start-server
+          for attempt in {1..100}; do
+            kill -0 "$emulator_pid"
+            boot_property="$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null || true)"
+            if [[ "${boot_property//$'\r'/}" == 1 ]]; then break; fi
+            sleep 3
+          done
+          test "${boot_property//$'\r'/}" = 1
           adb shell svc wifi disable
           adb shell svc data disable
           curl -fsSL --retry 3 'https://github.com/drkarimelshenawy/Sona3/releases/download/v6.2.17-vc62018/Sona3-6.2.17-vc62018-signed.apk' -o "$RUNNER_TEMP/previous.apk"
@@ -183,7 +221,7 @@ jobs:
           adb shell am start -W -n com.sona3.app/.MainActivity | tee "$RUNNER_TEMP/sona3-launch.txt"
           grep -F 'Status: ok' "$RUNNER_TEMP/sona3-launch.txt"
           adb shell am force-stop com.sona3.app
-          test_apk="$(find platform/android/app/build/outputs/apk/androidTest -name '*.apk' -print -quit)"
+          test_apk="$(find tests-apk -name '*.apk' -print -quit)"
           adb install -t "$test_apk"
           adb shell am instrument -w com.sona3.app.test/com.sona3.app.DeveloperCenterSmoke | tee "$RUNNER_TEMP/sona3-developer-center.txt"
           grep -F 'PASS: Android Developer Center' "$RUNNER_TEMP/sona3-developer-center.txt"
@@ -192,8 +230,7 @@ jobs:
       - name: Publish the verified APK as a regular GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          APK: ${{ steps.apk.outputs.file }}
-          TAG: ${{ steps.apk.outputs.tag }}
+          GH_REPO: ${{ github.repository }}
         run: |
           source_commit="$GITHUB_SHA"
           if [[ "$REUSE_62020" == true ]]; then
