@@ -29,18 +29,19 @@ jobs:
     env:
       EXPECTED_SIGNER: ${{ vars.SONA3_CERT_SHA256 }}
       REUSE_62020: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[sona3-reuse-62020]') }}
+      REBUILD_62020_TEST: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[rebuild-test-apk]') }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4
-        if: env.REUSE_62020 != 'true'
+        if: env.REUSE_62020 != 'true' || env.REBUILD_62020_TEST == 'true'
         with: {node-version: '22'}
       - uses: actions/setup-java@v4
-        if: env.REUSE_62020 != 'true'
+        if: env.REUSE_62020 != 'true' || env.REBUILD_62020_TEST == 'true'
         with: {distribution: temurin, java-version: '17'}
       - uses: gradle/actions/setup-gradle@v4
-        if: env.REUSE_62020 != 'true'
+        if: env.REUSE_62020 != 'true' || env.REBUILD_62020_TEST == 'true'
         with: {gradle-version: '8.10.2'}
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
@@ -78,19 +79,24 @@ jobs:
           if ! git cat-file -e "${previous}^{commit}" 2>/dev/null; then
             git fetch --depth=1 origin "$previous"
           fi
-          git diff --exit-code "$previous" -- . ':(exclude).github/workflows/owner-signed-release.yml'
+          git diff --exit-code "$previous" -- . ':(exclude).github/workflows/owner-signed-release.yml' ':(exclude)platform/android/app/src/androidTest/'
           zip="$RUNNER_TEMP/verified-62020.zip"
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16026174563/zip" > "$zip"
           printf '%s  %s\n' c5714f1bce4784b9601bdd281d3fcd040ed6553c2d56502045956db3cfdd13fd "$zip" | sha256sum -c -
           unzip -q "$zip" -d delivery
           (cd delivery && sha256sum -c SHA256SUMS.txt)
-          test_zip="$RUNNER_TEMP/test-62020.zip"
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16027977083/zip" > "$test_zip"
-          printf '%s  %s\n' 8affe35c819b04a4404fffa9296090cbe2cf3bd4bed25b2367631258c05b9e87 "$test_zip" | sha256sum -c -
-          unzip -q "$test_zip" -d recovered-tests
+          if [[ "$REBUILD_62020_TEST" == true ]]; then
+            npm run android:prepare
+          else
+            git diff --exit-code "$previous" -- platform/android/app/src/androidTest/
+            test_zip="$RUNNER_TEMP/test-62020.zip"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16027977083/zip" > "$test_zip"
+            printf '%s  %s\n' 8affe35c819b04a4404fffa9296090cbe2cf3bd4bed25b2367631258c05b9e87 "$test_zip" | sha256sum -c -
+            unzip -q "$test_zip" -d recovered-tests
+          fi
 
       - name: Build with the original signing key
-        if: env.REUSE_62020 != 'true'
+        if: env.REUSE_62020 != 'true' || env.REBUILD_62020_TEST == 'true'
         env:
           SONA3_ENABLE_SIGNED_BUILD: ${{ vars.SONA3_ENABLE_SIGNED_BUILD }}
           SONA3_KEYSTORE_B64: ${{ secrets.SONA3_KEYSTORE_B64 }}
@@ -109,7 +115,9 @@ jobs:
           unset SONA3_KEYSTORE_B64
           actual="$(keytool -exportcert -keystore "$SONA3_KEYSTORE_PATH" -alias "$SONA3_KEY_ALIAS" -storepass:env SONA3_KEYSTORE_PASSWORD | sha256sum | cut -d ' ' -f 1)"
           test "$actual" = "${EXPECTED_SIGNER,,}"
-          gradle -p platform/android :app:assembleRelease :app:assembleReleaseAndroidTest --no-daemon
+          tasks=(:app:assembleReleaseAndroidTest)
+          if [[ "$REUSE_62020" != true ]]; then tasks+=(:app:assembleRelease); fi
+          gradle -p platform/android "${tasks[@]}" --no-daemon
 
       - name: Verify package, signature, checksum and Developer Center bytes
         id: apk

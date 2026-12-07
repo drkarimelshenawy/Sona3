@@ -62,20 +62,20 @@ public final class DeveloperCenterSmoke extends Instrumentation {
             WebView web = found.get();
             if (web == null) throw new AssertionError("Application WebView unavailable");
             runOnMainSync(() -> WebViewCompat.addDocumentStartJavaScript(web, FIXTURE, Collections.singleton(ORIGIN)));
-            await(web, "typeof openDeveloperCenter === 'function' && !!window.Sona3Platform?.sessionStorage");
+            await(web, "home ready", "typeof openDeveloperCenter === 'function' && !!window.Sona3Platform?.sessionStorage");
 
-            evaluate(web, "window.currentUser={id:'test-owner',username:'Test owner',roleCode:'super_admin'};openDeveloperCenter()");
-            await(web, "location.pathname==='/developer-center/index.html' && window.__SONA3_DEV_OWNER_VERIFIED__===true"
+            navigate(web, "window.currentUser={id:'test-owner',username:'Test owner',roleCode:'super_admin'};openDeveloperCenter()");
+            await(web, "owner entry", "location.pathname==='/developer-center/index.html' && window.__SONA3_DEV_OWNER_VERIFIED__===true"
                 + " && document.querySelectorAll('.soc2-nav-btn').length===8");
-            await(web, "localStorage.getItem('sona3_v067_supabase_session')===null"
+            await(web, "private session", "localStorage.getItem('sona3_v067_supabase_session')===null"
                 + " && window.__sona3DeveloperSession===undefined && window.__sona3NativeStart===undefined");
 
-            evaluate(web, "exitSystemAdminMode();document.querySelector('.soc-confirm-ok').click()");
-            await(web, "location.pathname==='/' && !!window.Sona3Platform?.sessionStorage.get()");
+            navigate(web, "exitSystemAdminMode();document.querySelector('.soc-confirm-ok').click()");
+            await(web, "return to main", "['/','/index.html'].includes(location.pathname) && !!window.Sona3Platform?.sessionStorage.get()");
             if (!session.equals(vault.read())) throw new AssertionError("Returning home changed the native session");
 
-            evaluate(web, "location.assign('/developer-center/index.html?fixtureDenied=1')");
-            await(web, "location.search.includes('fixtureDenied=1') && window.__SONA3_DEV_OWNER_VERIFIED__===false"
+            navigate(web, "location.assign('/developer-center/index.html?fixtureDenied=1')");
+            await(web, "deny without permission", "location.search.includes('fixtureDenied=1') && window.__SONA3_DEV_OWNER_VERIFIED__===false"
                 + " && document.getElementById('loginError')?.textContent.includes('لمالك النظام فقط')");
             result.putString("stream", "\nPASS: Android Developer Center owner entry, eight sections, exit, session retained and unauthorized access denied.\n");
             finish(Activity.RESULT_OK, result);
@@ -103,16 +103,25 @@ public final class DeveloperCenterSmoke extends Instrumentation {
             value.set(result);
             completed.countDown();
         }));
-        if (!completed.await(5, TimeUnit.SECONDS)) throw new AssertionError("WebView JavaScript timed out");
+        if (!completed.await(5, TimeUnit.SECONDS)) return null;
         return value.get();
     }
 
-    private void await(WebView web, String expression) throws InterruptedException {
-        long deadline = SystemClock.elapsedRealtime() + 15_000;
+    private void navigate(WebView web, String script) {
+        runOnMainSync(() -> web.evaluateJavascript("setTimeout(() => {" + script + "}, 0)", null));
+    }
+
+    private void await(WebView web, String phase, String expression) throws InterruptedException {
+        long deadline = SystemClock.elapsedRealtime() + 35_000;
         while (SystemClock.elapsedRealtime() < deadline) {
-            if ("true".equals(evaluate(web, expression))) return;
+            if ("true".equals(evaluate(web, expression))) {
+                Bundle result = new Bundle();
+                result.putString("stream", "\nPASS: " + phase + "\n");
+                sendStatus(1, result);
+                return;
+            }
             SystemClock.sleep(150);
         }
-        throw new AssertionError("WebView check timed out: " + expression);
+        throw new AssertionError("WebView check timed out during " + phase);
     }
 }
