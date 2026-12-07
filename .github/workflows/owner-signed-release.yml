@@ -16,13 +16,15 @@ concurrency:
 
 jobs:
   release:
-    if: github.repository == 'drkarimelshenawy/Sona3' && github.ref == 'refs/heads/feat/sona3-work-account-broker' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[sona3-owner-release]'))
+    if: github.repository == 'drkarimelshenawy/Sona3' && github.ref == 'refs/heads/feat/sona3-work-account-broker' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[sona3-owner-release]') || contains(github.event.head_commit.message, '[sona3-reuse-62020]'))
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
       contents: write
+      actions: read
     env:
       EXPECTED_SIGNER: ${{ vars.SONA3_CERT_SHA256 }}
+      REUSE_62020: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[sona3-reuse-62020]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,6 +39,7 @@ jobs:
         with: {python-version: '3.12'}
 
       - name: Prepare and test the shared release source
+        if: env.REUSE_62020 != 'true'
         env:
           SONA3_FIREBASE_ANDROID_APP_ID: ${{ vars.SONA3_FIREBASE_ANDROID_APP_ID }}
           SONA3_FIREBASE_API_KEY: ${{ vars.SONA3_FIREBASE_API_KEY }}
@@ -59,6 +62,23 @@ jobs:
           javac -d "$classes" platform/android/app/src/main/java/com/sona3/app/UpdateNoticeContract.java tests/java/UpdateNoticeContractTest.java
           java -cp "$classes" com.sona3.app.UpdateNoticeContractTest
 
+      - name: Recover the exact previously verified 62020 APK
+        if: env.REUSE_62020 == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous=257b976b479622803c80b07134a2ce0335318655
+          if ! git cat-file -e "${previous}^{commit}" 2>/dev/null; then
+            git fetch --depth=1 origin "$previous"
+          fi
+          git diff --exit-code "$previous" -- . ':(exclude).github/workflows/owner-signed-release.yml'
+          zip="$RUNNER_TEMP/verified-62020.zip"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16026174563/zip" > "$zip"
+          printf '%s  %s\n' c5714f1bce4784b9601bdd281d3fcd040ed6553c2d56502045956db3cfdd13fd "$zip" | sha256sum -c -
+          unzip -q "$zip" -d delivery
+          (cd delivery && sha256sum -c SHA256SUMS.txt)
+          npm run android:prepare
+
       - name: Build with the original signing key
         env:
           SONA3_ENABLE_SIGNED_BUILD: ${{ vars.SONA3_ENABLE_SIGNED_BUILD }}
@@ -78,7 +98,11 @@ jobs:
           unset SONA3_KEYSTORE_B64
           actual="$(keytool -exportcert -keystore "$SONA3_KEYSTORE_PATH" -alias "$SONA3_KEY_ALIAS" -storepass:env SONA3_KEYSTORE_PASSWORD | sha256sum | cut -d ' ' -f 1)"
           test "$actual" = "${EXPECTED_SIGNER,,}"
-          gradle -p platform/android :app:assembleRelease :app:assembleReleaseAndroidTest --no-daemon
+          if [[ "$REUSE_62020" == true ]]; then
+            gradle -p platform/android :app:assembleReleaseAndroidTest --no-daemon
+          else
+            gradle -p platform/android :app:assembleRelease :app:assembleReleaseAndroidTest --no-daemon
+          fi
 
       - name: Verify package, signature, checksum and Developer Center bytes
         id: apk
@@ -91,7 +115,9 @@ jobs:
           tag="v$version-vc$code"
           mkdir -p delivery
           apk="Sona3-$version-vc$code-signed.apk"
-          cp "$source_apk" "delivery/$apk"
+          if [[ "$REUSE_62020" != true ]]; then
+            cp "$source_apk" "delivery/$apk"
+          fi
           "$signer" verify --verbose --print-certs "delivery/$apk" | tee delivery/certificate.txt
           grep -Eq '^Verified using v2 scheme .*: true$' delivery/certificate.txt
           "$(dirname "$signer")/aapt" dump badging "delivery/$apk" > "$RUNNER_TEMP/sona3-badging.txt"
@@ -129,9 +155,14 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-sona3-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Missing Android SDK}}"
+          sdkmanager="$(find "$sdk/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)"
+          test -x "$sdkmanager"
+          avdmanager="$(dirname "$sdkmanager")/avdmanager"
+          export PATH="$sdk/platform-tools:$sdk/emulator:$PATH"
           image='system-images;android-35;google_apis;x86_64'
-          sdkmanager --install emulator platform-tools "$image"
-          echo no | avdmanager create avd --name sona3-release --package "$image"
+          "$sdkmanager" --sdk_root="$sdk" --install emulator platform-tools "$image"
+          echo no | "$avdmanager" create avd --name sona3-release --package "$image"
           emulator -avd sona3-release -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/sona3-emulator.log" 2>&1 &
           emulator_pid=$!
           trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
@@ -164,10 +195,14 @@ jobs:
           APK: ${{ steps.apk.outputs.file }}
           TAG: ${{ steps.apk.outputs.tag }}
         run: |
+          source_commit="$GITHUB_SHA"
+          if [[ "$REUSE_62020" == true ]]; then
+            source_commit=257b976b479622803c80b07134a2ce0335318655
+          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo 'Release tag already exists. Confirming it identifies the same APK.'
           else
-            gh release create "$TAG" "delivery/$APK" delivery/SHA256SUMS.txt delivery/certificate.txt --target "$GITHUB_SHA" --latest=false --title "Sona3 ${TAG#v}" --notes 'إصلاح فتح وضع المطور على Android مع الاحتفاظ بالجلسة وتحسين أيقونة صُنّاع الحياة.'
+            gh release create "$TAG" "delivery/$APK" delivery/SHA256SUMS.txt delivery/certificate.txt --target "$source_commit" --latest=false --title "Sona3 ${TAG#v}" --notes 'إصلاح فتح وضع المطور على Android مع الاحتفاظ بالجلسة وتحسين أيقونة صُنّاع الحياة.'
           fi
           expected="$(cut -d ' ' -f 1 delivery/SHA256SUMS.txt)"
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" | jq -er --arg file "$APK" --arg sha "sha256:$expected" '
