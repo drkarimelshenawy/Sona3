@@ -1,4 +1,4 @@
-/* Sona3 v6.2.18 — immutable early build flags. */
+/* Sona3 v6.2.2 — immutable early build flags. */
 (function sona3BootstrapFlagsV620(){
   "use strict";
   window.__SONA3_V526_EXPLICIT_RUNTIME_OWNER__ = true;
@@ -8,8 +8,8 @@
   window.__SONA3_V510_SINGLE_DISTRIBUTION_OWNER__ = false;
   window.__SONA3_V510_SINGLE_SOC_OWNER__ = true;
   window.__SONA3_V511_SAFE_MODE__ = true;
-  window.__SONA3_APP_VERSION__ = "v6.2.18";
-  window.__SONA3_APP_VERSION_LABEL__ = "الإصدار v6.2.18";
-  window.__SONA3_BUILD_TAG__ = "v6.2.18-b62019";
+  window.__SONA3_APP_VERSION__ = "v6.2.2";
+  window.__SONA3_APP_VERSION_LABEL__ = "الإصدار v6.2.2";
+  window.__SONA3_BUILD_TAG__ = "v6.2.2-b62020";
   window.__SONA3_SPLASH_STARTED_AT__ = Date.now();
 })();

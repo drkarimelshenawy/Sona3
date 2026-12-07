@@ -1,10 +1,10 @@
 {
-  "version": "v6.2.18",
-  "release": "v6.2.18",
-  "build": "v6.2.18-b62019",
-  "cache_build_key": "sona3-v6.2.18-b62019",
-  "base": "v6.2.16 + final selected integration",
-  "date": "2026-12-01",
+  "version": "v6.2.2",
+  "release": "v6.2.2",
+  "build": "v6.2.2-b62020",
+  "cache_build_key": "sona3-v6.2.2-b62020",
+  "base": "v6.2.18 + cumulative owner changes",
+  "date": "2026-12-07",
   "production": true,
   "scope": [
     "central-version-owner",
@@ -30,7 +30,9 @@
     "mobile-touch-targets",
     "unsupported-developer-tools-removed",
     "public-appcore-announcement-banner",
-    "final-selected-appcore-integration"
+    "final-selected-appcore-integration",
+    "developer-center-android-session",
+    "android-adaptive-branding"
   ],
   "database_changes": false,
   "replacement_delivery": true

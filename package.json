@@ -1,7 +1,7 @@
 {
   "name": "sona3",
   "private": true,
-  "version": "6.2.18",
+  "version": "6.2.2",
   "scripts": {
     "build": "node scripts/build-runtime-bundles.mjs",
     "test": "node scripts/verify-release.mjs",

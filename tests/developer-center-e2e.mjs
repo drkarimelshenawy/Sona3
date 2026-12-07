@@ -5,7 +5,10 @@ import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const repository=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const android=process.argv.includes('--android-assets');
+const root=android?path.join(repository,'platform/android/app/src/main/assets/web'):repository;
+const {versionName}=JSON.parse(fs.readFileSync(path.join(root,'version.json'),'utf8'));
 const chromium=process.env.CHROMIUM_BIN||['/usr/bin/chromium','/usr/bin/chromium-browser','/usr/bin/google-chrome'].find(fs.existsSync);
 if(!chromium)throw new Error('Chromium is required. Set CHROMIUM_BIN.');
 const source=file=>fs.readFileSync(path.join(root,file),'utf8')+`\n//# sourceURL=${file}`;
@@ -40,15 +43,18 @@ try{
     const storage={getItem:k=>memory.has(String(k))?memory.get(String(k)):null,setItem:(k,v)=>memory.set(String(k),String(v)),removeItem:k=>memory.delete(String(k)),clear:()=>memory.clear(),key:i=>[...memory.keys()][i]||null,get length(){return memory.size;}};
     Object.defineProperty(window,'localStorage',{value:storage,configurable:true});
     Object.defineProperty(window,'sessionStorage',{value:storage,configurable:true});
-    localStorage.setItem('sona3_v067_supabase_session',JSON.stringify({access_token:'e2e-owner-token'}));
-    window.SONA3_CONFIG={supabaseUrl:'https://mock.supabase.local',supabaseAnonKey:'anon',appVersion:'v6.2.18',r2WorkerUrl:'https://mock.r2'};
+    const ownerSession=JSON.stringify({access_token:'e2e-owner-token'});
+    if(${android}) window.__sona3DeveloperSession=ownerSession;
+    else localStorage.setItem('sona3_v067_supabase_session',ownerSession);
+    window.SONA3_CONFIG={supabaseUrl:'https://mock.supabase.local',supabaseAnonKey:'anon',appVersion:'v${versionName}',r2WorkerUrl:'https://mock.r2'};
     document.documentElement.lang='ar';document.documentElement.dir='rtl';
     document.body.innerHTML='<div id="loginScreen"><button id="loginBtn"></button><button id="returnToMainBtn"></button><div id="loginError"></div></div><div id="mainApp" hidden inert><main class="tab-content active" id="systemAdminCenter" hidden inert></main></div><div id="socLoaderMask"><div id="socLoaderText"></div></div>';
     const owner={id:'owner-test'};
     const context={profile:{id:'owner-test',user_id:'owner-test',username:'E2E-Owner',display_name:'E2E Owner',role_code:'super_admin',is_active:true,deleted_at:null},permissions:{canManageSystem:true,can_manage_system:true},role_label:'مالك النظام',permission_stamp:'e2e'};
     const rows={system_settings:[{setting_key:'identity.systemName',setting_value:'E2E System',is_public:true},{setting_key:'maintenance.enabled',setting_value:'FALSE',is_public:false}],settings:[],roles:[{role_code:'super_admin',role_name:'مالك النظام',active:true,is_system_role:true,scope_type:'global',default_permissions:['canManageSystem']}],permissions:[{permission_key:'canManageSystem',description:'إدارة النظام'}],role_permissions:[{role_code:'super_admin',permission_key:'canManageSystem',allowed:true}],case_form_sections:[{id:'sec-1',section_key:'basic',title_ar:'البيانات الأساسية',is_active:true,is_system:true,sort_order:10}],case_fields:[{id:'field-1',section_id:'sec-1',field_key:'name',canonical_key:'name',storage_mode:'fixed',storage_column:'name',label_ar:'الاسم',field_type:'text',required:true,is_active:true,is_system:true,sort_order:10,options:{}}],lookup_lists:[{id:'list-1',list_key:'social_status',name_ar:'الحالة الاجتماعية',is_active:true,sort_order:10}],lookup_options:[{id:'opt-1',list_key:'social_status',option_key:'single',label_ar:'أعزب',is_active:true,is_system:true,sort_order:10,metadata:{}}],output_templates:[{id:'tpl-1',template_key:'case',name_ar:'قالب حالة',is_active:true,sort_order:10,config:{}}],output_template_fields:[{id:'out-1',template_id:'tpl-1',field_key:'name',label_ar:'الاسم',source_field:'name',is_active:true,sort_order:10,config:{}}],audit_logs:[],profiles:[{id:'owner-test'}],regions:[{id:'r1',name:'منطقة اختبار'}],cases:[{id:'c1'}],medical_requests:[{id:'m1'}]};
     const response=(data,status=200)=>Promise.resolve(new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}}));
-    window.fetch=(input)=>{const url=String(typeof input==='string'?input:input.url||'');if(url.includes('/auth/v1/user'))return response(owner);if(url.includes('/rest/v1/rpc/current_app_context'))return response(context);const marker='/rest/v1/';const pos=url.indexOf(marker);if(pos>=0){const after=url.slice(pos+marker.length);if(!after||after.startsWith('?'))return response({paths:{'/rpc/save_role_definition_v607':{post:{}}}});const table=after.split(/[?/#]/)[0];if(table==='rpc')return response({});return response(rows[table]||[]);}return response({},404);};
+    window.fetch=(input,options)=>{const url=String(typeof input==='string'?input:input.url||'');if(url.includes('/auth/v1/user'))return response(owner);if(url.includes('/rest/v1/rpc/current_app_context'))return response(context);const marker='/rest/v1/';const pos=url.indexOf(marker);if(pos>=0){if(options?.headers?.Authorization!=='Bearer e2e-owner-token')return response({message:'Missing owner token'},401);const after=url.slice(pos+marker.length);if(!after||after.startsWith('?'))return response({paths:{'/rpc/save_role_definition_v607':{post:{}}}});const table=after.split(/[?/#]/)[0];if(table==='rpc')return response({});return response(rows[table]||[]);}return response({},404);};
+    window.removeOwnerPermission=()=>{context.permissions.canManageSystem=false;context.permissions.can_manage_system=false;};
   })()`;
   const setupResult=await cdp.send('Runtime.evaluate',{expression:setup,awaitPromise:true});
   if(setupResult.exceptionDetails) throw new Error('Setup failed: '+(setupResult.exceptionDetails.exception?.description||setupResult.exceptionDetails.text));
@@ -70,7 +76,18 @@ try{
   const evaluated=await cdp.send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});
   const result=evaluated.result.value;const failed=result.results.filter(x=>!x.ok);
   if(!result.verified||result.navCount!==8||!result.controlSpacing||failed.length||result.forbidden.length||browserErrors.length)throw new Error(JSON.stringify({result,browserErrors},null,2));
-  console.log(`PASS: Developer Center browser E2E — ${result.navCount}/8 sections opened and safe controls executed.`);
+  const sessionCheck=await cdp.send('Runtime.evaluate',{expression:`(async()=>{
+    if (window.__sona3DeveloperSession !== undefined) throw Error('Unconsumed Android bootstrap');
+    const key='sona3_v067_supabase_session';
+    if (${android} && localStorage.getItem(key)!==null) throw Error('Android owner session stored in localStorage');
+    clearSocSession();
+    if (getSession()?.access_token!=='e2e-owner-token') throw Error('Leaving Developer Center cleared the app session');
+    removeOwnerPermission();
+    if(await enterDeveloperCenter() || !document.getElementById('mainApp').hidden) throw Error('Unprivileged session entered Developer Center');
+    return true;
+  })()`,awaitPromise:true,returnByValue:true});
+  if(!sessionCheck.result.value)throw new Error(sessionCheck.exceptionDetails?.exception?.description||'Developer Center session check failed');
+  console.log(`PASS: Developer Center ${android?'packaged Android assets and native-session fixture':'Web session'} — ${result.navCount}/8 sections, safe controls, retained session and denied access without owner permission.`);
 }finally{
   cdp?.close();chrome.kill('SIGTERM');await new Promise(resolve=>{const t=setTimeout(resolve,1500);chrome.once('exit',()=>{clearTimeout(t);resolve();});});
   for(let i=0;i<5;i++){try{fs.rmSync(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100});break;}catch{await new Promise(r=>setTimeout(r,200));}}

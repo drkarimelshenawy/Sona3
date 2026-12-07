@@ -8,6 +8,8 @@ window.AZKAR_MAIN_APP_URL = window.AZKAR_MAIN_APP_URL || '../index.html';
 window.__SONA3_V510_DIRECT_DEV_EXIT__ = true;
 
 var SOC_SESSION_KEY = 'sona3_v067_supabase_session';
+const socNativeSession = window.__sona3DeveloperSession;
+delete window.__sona3DeveloperSession;
 var SOC_LEGACY_KEYS = ['azkar.soc.currentUser','azkar.soc.handoffUser','azkar.soc.skipLogin.enabled'];
 function $(id){ return document.getElementById(id); }
 function showToast(message, type, ms){
@@ -38,7 +40,10 @@ function showApp(){
   setTimeout(function(){if(window.openSystemAdminCenter)window.openSystemAdminCenter('health');},50);
 }
 function clearLegacyBypass(){SOC_LEGACY_KEYS.forEach(function(key){try{localStorage.removeItem(key);}catch(_){}});}
-function getSession(){try{return safeParse(localStorage.getItem(SOC_SESSION_KEY));}catch(_){return null;}}
+function getSession(){
+  if(socNativeSession !== undefined) return safeParse(socNativeSession);
+  try{return safeParse(localStorage.getItem(SOC_SESSION_KEY));}catch(_){return null;}
+}
 function permission(context,key){
   var permissions=context&&context.permissions||{};
   var snake=String(key||'').replace(/[A-Z]/g,function(ch){return '_'+ch.toLowerCase();});

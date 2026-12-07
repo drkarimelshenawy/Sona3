@@ -11,7 +11,6 @@
   var DEFAULT_SECTION = 'caseForm';
   var CONFIG = window.SONA3_CONFIG || {};
   var CLIENT_VERSION = 'SOC_SUPABASE_ONLY_V535_PLUS';
-  var SESSION_KEY = 'sona3_v067_supabase_session';
   var DISABLED_SECTIONS = {};
   var SECTIONS = [
     {key:'caseForm', label:'تهيئة استمارة الحالة', icon:'🧩'},
@@ -94,8 +93,7 @@
     return window.__SONA3_DEV_OWNER_VERIFIED__ === true && canManage &&
       (role === 'super_admin' || role === 'owner' || role === 'system_owner');
   }
-  function savedSession(){ return safe(function(){ return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); }, null); }
-  function accessToken(){ var s = savedSession(); return s && s.access_token || ''; }
+  function accessToken(){ var session = window.getSession(); return session && session.access_token || ''; }
   function supabaseHeaders(){
     return {
       apikey: CONFIG.supabaseAnonKey || '',
@@ -118,7 +116,7 @@
     });
   }
   function localSettingsMap(){
-    var version = String(CONFIG.appVersion || window.__SONA3_APP_VERSION__ || 'v6.2.18');
+    var version = String(CONFIG.appVersion || window.__SONA3_APP_VERSION__ || 'v6.2.2');
     return {
       appName: CONFIG.appName || 'منظومة الحالات',
       appSubtitle: CONFIG.appShortName || '',
@@ -627,7 +625,7 @@
     var systemName = map['identity.systemName'] || map['appName'] || '';
     var orgName = map['identity.orgName'] || '';
     var shortName = map['identity.shortName'] || orgName || '';
-    var version = String(CONFIG.appVersion || 'v6.2.18');
+    var version = String(CONFIG.appVersion || 'v6.2.2');
     var accent = map['design.accentColor'] || legacySetting('primaryColor', '') || map['primaryColor'] || '';
     var secondary = legacySetting('secondaryColor', '#2563eb') || '#2563eb';
     var loginTitle = map['texts.loginTitle'] || systemName;
@@ -1307,7 +1305,7 @@
       '<div class="soc2-card-actions"><button type="submit" class="soc2-btn primary">حفظ شاشة الدخول</button></div></form>';
   }
   function renderOtherIdentityPane(){
-    var version = String(CONFIG.appVersion || 'v6.2.18');
+    var version = String(CONFIG.appVersion || 'v6.2.2');
     var maintenanceTitle = settingVal('texts.maintenanceTitle','المنظومة في وضع الصيانة');
     var accessDenied = settingVal('texts.accessDenied','ليس لديك صلاحية لتنفيذ هذا الإجراء');
     var accessEditable = settingCanEdit('texts.accessDenied');
@@ -1488,7 +1486,7 @@
   function runHealthChecks(){
     var checks = [
       {name:'جلسة المالك',run:function(){return Promise.resolve(isSuperAdmin()&&accessToken()?{status:'ok',message:'تم التحقق من الحساب والصلاحية من الخادم.'}:{status:'failed',message:'لا توجد جلسة مالك موثقة.'});}},
-      {name:'تطابق الإصدار',run:function(){var expected='v6.2.18',actual=String(CONFIG.appVersion||'');return Promise.resolve(actual===expected?{status:'ok',message:'الإصدار التنفيذي متطابق: '+expected}:{status:'failed',message:'الإصدار الفعلي '+actual+' لا يطابق '+expected+'.'});}},
+      {name:'تطابق الإصدار',run:function(){var expected='v6.2.2',actual=String(CONFIG.appVersion||'');return Promise.resolve(actual===expected?{status:'ok',message:'الإصدار التنفيذي متطابق: '+expected}:{status:'failed',message:'الإصدار الفعلي '+actual+' لا يطابق '+expected+'.'});}},
       tableHealthCheck('تهيئة استمارة الحالة','case_form_sections','id,section_key'),
       tableHealthCheck('تهيئة استمارة الحالة','case_fields','id,field_key'),
       tableHealthCheck('تهيئة القوائم','lookup_lists','id,list_key'),

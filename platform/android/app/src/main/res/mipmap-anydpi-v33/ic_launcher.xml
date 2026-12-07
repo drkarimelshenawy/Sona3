@@ -1,5 +1,5 @@
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@android:color/white" />
-    <foreground android:drawable="@drawable/ic_launcher_foreground" />
-    <monochrome android:drawable="@drawable/ic_notification" />
+    <background android:drawable="@drawable/sona3_launcher_background" />
+    <foreground android:drawable="@drawable/sona3_launcher_mark" />
+    <monochrome android:drawable="@drawable/sona3_launcher_mark" />
 </adaptive-icon>

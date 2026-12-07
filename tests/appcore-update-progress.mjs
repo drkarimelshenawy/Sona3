@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const nextVersion=JSON.parse(read('version.json')).versionCode+1;
 let sent=[],timers=new Map(),sequence=0,cache=new Map();
 const storage={getItem:k=>cache.get(k)??null,setItem:(k,v)=>cache.set(k,v),removeItem:k=>cache.delete(k)};
 const clock={setTimeout(fn,ms){const id=++sequence;timers.set(id,{fn,ms});return id},clearTimeout(id){timers.delete(id)}};
@@ -9,7 +10,7 @@ const bridge={postMessage(raw){sent.push(JSON.parse(raw));}};
 const window={Sona3Native:bridge,__sona3NativeStart:{session:null,pairing:null,online:true},localStorage:storage,...clock};
 vm.runInNewContext(read('shared/platform.js'),{window,document:{addEventListener(){}}});
 function deliver(value){bridge.onmessage({data:JSON.stringify({id:sent.at(-1).id,...value})});}
-const start=window.Sona3Platform.startUpdate({code:62020});assert.equal(sent.at(-1).op,'start-update');deliver({ok:true,value:{stage:'queued'}});assert.equal((await start).stage,'queued');
+const start=window.Sona3Platform.startUpdate({code:nextVersion});assert.equal(sent.at(-1).op,'start-update');deliver({ok:true,value:{stage:'queued'}});assert.equal((await start).stage,'queued');
 const state=window.Sona3Platform.updateStatus();assert.equal(sent.at(-1).op,'update-status');deliver({ok:true,value:{stage:'downloading',downloaded:123,total:400}});assert.equal((await state).downloaded,123);
 const lost=window.Sona3Platform.updateStatus();const rejected=assert.rejects(lost,e=>e.code==='native_timeout');const timeout=[...timers.values()].at(-1);timeout.fn();await rejected;assert.equal(sent.at(-1).op,'update-status'); // bridge timeout must not cancel OS job
 const install=window.Sona3Platform.installUpdate();assert.equal(sent.at(-1).op,'install-update');deliver({ok:false,code:'install_permission_required'});await assert.rejects(install,e=>e.code==='install_permission_required');
@@ -21,7 +22,7 @@ class Node {
  append(...v){this.children.push(...v)} prepend(...v){this.children.unshift(...v)}
  setAttribute(){} removeAttribute(k){delete this[k]} remove(){this.isConnected=false}
 }
-const release={versionCode:62020,versionName:'6.2.19',size:4194304,url:'https://github.com/drkarimelshenawy/Sona3/releases/download/v6.2.19/test.apk',sha256:'a'.repeat(64),signerSha256:'b'.repeat(64)};
+const release={versionCode:nextVersion,versionName:'6.2.19',size:4194304,url:'https://github.com/drkarimelshenawy/Sona3/releases/download/v6.2.19/test.apk',sha256:'a'.repeat(64),signerSha256:'b'.repeat(64)};
 let osState={...release,stage:'idle',downloaded:0,total:release.size},installCount=0,cancelCount=0,starts=0,permission=false;
 let policyOutcome={state:'optional',release};
 function page(){
@@ -40,7 +41,7 @@ assert.equal(card.children.find(n=>n.tag==='progress').value,25);assert.equal(st
 osState={...release,stage:'ready',downloaded:4194304,total:4194304};
 await b.w.testRestore();assert.equal(installCount,0);assert.match(buttons[0].textContent,/تثبيت/);
 await buttons[0].onclick();assert.equal(installCount,1);assert.equal(osState.stage,'ready');
-permission=true;await buttons[0].onclick();assert.equal(installCount,2);assert.equal(JSON.parse(storage.getItem('sona3:android-update-receipt')).versionCode,62020);
+permission=true;await buttons[0].onclick();assert.equal(installCount,2);assert.equal(JSON.parse(storage.getItem('sona3:android-update-receipt')).versionCode,nextVersion);
 console.log('PASS real UI mock: OS progress, recreation, verified-ready, permission retry, explicit installer');
 const native=read('platform/android/app/src/main/java/com/sona3/app/VerifiedPilotApk.java'),activity=read('platform/android/app/src/main/java/com/sona3/app/MainActivity.java'),ui=read('shared/appcore.js');
 assert.match(native,/DownloadManager\.Request/);assert.match(native,/\.enqueue\(download\)/);assert.match(native,/\.setFilterById\(id\)/);

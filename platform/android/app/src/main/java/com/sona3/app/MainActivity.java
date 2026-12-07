@@ -107,7 +107,10 @@ public final class MainActivity extends Activity {
         String session = storedSession == null ? "null" : JSONObject.quote(storedSession);
         String pairing = storedPairing == null ? "null" : JSONObject.quote(storedPairing);
         bootstrap = WebViewCompat.addDocumentStartJavaScript(web,
-            "if(window===top&&['/','/index.html'].includes(location.pathname)){window.__sona3NativeStart={session:" + session + ",pairing:" + pairing + ",online:" + online() + "};}",
+            "if(window===top){"
+                + "if(['/','/index.html'].includes(location.pathname)){window.__sona3NativeStart={session:" + session + ",pairing:" + pairing + ",online:" + online() + "};}"
+                + "else if(location.pathname==='/developer-center/index.html'){window.__sona3DeveloperSession=" + session + ";}"
+                + "}",
             Collections.singleton(ORIGIN));
     }
 

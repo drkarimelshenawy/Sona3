@@ -18,6 +18,12 @@ const optional=await resolveReleasePolicy('sona3','android',62007,{...options,fe
 assert.equal(optional.state,'optional');
 assert.equal(optional.release.versionCode,62008);
 assert.equal(optional.release.size,1024);
+const newerCode=await resolveReleasePolicy('sona3','android',62019,{...options,fetchImpl:get({...fields,
+  mode:{stringValue:'optional'},versionCode:{integerValue:'62020'},versionName:{stringValue:'6.2.2'},
+  url:{stringValue:'https://github.com/drkarimelshenawy/Sona3/releases/download/v6.2.2-vc62020/Sona3-6.2.2-vc62020-signed.apk'}
+})});
+assert.equal(newerCode.state,'optional');
+assert.equal(newerCode.release.versionName,'6.2.2');
 const required=await resolveReleasePolicy('sona3','android',62007,{...options,now:now+2000,fetchImpl:get(fields)});
 assert.equal(required.state,'required-online-services');
 assert.equal(required.localAccess,true);
