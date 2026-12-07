@@ -417,7 +417,7 @@ public final class MainActivity extends Activity {
     @Override public void onBackPressed() {
         // Let the shared UI dismiss its drawer/modal before navigating away.
         if (connectivity == null) { super.onBackPressed(); return; }
-        web.evaluateJavascript("(function(){var e=document.querySelector('[role=dialog]:not([hidden]),.side-overlay.active,.modal-overlay.active');if(e){var b=e.querySelector('[aria-label*=close],.close,[data-action=close]');if(b)b.click();else document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return true}return false})()", result -> {
+        web.evaluateJavascript("(function(){var update=document.querySelector('dialog.sona3-update-popup[open]');if(update){update.dispatchEvent(new Event('cancel',{cancelable:true}));return true}var e=document.querySelector('[role=dialog]:not([hidden]),.side-overlay.active,.modal-overlay.active');if(e){var b=e.querySelector('[aria-label*=close],.close,[data-action=close]');if(b)b.click();else document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return true}return false})()", result -> {
             if ("true".equals(result)) return;
             if (web.canGoBack()) web.goBack(); else moveTaskToBack(true);
         });

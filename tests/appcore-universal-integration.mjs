@@ -23,7 +23,7 @@ assert.equal(op.reduce(s,'notificationsReceived','job'),true);assert.equal(op.re
 assert.equal(op.reduce(s,'notificationsOpened','job'),true);assert.equal(op.reduce(s,'notificationsOpened','job'),false);
 assert.equal(op.reduce(s,'updatesSucceeded','android:62020'),true);assert.equal(op.reduce(s,'updatesSucceeded','android:62020'),false);
 assert.equal(s.counters.notificationsReceived,1);assert.equal(s.counters.notificationsOpened,1);assert.equal(s.counters.updatesSucceeded,1);
-const marker=JSON.parse(read('version.json'));assert.equal(marker.versionCode,62020);assert.match(read('service-worker.js'),/SONA3_WEB_VERSION_CODE = 62020/);assert.match(read('shared/appcore.js'),/buildNumber:62020/);
+const marker=JSON.parse(read('version.json'));assert.equal(marker.versionCode,62021);assert.match(read('service-worker.js'),/SONA3_WEB_VERSION_CODE = 62021/);assert.match(read('shared/appcore.js'),/buildNumber:62021/);
 assert.match(read('shared/push/universal.mjs'),/registerInstallation\(\{platform,versionCode:identity.buildNumber,pushToken:token\}\)/);
 assert.match(read('shared/push/worker.js'),/message.notification\)return/);
 assert.match(read('platform/android/app/src/main/java/com/sona3/app/PilotMessagingService.java'),/unsubscribeFromTopic\(VERSION\+old\)/);

@@ -47,8 +47,8 @@ assert.equal((await client.registerDevice({storage,now:now+5000,fetchImpl:()=>{
 }})).status,'deferred');
 console.log('PASS owner-paired pilot registration and heartbeat cooldown');
 
-assert.equal(client.identity.buildNumber,62020);
-assert.equal(client.identity.version,'6.2.2');
+assert.equal(client.identity.buildNumber,62021);
+assert.equal(client.identity.version,'6.2.3');
 const read=(p)=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 assert.match(read('platform/android/app/src/main/java/com/sona3/app/MainActivity.java'),/onRequestPermissionsResult/);
 assert.doesNotMatch(read('platform/android/app/src/main/java/com/sona3/app/MainActivity.java'),/addFlags\(WindowManager.LayoutParams.FLAG_SECURE\)/);
@@ -90,7 +90,7 @@ assert.equal(writes,0);
 console.log('PASS consent revocation during asynchronous metrics preparation');
 
 assert.doesNotMatch(read('shared/appcore.js'),/function openPilotTools|launch.textContent='الإشعارات والتحديثات'/);
-assert.match(read('shared/appcore.js'),/launch.textContent='التحقق من وجود تحديثات'/);
+assert.match(read('shared/appcore.js'),/launch.textContent=.*Check for updates.*التحقق من وجود تحديثات/);
 assert.match(read('shared/push/installation.mjs'),/signInAnonymously\(auth\)/);
 assert.match(read('shared/push/installation.mjs'),/documents\/sona3Installations\//);
 assert.doesNotMatch(read('shared/push/installation.mjs'),/SupabasePlatform|currentUser\?\.id|access_token|caseId/);

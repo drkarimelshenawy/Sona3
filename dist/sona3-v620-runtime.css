@@ -10,6 +10,11 @@
 /* Shared design geometry, also applied when this stylesheet is loaded dynamically. */
 .sona3-update-card{border-radius:16px;padding:16px}.sona3-update-card button{min-height:44px;border-radius:10px;font-weight:700;margin-inline:0 8px}.sona3-update-card button:focus-visible{outline:2px solid currentColor;outline-offset:2px}@media(max-width:480px){.sona3-update-card button{min-height:48px}}
 
+/* Update-only modal: keep operational preferences on their existing surface. */
+dialog.sona3-update-popup{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(520px,calc(100% - 2rem));max-width:100%;max-height:min(580px,calc(100dvh - 2rem));overflow:auto;overscroll-behavior:contain;box-shadow:0 18px 70px #00112499}
+dialog.sona3-update-popup::backdrop{background:#061528bf}
+dialog.sona3-update-popup:not([open]){display:none}
+
 
 /* ===== css/extracted/sona3-v081-inline-css.css ===== */
 /* ============================================================

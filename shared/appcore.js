@@ -3,7 +3,7 @@
   'use strict';
   const projectId = 'sona3';
   const platform = global.Sona3Platform.id;
-  const identity = Object.freeze({projectId, platform, version:'6.2.2', buildNumber:62020});
+  const identity = Object.freeze({projectId, platform, version:'6.2.3', buildNumber:62021});
   const gateway = 'https://appcore-poc.dr-karimelshenawy.workers.dev/api/v1/';
   const cacheKey = 'appcore:v1:sona3:' + platform;
   const defaults = () => ({maintenance:false, flags:{}, revision:0, source:'local'});
@@ -475,10 +475,16 @@
       }else if(receipt.versionCode<identity.buildNumber||Date.now()-receipt.startedAt>=7*86400000)clearUpdateReceipt();
     }catch{}
   }
-  let nativeCard=null;
+  let nativeCard=null,dismissedBuild=0;
   const activeStages=['queued','connecting','downloading','paused','hash','signature'];
   function nativeRelease(state){
     return {versionCode:state.versionCode,versionName:state.versionName,url:state.url,sha256:state.sha256,signerSha256:state.signerSha256,size:state.size};
+  }
+  function showUpdatePopup(panel, dismiss){
+    panel.addEventListener?.('cancel',event=>{event.preventDefault();dismiss();});
+    global.document.body.prepend(panel);
+    if(typeof panel.showModal==='function')panel.showModal();
+    else panel.setAttribute('open','');
   }
   function updateNotice(outcome,initial=null){
     if(updateBusy)return;
@@ -487,9 +493,9 @@
     if(nativeCard?.release.versionCode===release.versionCode&&nativeCard.notice.isConnected){void nativeCard.refresh();return;}
     nativeCard?.dispose();nativeCard=null;
     global.document.getElementById('sona3-smart-update')?.remove();
-    const notice=global.document.createElement('aside');notice.id='sona3-smart-update';notice.className='sona3-update-card';
+    const notice=global.document.createElement('dialog');notice.id='sona3-smart-update';notice.className='sona3-update-card sona3-update-popup';
     if(notice.dataset)notice.dataset.noticeBuild=String(outcome.release?.versionCode??'');
-    notice.setAttribute('role','region');notice.setAttribute('aria-label',t('تحديث التطبيق','App update'));
+    notice.setAttribute('aria-modal','true');notice.setAttribute('aria-label',t('تحديث التطبيق','App update'));
     const heading=global.document.createElement('strong');heading.textContent=release.title||t('إصدار جديد متاح','New app version available');
     const detail=global.document.createElement('p'),versions=global.document.createElement('bdi');versions.dir='ltr';
     versions.textContent=identity.version+' → '+release.versionName;detail.append(versions);
@@ -629,10 +635,10 @@
       catch(error){progress.textContent=errorText(error?.code);}
       finally{busy=false;action.disabled=later.disabled=activeStages.includes(stage);cancel.disabled=false;schedule();}
     };
-    later.onclick=()=>{if(!updateBusy&&!busy)close();};
+    later.onclick=()=>{if(!updateBusy&&!busy){dismissedBuild=release.versionCode;close();}};
     notice.append(heading,detail,message,notes,hint,progress,meter,figures,speed,action);
     if(!required)notice.append(later);if(!web)notice.append(cancel);
-    global.document.body.prepend(notice);
+    showUpdatePopup(notice,()=>{if(!required)later.onclick();});
     if(!web){nativeCard={notice,release,refresh,dispose};if(initial)render(initial);schedule();}
   }
   async function restoreNativeUpdate(){
@@ -651,22 +657,20 @@
     const doc=global.document;
     if(!doc?.body||doc.getElementById('sona3-update-check'))return;
     const en=localLanguage()==='en',t=(ar,english)=>en?english:ar;
-    const panel=doc.createElement('aside');panel.id='sona3-update-check';panel.className='sona3-update-card';
+    const panel=doc.createElement('dialog');panel.id='sona3-update-check';panel.className='sona3-update-card sona3-update-popup';
     panel.setAttribute('role','dialog');panel.setAttribute('aria-label',t('التحقق من وجود تحديثات','Check for updates'));
-    panel.style.zIndex='10001';
+    panel.setAttribute('aria-modal','true');
     const title=doc.createElement('strong');title.textContent=t('التحقق من وجود تحديثات','Check for updates');
     const current=doc.createElement('p');current.textContent=t('الإصدار الحالي: ','Current version: ')+identity.version;
     const status=doc.createElement('p');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
     const progress=doc.createElement('progress');progress.setAttribute('aria-label',t('جارٍ التحقق','Checking'));
     const retry=doc.createElement('button');retry.type='button';retry.textContent=t('إعادة المحاولة','Retry');retry.hidden=true;
-    const proceed=doc.createElement('button');proceed.type='button';proceed.textContent=t('عرض التحديث','View update');proceed.hidden=true;
     const close=doc.createElement('button');close.type='button';close.textContent=t('إغلاق','Close');
-    let generation=0,closed=false,outcome=null;
+    let generation=0,closed=false;
     const dismiss=()=>{closed=true;generation++;panel.remove();};
     close.onclick=dismiss;
-    proceed.onclick=()=>{const found=outcome;dismiss();if(found)updateNotice(found);else void restoreNativeUpdate();};
     async function run(){
-      const token=++generation;outcome=null;progress.hidden=false;retry.hidden=true;proceed.hidden=true;
+      const token=++generation;progress.hidden=false;retry.hidden=true;
       status.textContent=t('جارٍ التحقق من وجود تحديثات...','Checking for updates…');
       try{
         // For a notice, verify its production release before presenting even an active native download.
@@ -675,14 +679,15 @@
         const active=platform==='android'&&global.Sona3Platform.updateStatus?await global.Sona3Platform.updateStatus().catch(()=>null):null;
         if(closed||token!==generation)return;
         if(active&&active.stage!=='idle'&&active.versionCode>identity.buildNumber&&active.stage!=='failed'&&(!noticeTarget||noticeBuild(verified)===active.versionCode)){
-          status.textContent=t('يوجد تحديث قيد التنزيل أو جاهز للتثبيت.','An update is downloading or ready to install.');
-          proceed.textContent=t('متابعة التحديث','View current update');proceed.hidden=false;return;
+          dismiss();
+          if(nativeCard?.notice.isConnected)await nativeCard.refresh();
+          else updateNotice({state:'optional',release:nativeRelease(active)},active);
+          return;
         }
         const result=verified??await check();
         if(closed||token!==generation)return;
         if(['optional','required-online-services','activate-web'].includes(result.state)&&result.release){
-          outcome=result;status.textContent=t('إصدار جديد متاح: ','New version available: ')+result.release.versionName+(result.release.size?' · '+(result.release.size/1048576).toFixed(2)+' MB':'');
-          proceed.textContent=t('عرض التحديث','View update');proceed.hidden=false;
+          dismiss();updateNotice(result);
         }else if(result.distributionStopped===true){
           status.textContent=t('أوقفت الإدارة توزيع التحديث الحالي.','Update distribution is stopped.');
         }else if(result.state==='unavailable'&&(result.release||result.legacyFallback)||result.state==='no-v2-record'){
@@ -698,7 +703,7 @@
         if(!closed&&token===generation){status.textContent=t('تعذر الاتصال بخادم التحديث. حاول مرة أخرى.','Could not reach the update server. Retry.');retry.hidden=false;}
       }finally{if(!closed&&token===generation)progress.hidden=true;}
     }
-    retry.onclick=run;panel.append(title,current,status,progress,retry,proceed,close);doc.body.prepend(panel);
+    retry.onclick=run;panel.append(title,current,status,progress,retry,close);showUpdatePopup(panel,dismiss);
     await run();
   }
   // Android-only notification routing. The same fresh production resolver and existing UI
@@ -738,7 +743,7 @@
         }
       }else{
         const outcome=await check();
-        if(noticeBuild(outcome)===target&&!updateBusy&&!global.document.getElementById('sona3-update-check')
+        if(noticeBuild(outcome)===target&&target!==dismissedBuild&&!updateBusy&&!global.document.getElementById('sona3-update-check')
           &&global.document.getElementById('sona3-smart-update')?.dataset?.noticeBuild!==String(target))updateNotice(outcome);
       }
       return handled;
@@ -758,7 +763,8 @@
           const result=await activateWeb(outcome);
           if(result.state==='activation-requested')return;
         }
-        if(platform!=='android'||global.document.getElementById('sona3-smart-update')?.dataset?.noticeBuild!==String(outcome.release.versionCode))updateNotice(outcome);
+        if(!global.document.getElementById('sona3-update-check')&&outcome.release.versionCode!==dismissedBuild
+          &&(platform!=='android'||global.document.getElementById('sona3-smart-update')?.dataset?.noticeBuild!==String(outcome.release.versionCode)))updateNotice(outcome);
       }else {
         if(!updateBusy&&!nativeCard)global.document.getElementById('sona3-smart-update')?.remove();
         if(!showMessage)return;
@@ -793,7 +799,7 @@
         allow.onclick=()=>{global.closeSidebar?.();askNotificationsOnce();};developer.after(allow);
       }
       const launch=global.document.createElement('button');
-      launch.type='button';launch.className='side-item';launch.textContent='التحقق من وجود تحديثات';
+      launch.type='button';launch.className='side-item';launch.textContent=localLanguage()==='en'?'Check for updates':'التحقق من وجود تحديثات';
       launch.onclick=()=>{global.closeSidebar?.();void manualUpdateCheck();};
       developer.after(launch);
     }

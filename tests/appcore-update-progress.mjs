@@ -20,6 +20,7 @@ console.log('PASS request IDs, status polling, explicit install and non-cancelli
 class Node {
  constructor(tag){this.tag=tag;this.children=[];this.hidden=false;this.disabled=false;this.textContent='';this.isConnected=true;this.style={};}
  append(...v){this.children.push(...v)} prepend(...v){this.children.unshift(...v)}
+ showModal(){this.open=true;} addEventListener(){}
  setAttribute(){} removeAttribute(k){delete this[k]} remove(){this.isConnected=false}
 }
 const release={versionCode:nextVersion,versionName:'6.2.19',size:4194304,url:'https://github.com/drkarimelshenawy/Sona3/releases/download/v6.2.19/test.apk',sha256:'a'.repeat(64),signerSha256:'b'.repeat(64)};
@@ -60,14 +61,14 @@ let c=page(),resolveCheck;
 const checking=c.w.testCheck(()=>new Promise(resolve=>resolveCheck=resolve));
 for(let i=0;i<10&&!resolveCheck;i++)await Promise.resolve();assert.equal(typeof resolveCheck,'function');
 let dialog=c.body.children[0],status=dialog.children[2],bar=dialog.children[3];
-assert.match(status.textContent,/جارٍ التحقق/);assert.equal(bar.hidden,false);
+assert.match(status.textContent,/جارٍ التحقق/);assert.equal(bar.hidden,false);assert.equal(dialog.tag,'dialog');assert.equal(dialog.open,true);
 resolveCheck({state:'unavailable',legacyFallback:true});await checking;
 assert.match(status.textContent,/لا توجد تحديثات/);assert.equal(bar.hidden,true);
 dialog.children.at(-1).onclick();
 await c.w.testCheck(async()=>({state:'unavailable',legacyFallback:false}));
 dialog=c.body.children[0];assert.match(dialog.children[2].textContent,/تعذر/);assert.equal(dialog.children[4].hidden,false);dialog.children.at(-1).onclick();
 await c.w.testCheck(async()=>({state:'optional',release}));
-dialog=c.body.children[0];assert.match(dialog.children[2].textContent,/إصدار جديد متاح/);assert.equal(dialog.children[5].hidden,false);dialog.children.at(-1).onclick();
+dialog=c.body.children[0];assert.equal(dialog.id,'sona3-smart-update');assert.equal(dialog.tag,'dialog');assert.equal(dialog.open,true);assert.match(dialog.children.find(n=>n.tag==='button').textContent,/تحديث الآن/);assert.ok(!c.body.children.find(n=>n.id==='sona3-update-check'&&n.isConnected));
 console.log('PASS manual update dialog checking, no update, connection failure and update available');
 
 // A stopped policy blocks stale UI and an already verified APK, without requiring another download.

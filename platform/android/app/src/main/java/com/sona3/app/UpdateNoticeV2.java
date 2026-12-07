@@ -105,7 +105,7 @@ final class UpdateNoticeV2 {
             try{
                 seen.add(String.valueOf(target));
                 if(!p.edit().putStringSet("seen",seen).putInt("shown",target).commit())return;
-                manager.notify(TAG,ID,new Notification.Builder(c,CHANNEL).setSmallIcon(R.drawable.sona3_notification_brand)
+                manager.notify(TAG,ID,NotificationBrand.apply(c,new Notification.Builder(c,CHANNEL))
                     .setContentTitle(en?"New Sona3 update":"تحديث جديد لصُنّاع الحياة")
                     .setContentText(en?"Tap to check for updates":"اضغط للتحقق من التحديثات")
                     .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true).build());

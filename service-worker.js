@@ -1,8 +1,8 @@
-/* Sona3 V6.2.2 — atomic app shell, version owner and developer-center isolation. */
-const SONA3_APP_VERSION = "v6.2.2";
-const SONA3_WEB_VERSION_CODE = 62020;
-const SONA3_SW_VERSION = "sona3-v6.2.2-b62020";
-// Release lineage: sona3-v6.2.2-b62020
+/* Sona3 V6.2.3 — atomic app shell, version owner and developer-center isolation. */
+const SONA3_APP_VERSION = "v6.2.3";
+const SONA3_WEB_VERSION_CODE = 62021;
+const SONA3_SW_VERSION = "sona3-v6.2.3-b62021";
+// Release lineage: sona3-v6.2.3-b62021
 const IS_PILOT = /^appcore-2026--sona3-web-pilot-[a-z0-9]+\.web\.app$/.test(self.location.hostname);
 const SONA3_STATIC_CACHE = `${SONA3_SW_VERSION}-static`;
 const CACHE_READY_PATH = "__sona3_v620_release_ready__";

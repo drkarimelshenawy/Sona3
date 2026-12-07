@@ -6076,7 +6076,7 @@ function applyDesignSettings(){
 /* ===== B17) Settings: design / theme / version ===== */
 function getDesignVersionFallback(){
     if(typeof window.sona3GetAppVersion === "function"){ return window.sona3GetAppVersion(); }
-    return String(window.__SONA3_APP_VERSION__ || (window.SONA3_CONFIG && window.SONA3_CONFIG.appVersion) || "v6.2.2");
+    return String(window.__SONA3_APP_VERSION__ || (window.SONA3_CONFIG && window.SONA3_CONFIG.appVersion) || "v6.2.3");
 }
 
 function loadDesignSettingsForm(){
@@ -15557,10 +15557,10 @@ window.__SONA3_V619_BUILD__ = Object.freeze({
   serviceWorkerVersion:"sona3-v619-20260721-pwa-hotfix1", scope:"v619-security-delivery-splash-over-v618-hf4-pwa-cache-hotfix1"
 });
 
-// المصدر التشخيصي الحالي للإصدار الإنتاجي v6.2.2.
+// المصدر التشخيصي الحالي للإصدار الإنتاجي v6.2.3.
 window.__SONA3_V620_BUILD__ = Object.freeze({
-  build:"SONA3_V620_B62020", version:"v6.2.2", releaseCode:"v6.2.2-b62020",
-  serviceWorkerVersion:"sona3-v6.2.2-b62020", scope:"central-version-owner-settings-developer-sync-phase1-phase2"
+  build:"SONA3_V620_B62021", version:"v6.2.3", releaseCode:"v6.2.3-b62021",
+  serviceWorkerVersion:"sona3-v6.2.3-b62021", scope:"central-version-owner-settings-developer-sync-phase1-phase2"
 });
 ;
 
@@ -21641,7 +21641,7 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
 ;
 
 /* ===== js/extracted/core/pwa-update-v600.js ===== */
-/* Sona3 v6.2.2 — safe PWA update lifecycle. */
+/* Sona3 v6.2.3 — safe PWA update lifecycle. */
 (function(){
   "use strict";
 
@@ -21661,7 +21661,7 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
 
   var BUILD = String(
     (window.SONA3_CONFIG || {}).releaseCode ||
-    "v6.2.2-b62020"
+    "v6.2.3-b62021"
   );
 
   function debug(stage, detail, level){
@@ -23604,14 +23604,14 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
 ;
 
 /* ===== js/extracted/release/sona3-v620-release.js ===== */
-/* Sona3 v6.2.2 — single runtime owner for the application version. */
+/* Sona3 v6.2.3 — single runtime owner for the application version. */
 (function sona3V620VersionOwner(){
   "use strict";
   if(window.__SONA3_V620_VERSION_OWNER__) return;
   window.__SONA3_V620_VERSION_OWNER__ = true;
 
-  var DEFAULT_VERSION = "v6.2.2";
-  var BUILD = "v6.2.2-b62020";
+  var DEFAULT_VERSION = "v6.2.3";
+  var BUILD = "v6.2.3-b62021";
   var applying = false;
   var currentVersion = DEFAULT_VERSION;
 
@@ -23638,7 +23638,7 @@ window.__SONA3_V620_BUILD__ = Object.freeze({
   }
   function validate(value){
     var version = normalize(value);
-    if(!version) return {valid:false, version:"", error:"اكتب رقم الإصدار بالصيغة v6.2.2"};
+    if(!version) return {valid:false, version:"", error:"اكتب رقم الإصدار بالصيغة v6.2.3"};
     if(version !== DEFAULT_VERSION) return {valid:false, version:version, error:"رقم الإصدار التنفيذي ثابت: " + DEFAULT_VERSION};
     return {valid:true, version:DEFAULT_VERSION, error:""};
   }

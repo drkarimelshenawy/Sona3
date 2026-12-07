@@ -1,12 +1,14 @@
 {
-  "version": "v6.2.2",
-  "release": "v6.2.2",
-  "build": "v6.2.2-b62020",
-  "cache_build_key": "sona3-v6.2.2-b62020",
+  "version": "v6.2.3",
+  "release": "v6.2.3",
+  "build": "v6.2.3-b62021",
+  "cache_build_key": "sona3-v6.2.3-b62021",
   "base": "v6.2.18 + cumulative owner changes",
   "date": "2026-12-07",
   "production": true,
   "scope": [
+    "centered-update-modal",
+    "official-launcher-notification-brand",
     "central-version-owner",
     "settings-developer-center-version-sync",
     "version-format-validation",

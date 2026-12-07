@@ -155,8 +155,7 @@ public final class PilotMessagingService extends FirebaseMessagingService {
         if(receiptId!=null)launch.putExtra("sona3ReceiptId",receiptId);
         PendingIntent open=PendingIntent.getActivity(this,notificationId,launch,
             PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-        try{manager.notify(notificationId,new android.app.Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.sona3_notification_brand)
-            .setLargeIcon(android.graphics.BitmapFactory.decodeResource(getResources(),R.drawable.sona3_icon))
+        try{manager.notify(notificationId,NotificationBrand.apply(this,new android.app.Notification.Builder(this,CHANNEL))
             .setContentTitle(title).setContentText(body).setStyle(new android.app.Notification.BigTextStyle().bigText(body))
             .setContentIntent(open).setAutoCancel(true).build());
             if(receiptId!=null)AppCoreV2State.event(this,receiptId,false);
